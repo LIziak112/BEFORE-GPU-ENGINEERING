@@ -208,7 +208,7 @@ def main() -> int:
     args = ap.parse_args()
 
     site_url = args.site_url.strip() or f"https://{args.github_user.lower()}.github.io/{args.repo}/"
-    repo_url = f"https://github.com/{args.github_user}/{args.repo}/tree/{args.source_branch}"
+    repo_url = f"https://github.com/{args.github_user}/{args.repo}" if args.source_branch == "zh-cn" else f"https://github.com/{args.github_user}/{args.repo}/tree/{args.source_branch}"
 
     orig_readme = subprocess.check_output(
         ["git", "show", f"{args.base_ref}:README.md"], cwd=REPO_DIR, text=True

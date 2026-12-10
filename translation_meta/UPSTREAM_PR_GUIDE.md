@@ -86,7 +86,7 @@ Make *Before GPU Engineering* accessible to Mandarin-speaking developers and stu
 ## Verification
 
 - Live Chinese notebook: https://liziak112.github.io/BEFORE-GPU-ENGINEERING/
-- Translation source branch: https://github.com/LIziak112/BEFORE-GPU-ENGINEERING/tree/zh-cn
+- Translation source branch: https://github.com/LIziak112/BEFORE-GPU-ENGINEERING
 ```
 
 ## 第四步：后续原作者更新第 53–56 章时的增量同步命令
