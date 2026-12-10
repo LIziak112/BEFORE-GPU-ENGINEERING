@@ -1,0 +1,38 @@
+{
+  "chapter": 53,
+  "rel_path": "the-measurement-mandate/chapter-53.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "The Measurement Mandate - Chapter 53: The 91 missing TFLOPS",
+    "zh": "测量铁律 - 第 53 章：消失的 91 TFLOPS"
+  },
+  "nav_prev": {
+    "src": "← Chapter 52: Measure, don't guess: the top-down profiling discipline",
+    "zh": "← 第 52 章：去测量，别瞎猜：自顶向下的性能剖析纪律"
+  },
+  "nav_next": {
+    "src": "Chapter 54: Observe, don't assume →",
+    "zh": "第 54 章：去观测，别假设 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE MEASUREMENT MANDATE : </span>Chapter 53",
+    "zh_html": "<span class=\"title-prefix\">测量铁律 — </span>第 53 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">The 91 missing TFLOPS</span>",
+      "zh_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">消失的 91 TFLOPS</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Content coming soon...",
+      "zh_html": "内容即将更新，敬请期待……"
+    }
+  ],
+  "svg_slots": []
+}

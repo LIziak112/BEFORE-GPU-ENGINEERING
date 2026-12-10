@@ -24,7 +24,7 @@
       "tag": "h1",
       "classes": [],
       "src_html": "<span class=\"hl-pink\">What <code>__syncthreads()</code> actually protects</span>",
-      "zh_html": "<span class=\"hl-pink\"><code>__syncthreads()</code> 究竟在保护什么</span>"
+      "zh_html": "<span class=\"hl-pink\"><code>__syncthreads</code> 究竟在保护什么</span>"
     },
     {
       "id": "block_1",

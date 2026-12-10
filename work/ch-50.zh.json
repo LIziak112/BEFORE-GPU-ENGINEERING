@@ -1,0 +1,183 @@
+{
+  "chapter": 50,
+  "rel_path": "gemm-and-the-synthesis/chapter-50.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "GEMM & The Synthesis - Chapter 50: The traffic equation: throughput, latency, and concurrency",
+    "zh": "GEMM 与综合融会 - 第 50 章：流量方程：吞吐量、延迟与并发"
+  },
+  "nav_prev": {
+    "src": "← Chapter 49: Wave quantization: the hidden cost of the last wave",
+    "zh": "← 第 49 章：波次量化效应（Wave Quantization）：最后一波的隐性代价"
+  },
+  "nav_next": {
+    "src": "Chapter 51: The second lever: hiding latency within a single thread →",
+    "zh": "第 51 章：第二根杠杆：在单个线程内部隐藏延迟 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">GEMM &amp; THE SYNTHESIS : </span>Chapter 50",
+    "zh_html": "<span class=\"title-prefix\">GEMM 与综合融会 — </span>第 50 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">The traffic equation: throughput, latency, and concurrency</span>",
+      "zh_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">流量方程：吞吐量、延迟与并发</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the arithmetic of productivity*",
+      "zh_html": "*生产力的底层算术*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is a single tiny equation that explains almost everything about why a GPU is built the way it is, why a slow chip can out-produce a fast one, and why batching works. It is not a GPU formula at all, it comes from the study of queues and waiting lines, and it applies to a supermarket checkout as much as to a processor. Once you see it, the whole throughput-versus-latency story stops being a slogan and becomes arithmetic you can actually reason with.",
+      "zh_html": "有一条极其简短的方程，几乎一口气解释了关于 GPU 架构的一切：为什么芯片要这样设计、为什么单核更慢的芯片反而产出更高、以及为什么批处理（Batching）能提速。它根本不是 GPU 专属公式，而是脱胎于排队论（利特尔法则，Little's Law），放在超市收银台和放在处理器上同样严丝合缝。一旦看懂它，“吞吐量 vs. 延迟”就不再是口号，而是你可以拿来精确推演的硬算术。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The equation says that <strong class=\"hl-blue\">throughput equals concurrency divided by latency.</strong>",
+      "zh_html": "<span class=\"arrow\">↳</span> 这条方程写出来只有一句话：<strong class=\"hl-blue\">吞吐量 = 并发度 ÷ 延迟。</strong>"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Unpacking the Three Words</span>",
+      "zh_html": "<span class=\"hl-yellow\">拆解三个核心词</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Unpack the three words, because they are easy to blur together. Latency is how long one single thing takes from start to finish: one task, one memory fetch, one request. Throughput is how many things you complete per unit of time, the total rate of work coming out the other end. And concurrency is how many things are in flight at the same moment, being worked on simultaneously. The equation ties them together: the rate you finish work equals how many things you have going at once, divided by how long each one takes.",
+      "zh_html": "先把这三个极易混淆的词彻底拆开。延迟（Latency）是单个事件从头到尾耗时多久——比如跑完一个任务、完成一次访存、处理一条请求。吞吐量（Throughput）是单位时间内总共完成多少件事，即系统另一端倾泻而出的总产出速率。并发度（Concurrency）则是同一瞬间正处在执行途中（In-Flight）、同时被推进的任务总数。流量方程把三者死死锁在一起：你干活的总产出速率，等于同时在跑的任务数量，除以每个任务各自的耗时。"
+    },
+    {
+      "id": "block_6",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Fast vs. Productive</span>",
+      "zh_html": "<span class=\"hl-pink\">“跑得快” vs. “产出高”</span>"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The reason this is the key to everything is that it separates two ideas people constantly confuse: being fast and being productive. Latency is about being fast at one thing. Throughput is about being productive overall. And the equation shows they are not the same, because throughput has a second lever, concurrency, that has nothing to do with how fast any single thing is. <span class=\"hl-pink\">You can raise your total output either by making each thing faster (shrinking latency), or by having more things in flight at once (raising concurrency).</span> Two completely different paths to more work done.",
+      "zh_html": "这条方程之所以是一切架构权衡的总钥匙，在于它把人们常混为一谈的两个概念彻底劈开：“快”和“高产”。延迟衡量的是干完一件事有多快；吞吐量衡量的是整体产出有多高。方程清楚地表明两者并非一回事，因为吞吐量手里还握着第二根杠杆——并发度，它与单个任务本身跑得快不快毫无关系。<span class=\"hl-pink\">想要拉高总产出，你有两条截然不同的路：要么把每件事做快（压低延迟），要么让更多事同时在途推进（拉高并发度）。</span>两条路线，通往同一个增产终点。"
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The GPU Bet</span>",
+      "zh_html": "<span class=\"hl-red\">GPU 的豪赌</span>"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now watch how this instantly explains the GPU. Take one task in isolation. On a GPU, that single task actually runs slower than on a CPU, it has worse latency, because a GPU core is simpler and slower than a CPU core. So if throughput were only about latency, the GPU would just lose, period. But the GPU plays the other lever, hard. It runs an enormous number of tasks concurrently, thousands in flight at once. So plug it in: throughput equals a huge concurrency divided by a somewhat worse latency. <strong class=\"hl-red\">The huge numerator crushes the slightly worse denominator</strong>, and the GPU's total output ends up far higher than the CPU's, even though every individual task on it was slower. The GPU didn't win by being fast. It won by having a massive amount of work in flight at the same time.",
+      "zh_html": "现在看它如何瞬间讲透 GPU。单独拎出一个任务来看：它在 GPU 上跑得其实比在 CPU 上更慢、延迟更高，因为 GPU 核心比 CPU 核心简单得多、主频也低得多。所以如果吞吐量只取决于延迟，GPU 必败无疑。但 GPU 把另一根杠杆狠狠拉到了底——它让海量任务同时并发在途，成千上万个任务齐头并进。代进方程一看：吞吐量 = 极其庞大的并发度 ÷ 稍微差一点的延迟。<strong class=\"hl-red\">巨大的分子把略逊一筹的分母彻底碾压</strong>，于是 GPU 的总产出远远甩开 CPU，尽管它手里每一个单独任务都跑得更慢。GPU 赢的不是“单兵极速”，而是同一瞬间铺开的天量并发。"
+    },
+    {
+      "id": "block_10",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Hiding Memory Latency</span>",
+      "zh_html": "<span class=\"hl-blue\">用并发隐藏内存延迟</span>"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "So here's the question that reveals the deepest thing about the hardware: if throughput is concurrency over latency, and memory on a GPU has genuinely high latency, how does the GPU ever stay productive?",
+      "zh_html": "顺着往下问，就能触及 GPU 硬件最深层的设计秘密：既然吞吐量等于并发度除以延迟，而 GPU 访问全局内存的延迟又高得吓人，它究竟靠什么维持超高产出？"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It would fail, if concurrency stayed fixed. But the GPU's whole design is to crank concurrency up to match the latency. This is exactly what latency hiding is, seen through the equation. When a task stalls waiting on slow memory, that long latency would normally kill throughput, but the GPU just keeps thousands of other tasks in flight, so the concurrency term rises right along with the latency term, and they cancel. The chip stays productive not by making memory faster, but by having enough work outstanding that the high latency is divided away. So the equation tells you precisely how much concurrency you need: you need enough in-flight work to cover the latency, and if you have less than that, your throughput collapses because the denominator wins. This is the mathematical bones underneath all the intuition about keeping the chip fed.",
+      "zh_html": "如果并发度原地不动，GPU 确实会彻底垮掉。可整颗 GPU 的立身之本，就是把并发度疯狂拉高去对冲延迟。透过流量方程看，这就是延迟隐藏（Latency Hiding）的真实面目：当一个任务因等待慢速显存而停顿时，高昂的延迟本该腰斩吞吐量，但 GPU 顺手保持着成千上万个其他任务同时在途，分子上的并发度随分母上的延迟同步抬升，两者刚好相互抵消。芯片保持高产靠的不是把内存变快，而是靠在途任务足够多，把高延迟硬生生“除掉”。这条方程直接给出了精准的并发门槛：你在途的任务量必须足以覆盖访存延迟；一旦低于这个门槛，分母占了上风，吞吐量立刻塌方。之前所有关于“喂饱芯片”的直觉，底层的数学骨架全在这里。"
+    },
+    {
+      "id": "block_13",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Arithmetic of Batching</span>",
+      "zh_html": "<span class=\"hl-green\">批处理（Batching）的算术本质</span>"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And it explains batching in one line. Why does grouping many requests together raise throughput? Because batching is nothing but raising concurrency on purpose. You gather more independent work and put it all in flight at once, pushing the numerator up. And here is the subtle part the equation makes obvious: <strong class=\"hl-green\">batching raises throughput without requiring each individual request to get any faster.</strong> In fact each request might get slightly slower, waiting a moment to be grouped, so latency ticks up a little. But concurrency jumps a lot, so throughput still climbs. You traded a small increase in one thing's latency for a big increase in total output. The equation shows exactly why that trade is usually a win.",
+      "zh_html": "它还能用一句话讲清批处理。为什么把许多请求打包成一批就能拉高吞吐量？因为批处理本质上就是刻意拉高并发度——你把更多彼此独立的请求凑在一起同时送入执行管道，把分子硬顶上去。方程把其中最微妙的一点照得一清二楚：<strong class=\"hl-green\">批处理拉高吞吐量，根本不需要让任何单条请求变快。</strong>事实上，每条请求为了等凑齐一批反而可能稍微变慢一点，单次延迟微涨；但并发度暴增了一大截，所以整体吞吐量依然大幅攀升。你用单条请求的一点点延迟增量，换来了系统总产出的巨幅跃升——方程明明白白告诉你，这笔买卖通常稳赚不赔。"
+    },
+    {
+      "id": "block_15",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Saturation Ceiling</span>",
+      "zh_html": "<span class=\"hl-yellow\">饱和天花板</span>"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But the same equation also warns you where it stops working, which is just as important. You cannot raise concurrency forever. At some point you hit a physical ceiling: the memory bus is fully saturated, or every compute unit is busy, and there is no room for more work to actually be in flight. Past that point, throwing more requests in doesn't raise real concurrency, it just makes them wait in line, which means their latency climbs while throughput stays flat. So the equation has a regime where raising concurrency buys throughput cheaply, and a regime past saturation where it only buys you worse latency for no gain. Knowing where that line sits, for your specific workload, is most of the practical skill in running these systems.",
+      "zh_html": "同样重要的是，这条方程也警告了它的失效边界。你不可能无限拉高并发度。一旦撞上物理天花板——显存总线跑满饱和，或者所有计算单元全员满载——硬件里再也塞不下更多真正并发在途的任务。越过这条线之后，再往里狂塞请求并不会提高真实并发度，只会让它们在门外干排队：结果是延迟节节攀升，吞吐量却纹丝不动。因此流量方程划出了两个截然不同的区间：饱和前，加并发能廉价买来高吞吐；饱和后，加并发只会白白买来烂延迟，换不回一丝增益。摸清自己业务负载的饱和红线在哪儿，正是驾驭 GPU 系统的核心功底。"
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Throughput equals concurrency divided by latency: a law about queues that applies to any system that processes work, including every processor.",
+      "zh_html": "吞吐量 = 并发度 ÷ 延迟：这是一条放之所有排队处理系统皆准的铁律，每一颗处理器概莫能外。"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It splits productivity from speed, showing you can win on total output either by making each task faster or by keeping more tasks in flight. <span class=\"hl-green\">The GPU bets entirely on concurrency</span>, accepting worse per-task latency in exchange for thousands of tasks in flight. Batching is deliberately raising concurrency, which lifts throughput at a small cost in latency, right up until hardware saturation.",
+      "zh_html": "它把“高产”和“单次极速”彻底分开，指明增产的两条路径：要么压低单次延迟，要么拉高并发度。<span class=\"hl-green\">GPU 把全部筹码都押在了并发度上</span>，甘愿接受偏高的单任务延迟，换取成千上万个任务同时在途。批处理就是主动推高并发度，在触及硬件饱和红线之前，以极小的延迟代价换取吞吐量飙升。"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Fast and productive are different goals with different math...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">the GPU wins by pushing the concurrency term as high as the hardware allows.</strong></span>",
+      "zh_html": "“跑得快”和“产出高”是两套不同目标、两本不同算术账……<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">GPU 的制胜之道，是把并发度一路推到硬件承受的极限。</strong></span>"
+    }
+  ],
+  "svg_slots": []
+}

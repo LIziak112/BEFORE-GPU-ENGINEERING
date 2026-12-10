@@ -1,0 +1,197 @@
+{
+  "chapter": 49,
+  "rel_path": "gemm-and-the-synthesis/chapter-49.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "GEMM & The Synthesis - Chapter 49: Wave quantization: the hidden cost of the last wave",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 48: Register tiling: The tile inside the tile",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 50: The traffic equation: throughput, latency, and concurrency →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">GEMM &amp; THE SYNTHESIS : </span>Chapter 49",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">Wave quantization: the hidden cost of the last wave</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the mechanics of batch scheduling*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here is a result that makes no sense until you understand one thing about how a GPU schedules work: you make your problem slightly bigger, add just a little more work, and it runs in exactly the same time as before. Or worse, a tiny increase in size suddenly makes it noticeably slower, a jump far bigger than the extra work should cost. The culprit is something called wave quantization, and it is one of the most common reasons a GPU runs at half its potential while every other number looks fine. Understanding it explains a whole class of mysterious performance cliffs.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The secret is that <strong class=\"hl-blue\">the hardware chews through work in fixed-size batches called waves.</strong>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Batched Execution</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with how a GPU actually runs a big pile of work. You divide your work into many independent blocks, and the chip has a fixed number of physical slots to run them, one set of slots per processing unit, and a fixed number of processing units. So the chip cannot run all your blocks at once. It runs as many as fit in its slots simultaneously, and that batch of simultaneously-running blocks is called a wave. When a wave finishes, the next batch of blocks flows in to fill the freed slots, and so on, wave after wave, until all the blocks are done. The chip chews through your work one wave at a time.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Ceiling Function Trap</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the key fact. Every wave takes essentially the same amount of time, because each wave is the chip running a full set of blocks in parallel, and they all finish together roughly when the slowest one does. So the total time is basically the number of waves times the time for one wave. <span class=\"hl-pink\">And here is the trap hiding in that: the number of waves is your block count divided by how many fit at once, rounded up.</span> Rounded up, because you cannot have a fraction of a wave. If even one block spills past a clean boundary, it needs a whole extra wave to run in.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The One-Block Disaster</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So walk through the disaster. Suppose the chip can run a certain number of blocks at once, call it a full wave's worth. If your work happens to be exactly two waves' worth of blocks, wonderful: both waves run completely full, every slot busy, the chip fully used the whole time. But now add just one more block. That single extra block cannot squeeze into the two full waves, so it needs a third wave all to itself. And that third wave runs with just one block active while every other slot on the entire chip sits idle. <strong class=\"hl-red\">You added one block's worth of work, but you paid for a whole extra wave of time</strong>, during which the chip was almost entirely empty. Your one percent more work cost you fifty percent more time.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Flat-Step Cliff</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "So this is the question it answers: why did making my problem slightly bigger not slow it down, or slow it down enormously?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Because what matters is not the exact amount of work, it's how the blocks divide into waves. As long as you stay within the same number of waves, adding work is nearly free, you're just filling slots that were going to run anyway. But the moment you cross a wave boundary, you pay for an entire new wave even if you only spilled into it by a single block. Performance goes up in flat steps, not a smooth line, and the steps are the wave boundaries.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Ragged Tail</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the ugliest case is when the last wave is nearly empty, which people call the tail. If your work is one and a bit waves, the first wave runs full and fast, and then the chip spends a second wave running a tiny handful of blocks while almost every processing unit sits idle. <strong class=\"hl-green\">You can easily end up in a situation where half your total runtime is spent on a final wave that is using a small fraction of the chip.</strong> The chip looks busy at the start and then limps to the finish on a nearly-empty last wave. And none of the usual health metrics necessarily scream about this: the work that did run ran fine, there just wasn't enough of it to fill that last wave.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Shaping the Work</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So how do you fix it, and this is where it becomes actionable. The goal is to make your number of blocks a clean multiple of how many fit in a wave, so every wave runs full and there is no wasteful tail. You can often do this by adjusting how you carve up the work, choosing a block size or a tiling shape so that the total block count lands neatly on a wave boundary instead of spilling one over. Sometimes making each block do slightly more or less work, so the block count changes, is enough to eliminate an almost-empty tail wave and reclaim that wasted time. The win comes not from doing less work but from arranging the work so the chip never runs a mostly-idle wave.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why Scale Drowns the Tail</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And this is exactly why bigger problems often run more efficiently than small ones, a fact that puzzles people. A small problem might be just a handful of blocks, maybe not even filling a single wave, so a big fraction of the chip is idle the whole time and any tail is a large slice of the total. A huge problem is dozens or hundreds of waves, so even if the last one is ragged and half-empty, it's just one imperfect wave among many, a tiny fraction of the total time. The waste is the same size in absolute terms, one partial wave, but it is a rounding error against a large job and a catastrophe against a small one. Scale doesn't remove the tail, it just drowns it.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU runs your blocks in waves, as many as fit at once, and the total time is roughly the number of waves times the time per wave, with the wave count always rounded up.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">Work that spills even slightly past a wave boundary pays for a whole extra, mostly-empty wave</span>, which is why performance climbs in flat steps and why a nearly-empty final wave can waste a huge share of a small job's time. You fix it by shaping your work so the block count lands cleanly on wave boundaries and no wave runs half-empty.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "On hardware that runs things in fixed-size batches...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">the enemy is the ragged remainder.</strong></span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": []
+}

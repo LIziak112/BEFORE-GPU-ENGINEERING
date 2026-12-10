@@ -1,0 +1,38 @@
+{
+  "chapter": 56,
+  "rel_path": "the-measurement-mandate/chapter-56.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "The Measurement Mandate - Chapter 56: What kernel time measures",
+    "zh": "测量铁律 - 第 56 章：Kernel 耗时究竟在测量什么"
+  },
+  "nav_prev": {
+    "src": "← Chapter 55: Nsight Systems vs Compute",
+    "zh": "← 第 55 章：Nsight Systems vs. Nsight Compute"
+  },
+  "nav_next": {
+    "src": "Back to Index →",
+    "zh": "返回目录 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE MEASUREMENT MANDATE : </span>Chapter 56",
+    "zh_html": "<span class=\"title-prefix\">测量铁律 — </span>第 56 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">What kernel time measures</span>",
+      "zh_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">Kernel 耗时究竟在测量什么</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Content coming soon...",
+      "zh_html": "内容即将更新，敬请期待……"
+    }
+  ],
+  "svg_slots": []
+}

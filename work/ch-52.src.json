@@ -1,0 +1,197 @@
+{
+  "chapter": 52,
+  "rel_path": "gemm-and-the-synthesis/chapter-52.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "GEMM & The Synthesis - Chapter 52: Measure, don't guess: the top-down profiling discipline",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 51: The second lever: hiding latency within a single thread",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 53: The 91 missing TFLOPS →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">GEMM &amp; THE SYNTHESIS : </span>Chapter 52",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">Measure, don't guess: the top-down profiling discipline</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the empirical mindset*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is a story that plays out constantly in GPU programming, and it goes like this: a kernel is slow, you look at the code, you spot something that looks inefficient, you spend a week rewriting it beautifully, and the whole thing gets three percent faster. The week was wasted, not because the rewrite was wrong, but because it fixed something that was never the problem. This is the single most important discipline in making GPU code fast, and it is not a technique at all. It is a refusal to guess. You measure first, find what is actually holding you back, fix only that, and measure again.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The core rule is <strong class=\"hl-blue\">never touch code until empirical measurement identifies the active bottleneck.</strong>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Multi-Ceiling Trap</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with why guessing fails so reliably here. A GPU has many separate things that can be the bottleneck: the compute units, the memory bandwidth, the register budget, the fast scratchpad, the rate the scheduler can issue instructions, even the time the main computer spends handing work to the GPU. And at any moment, your kernel is limited by only one or two of these, not all of them. So when you look at the code and your gut says the memory access looks bad, you might be completely right that it looks bad, and completely wrong that it matters, because the kernel was actually limited by something else entirely. Fixing a resource that was not the constraint does nothing, because the real constraint is still sitting there untouched. Intuition cannot tell you which of the several possible limits you are hitting. Only measurement can.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Top-Down Order</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the first rule is to measure before you change anything, and the second, subtler rule is to measure at the right level first. And here is the mistake almost everyone makes: they dive straight into examining the guts of one kernel, studying its every internal detail, before checking whether that kernel even matters. <span class=\"hl-pink\">So the correct order is top down.</span> First look at the whole timeline of your program, the big picture of where the time actually goes. Is the GPU even busy, or is it sitting idle most of the time waiting for the main computer to feed it work? Is time being lost copying data back and forth? Is one phase of the program dwarfing all the others? Only once you have found the part that actually dominates the runtime do you zoom in and study its internals.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Why does this order matter so much? Because a kernel can be internally flawless and still be irrelevant. Imagine you perfect a kernel until it runs at the absolute peak the hardware allows. But the GPU spends most of its time idle between launches, waiting for the slow main computer to prepare the next batch of work. Your perfect kernel runs, then the GPU sits there doing nothing, then it runs again. You made the engine flawless while the car had no wheels. The fix was never inside the kernel at all, it was in how the work was being fed to the GPU. And you would never have known that by staring at the kernel's internals, only by looking at the whole timeline first.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Symptoms vs. Diagnoses</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "So here's a question that follows naturally: if the timeline shows the GPU idle a lot, does that tell you the main computer is the problem?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the answer is a careful no, and it teaches the core discipline. An idle GPU is a symptom, not a diagnosis. It could be the main computer being slow to send work, or it could be data being copied back and forth, or one piece of work waiting on another to finish, or simply not enough work to do. The idle time tells you where to look, not what is wrong. This is the whole mindset in miniature: a measurement points you at the neighborhood, and you still have to investigate to find the actual culprit. The number is evidence, not a verdict.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">Single-Variable Experiments</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the discipline of the fix itself, which is just as important. Once you have found the real bottleneck and formed an idea of the cause, you change one thing. Just one. Because GPU performance is tangled, and the resources all draw from shared, limited budgets, so changing several things at once makes it impossible to know which one helped. If you rewrite the memory access, adjust the work group size, add scratchpad staging, and change the math all at once, and it gets twenty percent faster, you have learned nothing: <strong class=\"hl-green\">you cannot tell which change did the work or whether two of them fought each other.</strong> One change, one hypothesis, then measure. It is controlled experiment, the same reason a scientist changes one variable at a time.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">Post-Fix Verification</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And then the step people skip most of all: measure again after the fix, and check the actual thing you were trying to improve. It is not enough that the whole program got a little faster, you have to confirm that the specific bottleneck you targeted actually moved. Because it is easy to apply a fix, see the runtime dip slightly for some unrelated reason, and declare victory while the real problem is untouched. Verify the metric you aimed at changed, not just that the clock moved.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Bottleneck Migration</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And this is where the deepest and most counterintuitive truth lives. <strong class=\"hl-red\">When you fix the real bottleneck, a new one appears</strong>, and this looks like failure but is exactly success. Say your kernel was starved for memory bandwidth, and you fix it, and now the profile says the compute units are the limit. A beginner sees the new limit and thinks the fix failed. But it didn't: the kernel got faster, and the bottleneck simply moved to the next ceiling. Optimization is precisely this: knocking down the current limit so you hit the next one, over and over, each one a little higher. There is no state with no bottleneck, there is only which ceiling you are currently against.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the flip side, the trap, is that a fix can make things worse in a way that is not obvious. Because all these resources share the same limited budget, relieving pressure on one can pile it onto another. You can force more parallel work onto the chip and accidentally starve each thread of the resources it needed, ending up slower than before, even though the metric you were chasing improved. This is why measuring after is not optional: the change that looks obviously good on paper can quietly cost you elsewhere, and only measuring the actual runtime tells you the truth. The metric is a clue, but the wall-clock time is the judge.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Making GPU code fast is not mainly about knowing clever techniques, it is about the discipline of not guessing.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">Measure top-down first</span> (the whole timeline), because a perfect kernel is worthless if the GPU sits idle between launches. Change exactly one variable at a time, and verify that the target metric moved.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Optimization is knocking down limits to reach higher ceilings...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">refuse to touch code until measurement tells you where to touch it.</strong></span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": []
+}

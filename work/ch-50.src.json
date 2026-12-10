@@ -1,0 +1,183 @@
+{
+  "chapter": 50,
+  "rel_path": "gemm-and-the-synthesis/chapter-50.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "GEMM & The Synthesis - Chapter 50: The traffic equation: throughput, latency, and concurrency",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 49: Wave quantization: the hidden cost of the last wave",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 51: The second lever: hiding latency within a single thread →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">GEMM &amp; THE SYNTHESIS : </span>Chapter 50",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">The traffic equation: throughput, latency, and concurrency</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the arithmetic of productivity*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is a single tiny equation that explains almost everything about why a GPU is built the way it is, why a slow chip can out-produce a fast one, and why batching works. It is not a GPU formula at all, it comes from the study of queues and waiting lines, and it applies to a supermarket checkout as much as to a processor. Once you see it, the whole throughput-versus-latency story stops being a slogan and becomes arithmetic you can actually reason with.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The equation says that <strong class=\"hl-blue\">throughput equals concurrency divided by latency.</strong>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Unpacking the Three Words</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Unpack the three words, because they are easy to blur together. Latency is how long one single thing takes from start to finish: one task, one memory fetch, one request. Throughput is how many things you complete per unit of time, the total rate of work coming out the other end. And concurrency is how many things are in flight at the same moment, being worked on simultaneously. The equation ties them together: the rate you finish work equals how many things you have going at once, divided by how long each one takes.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Fast vs. Productive</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The reason this is the key to everything is that it separates two ideas people constantly confuse: being fast and being productive. Latency is about being fast at one thing. Throughput is about being productive overall. And the equation shows they are not the same, because throughput has a second lever, concurrency, that has nothing to do with how fast any single thing is. <span class=\"hl-pink\">You can raise your total output either by making each thing faster (shrinking latency), or by having more things in flight at once (raising concurrency).</span> Two completely different paths to more work done.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The GPU Bet</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now watch how this instantly explains the GPU. Take one task in isolation. On a GPU, that single task actually runs slower than on a CPU, it has worse latency, because a GPU core is simpler and slower than a CPU core. So if throughput were only about latency, the GPU would just lose, period. But the GPU plays the other lever, hard. It runs an enormous number of tasks concurrently, thousands in flight at once. So plug it in: throughput equals a huge concurrency divided by a somewhat worse latency. <strong class=\"hl-red\">The huge numerator crushes the slightly worse denominator</strong>, and the GPU's total output ends up far higher than the CPU's, even though every individual task on it was slower. The GPU didn't win by being fast. It won by having a massive amount of work in flight at the same time.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Hiding Memory Latency</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "So here's the question that reveals the deepest thing about the hardware: if throughput is concurrency over latency, and memory on a GPU has genuinely high latency, how does the GPU ever stay productive?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It would fail, if concurrency stayed fixed. But the GPU's whole design is to crank concurrency up to match the latency. This is exactly what latency hiding is, seen through the equation. When a task stalls waiting on slow memory, that long latency would normally kill throughput, but the GPU just keeps thousands of other tasks in flight, so the concurrency term rises right along with the latency term, and they cancel. The chip stays productive not by making memory faster, but by having enough work outstanding that the high latency is divided away. So the equation tells you precisely how much concurrency you need: you need enough in-flight work to cover the latency, and if you have less than that, your throughput collapses because the denominator wins. This is the mathematical bones underneath all the intuition about keeping the chip fed.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Arithmetic of Batching</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And it explains batching in one line. Why does grouping many requests together raise throughput? Because batching is nothing but raising concurrency on purpose. You gather more independent work and put it all in flight at once, pushing the numerator up. And here is the subtle part the equation makes obvious: <strong class=\"hl-green\">batching raises throughput without requiring each individual request to get any faster.</strong> In fact each request might get slightly slower, waiting a moment to be grouped, so latency ticks up a little. But concurrency jumps a lot, so throughput still climbs. You traded a small increase in one thing's latency for a big increase in total output. The equation shows exactly why that trade is usually a win.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Saturation Ceiling</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But the same equation also warns you where it stops working, which is just as important. You cannot raise concurrency forever. At some point you hit a physical ceiling: the memory bus is fully saturated, or every compute unit is busy, and there is no room for more work to actually be in flight. Past that point, throwing more requests in doesn't raise real concurrency, it just makes them wait in line, which means their latency climbs while throughput stays flat. So the equation has a regime where raising concurrency buys throughput cheaply, and a regime past saturation where it only buys you worse latency for no gain. Knowing where that line sits, for your specific workload, is most of the practical skill in running these systems.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Throughput equals concurrency divided by latency: a law about queues that applies to any system that processes work, including every processor.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It splits productivity from speed, showing you can win on total output either by making each task faster or by keeping more tasks in flight. <span class=\"hl-green\">The GPU bets entirely on concurrency</span>, accepting worse per-task latency in exchange for thousands of tasks in flight. Batching is deliberately raising concurrency, which lifts throughput at a small cost in latency, right up until hardware saturation.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Fast and productive are different goals with different math...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">the GPU wins by pushing the concurrency term as high as the hardware allows.</strong></span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": []
+}

@@ -36,7 +36,7 @@
 </div>
 <div class="notebook-grid-content">
 <!-- Title -->
-<h1><span class="hl-pink"><code>__syncthreads()</code> 究竟在保护什么</span></h1>
+<h1><span class="hl-pink"><code>__syncthreads</code> 究竟在保护什么</span></h1>
 <span class="annotation">*将协作式 GPU 代码缝合在一起的关键接缝*</span>
 <!-- Intro -->
 <p>在 GPU 上，一个线程块（Block）里的成千上万个线程是并发运行的。按直觉想，如果一个线程往共享内存里写了个值，另一个线程再去读同一个位置，理应直接读到正确的结果。但它并不会——至少无法可靠地做到。背后的原因，是并行编程里最反直觉的真相之一：<strong class="hl-red">线程之间的“时间”是流动的</strong>。真正吃透这一点，以及用来修补它的那条指令，往往就是“代码稳定跑通”与“悄无声息吐出垃圾数据”之间的分水岭。</p>

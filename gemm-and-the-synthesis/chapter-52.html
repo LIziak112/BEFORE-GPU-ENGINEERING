@@ -1,126 +1,77 @@
 <!DOCTYPE html>
-<html lang="en">
+
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GEMM & The Synthesis - Chapter 52: Measure, don't guess: the top-down profiling discipline</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GEMM 与综合融会 - 第 52 章：去测量，别瞎猜：自顶向下的性能剖析纪律</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-51.html" class="nav-sidebar nav-prev">← Chapter 51: The second lever: hiding latency within a single thread</a>
-    <a href="../the-measurement-mandate/chapter-53.html" class="nav-sidebar nav-next">Chapter 53: The 91 missing TFLOPS →</a>
-
-    <!-- Notebook Header -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">28 / aug / 26</span>
-      </div>
-      <div class="days-row">
-        <span class="active">m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">GEMM & THE SYNTHESIS : </span>Chapter 52</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow" style="font-size: 0.9em;">Measure, don't guess: the top-down profiling discipline</span></h1>
-        <span class="annotation">*the empirical mindset*</span>
-        
-        <!-- Section: Introduction -->
-        <p style="margin-top: calc(var(--grid-size) * 1.5);">
-          There is a story that plays out constantly in GPU programming, and it goes like this: a kernel is slow, you look at the code, you spot something that looks inefficient, you spend a week rewriting it beautifully, and the whole thing gets three percent faster. The week was wasted, not because the rewrite was wrong, but because it fixed something that was never the problem. This is the single most important discipline in making GPU code fast, and it is not a technique at all. It is a refusal to guess. You measure first, find what is actually holding you back, fix only that, and measure again.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> The core rule is <strong class="hl-blue">never touch code until empirical measurement identifies the active bottleneck.</strong>
-        </p>
-
-        <!-- Section: The Multi-Ceiling Trap -->
-        <h2><span class="hl-yellow">The Multi-Ceiling Trap</span></h2>
-        <p>
-          Start with why guessing fails so reliably here. A GPU has many separate things that can be the bottleneck: the compute units, the memory bandwidth, the register budget, the fast scratchpad, the rate the scheduler can issue instructions, even the time the main computer spends handing work to the GPU. And at any moment, your kernel is limited by only one or two of these, not all of them. So when you look at the code and your gut says the memory access looks bad, you might be completely right that it looks bad, and completely wrong that it matters, because the kernel was actually limited by something else entirely. Fixing a resource that was not the constraint does nothing, because the real constraint is still sitting there untouched. Intuition cannot tell you which of the several possible limits you are hitting. Only measurement can.
-        </p>
-
-        <!-- Section: The Top-Down Order -->
-        <h2><span class="hl-pink">The Top-Down Order</span></h2>
-        <p>
-          So the first rule is to measure before you change anything, and the second, subtler rule is to measure at the right level first. And here is the mistake almost everyone makes: they dive straight into examining the guts of one kernel, studying its every internal detail, before checking whether that kernel even matters. <span class="hl-pink">So the correct order is top down.</span> First look at the whole timeline of your program, the big picture of where the time actually goes. Is the GPU even busy, or is it sitting idle most of the time waiting for the main computer to feed it work? Is time being lost copying data back and forth? Is one phase of the program dwarfing all the others? Only once you have found the part that actually dominates the runtime do you zoom in and study its internals.
-        </p>
-        <p>
-          Why does this order matter so much? Because a kernel can be internally flawless and still be irrelevant. Imagine you perfect a kernel until it runs at the absolute peak the hardware allows. But the GPU spends most of its time idle between launches, waiting for the slow main computer to prepare the next batch of work. Your perfect kernel runs, then the GPU sits there doing nothing, then it runs again. You made the engine flawless while the car had no wheels. The fix was never inside the kernel at all, it was in how the work was being fed to the GPU. And you would never have known that by staring at the kernel's internals, only by looking at the whole timeline first.
-        </p>
-
-        <!-- Section: Symptoms vs Diagnoses -->
-        <h2><span class="hl-blue">Symptoms vs. Diagnoses</span></h2>
-        <p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">
-          So here's a question that follows naturally: if the timeline shows the GPU idle a lot, does that tell you the main computer is the problem?
-        </p>
-        <p>
-          And the answer is a careful no, and it teaches the core discipline. An idle GPU is a symptom, not a diagnosis. It could be the main computer being slow to send work, or it could be data being copied back and forth, or one piece of work waiting on another to finish, or simply not enough work to do. The idle time tells you where to look, not what is wrong. This is the whole mindset in miniature: a measurement points you at the neighborhood, and you still have to investigate to find the actual culprit. The number is evidence, not a verdict.
-        </p>
-
-        <!-- Section: Single-Variable Experiments -->
-        <h2><span class="hl-green">Single-Variable Experiments</span></h2>
-        <p>
-          Now the discipline of the fix itself, which is just as important. Once you have found the real bottleneck and formed an idea of the cause, you change one thing. Just one. Because GPU performance is tangled, and the resources all draw from shared, limited budgets, so changing several things at once makes it impossible to know which one helped. If you rewrite the memory access, adjust the work group size, add scratchpad staging, and change the math all at once, and it gets twenty percent faster, you have learned nothing: <strong class="hl-green">you cannot tell which change did the work or whether two of them fought each other.</strong> One change, one hypothesis, then measure. It is controlled experiment, the same reason a scientist changes one variable at a time.
-        </p>
-
-        <!-- Section: Post-Fix Verification -->
-        <h2><span class="hl-red">Post-Fix Verification</span></h2>
-        <p>
-          And then the step people skip most of all: measure again after the fix, and check the actual thing you were trying to improve. It is not enough that the whole program got a little faster, you have to confirm that the specific bottleneck you targeted actually moved. Because it is easy to apply a fix, see the runtime dip slightly for some unrelated reason, and declare victory while the real problem is untouched. Verify the metric you aimed at changed, not just that the clock moved.
-        </p>
-
-        <!-- Section: Bottleneck Migration -->
-        <h2><span class="hl-yellow">Bottleneck Migration</span></h2>
-        <p>
-          And this is where the deepest and most counterintuitive truth lives. <strong class="hl-red">When you fix the real bottleneck, a new one appears</strong>, and this looks like failure but is exactly success. Say your kernel was starved for memory bandwidth, and you fix it, and now the profile says the compute units are the limit. A beginner sees the new limit and thinks the fix failed. But it didn't: the kernel got faster, and the bottleneck simply moved to the next ceiling. Optimization is precisely this: knocking down the current limit so you hit the next one, over and over, each one a little higher. There is no state with no bottleneck, there is only which ceiling you are currently against.
-        </p>
-        <p>
-          And the flip side, the trap, is that a fix can make things worse in a way that is not obvious. Because all these resources share the same limited budget, relieving pressure on one can pile it onto another. You can force more parallel work onto the chip and accidentally starve each thread of the resources it needed, ending up slower than before, even though the metric you were chasing improved. This is why measuring after is not optional: the change that looks obviously good on paper can quietly cost you elsewhere, and only measuring the actual runtime tells you the truth. The metric is a clue, but the wall-clock time is the judge.
-        </p>
-
-        <!-- Takeaway -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-
-          <p>
-            Making GPU code fast is not mainly about knowing clever techniques, it is about the discipline of not guessing.
-          </p>
-          
-          <p>
-            <span class="hl-green">Measure top-down first</span> (the whole timeline), because a perfect kernel is worthless if the GPU sits idle between launches. Change exactly one variable at a time, and verify that the target metric moved.
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            Optimization is knocking down limits to reach higher ceilings...<br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">refuse to touch code until measurement tells you where to touch it.</strong></span>
-          </p>
-        </div>
-
-      </div>
-    </div>
-
-  </div>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-51.html">← 第 51 章：第二根杠杆：在单个线程内部隐藏延迟</a>
+<a class="nav-sidebar nav-next" href="../the-measurement-mandate/chapter-53.html">第 53 章：消失的 91 TFLOPS →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">28 / aug / 26</span>
+</div>
+<div class="days-row">
+<span class="active">m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">GEMM 与综合融会 — </span>第 52 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">去测量，别瞎猜：自顶向下的性能剖析纪律</span></h1>
+<span class="annotation">*实证主义工程心态*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">GPU 编程界天天都在重演同一出戏：一个 Kernel 跑得很慢，你扫了一眼代码，一眼相中某段看着挺低效的逻辑，花了一整周把它重写得漂漂亮亮，跑分一测——整体只快了 3%。这一周全白费了，不是因为你改错了，而是因为你修好了一个根本不是瓶颈的地方。把 GPU 代码写快的最重要纪律，根本不是什么奇技淫巧，而是四个字：拒绝瞎猜。先测量，揪出真正卡住脖子的那道瓶颈，只动那一处，然后重新测量。</p>
+<p class="text-blue"><span class="arrow">↳</span> 铁律只有一条：<strong class="hl-blue">在实证测量锁定当前活跃瓶颈之前，绝不碰一行代码。</strong></p>
+<!-- Section: The Multi-Ceiling Trap -->
+<h2><span class="hl-yellow">多重天花板陷阱</span></h2>
+<p>先说清为什么靠直觉猜在 GPU 上十猜九错。一颗 GPU 里能卡住性能的部件多如牛毛：计算单元、内存带宽、寄存器预算、片上共享内存（Scratchpad）、指令发射速率，甚至主机 CPU 给 GPU 派活的速度。但在任意时刻，拖住你 Kernel 后腿的往往只有其中一两个，绝不是全部。当你看着代码、凭直觉觉得“这段访存写得太难看了”时，你对“写得难看”的判断可能 100% 正确，可对“它拖慢了程序”的判断却可能 100% 离谱——因为当前真正卡死 Kernel 的其实是另一道天花板。去优化一项根本没构成约束的资源毫无意义，真正的瓶颈纹丝不动地堵在前面。直觉永远猜不准你此刻正顶在哪块天花板上，只有测量数据知道。</p>
+<!-- Section: The Top-Down Order -->
+<h2><span class="hl-pink">自顶向下的剖析顺序</span></h2>
+<p>第一条铁律是动手前先测量；第二条更微妙的铁律，是先在正确的层级上测量。几乎所有人都栽在同一个误区里：还没搞清某个 Kernel 到底占多少戏份，就一头扎进它的内部指令和寄存器细节里猛抠。<span class="hl-pink">正确的顺序必须是自顶向下（Top-Down）。</span>先拉远镜头看整条程序时间线，摸清全局时间究竟花在了哪儿：GPU 到底在忙着干活，还是大部分时间都在空等主机 CPU 喂任务？时间是不是白白耗在来回拷贝数据上？是不是某个阶段一家独大、把其余阶段衬成了零头？只有先锁定真正主导总耗时的那块核心区域，才配得上把镜头拉近，深入剖析它的内部。</p>
+<p>为什么这个顺序如此致命？因为一个 Kernel 完全可能内部完美无瑕，却对整体性能毫无贡献。想象你把一个 Kernel 打磨到触及硬件理论极限，可 GPU 在两次启动之间大片闲置，全在干等慢吞吞的主机 CPU 准备下一批数据——你的神级 Kernel 瞬间跑完，接着 GPU 坐着发呆，再瞬间跑完、再发呆。你给一辆没有轮子的车造出了一台完美发动机。症结从来不在 Kernel 内部，而在上游给 GPU 喂活的方式。盯着 Kernel 内部看一百年也发现不了这个问题，只有先看全局时间线才能一眼识破。</p>
+<!-- Section: Symptoms vs Diagnoses -->
+<h2><span class="hl-blue">症状 vs. 诊断</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">顺理成章会冒出一个问题：如果全局时间线显示 GPU 大量空转，是不是就能断定毛病出在主机 CPU 上？</p>
+<p>审慎的回答是“不一定”——这正是性能剖析纪律的核心要义。GPU 空转只是“症状”，绝不是“诊断”。空转的原因可能是主机 CPU 派发任务太慢，也可能是数据正忙着跨 PCIe 来回拷贝，可能是任务间存在同步依赖互相干等，或者干脆就是任务规模太小喂不饱芯片。空转时间只告诉你该往哪片街区排查，并没有直接指认凶手。这就是整套实证心态的缩影：测量数据把你领到案发现场，揪出真凶仍需顺藤摸瓜。数字是证据，不是终审判决。</p>
+<!-- Section: Single-Variable Experiments -->
+<h2><span class="hl-green">单变量对照实验</span></h2>
+<p>同样关键的，是动手修改时的工程纪律。一旦锁定真正瓶颈并提出假设，每次只改一件事——只改一件。因为 GPU 的各项资源紧密耦合、共用同一份有限预算，同时乱动好几处会让你彻底丧失归因能力。如果你一口气重写了访存模式、改了线程块尺寸、加了共享内存缓存又调整了算术逻辑，跑完发现快了 20%，你其实什么也没学到：<strong class="hl-green">你根本分不清到底是哪一刀起了作用，更不知道其中两处改动是不是正在互相扯后腿。</strong>一次改动、一条假设、随即测量——这就是严谨的对照实验，和科学家每次只控制单一变量是同一个道理。</p>
+<!-- Section: Post-Fix Verification -->
+<h2><span class="hl-red">改动后的定向复验</span></h2>
+<p>紧接着是大家最爱跳过的那一步：改完立刻复测，而且要死盯你原本瞄准改善的那项具体指标。光看整个程序稍微变快了一点远远不够，你必须确认自己靶向攻击的那道瓶颈真的挪动了。工程中太容易出现假阳性：你改了一处，总耗时因为某种毫不相干的巧合微降了一点，于是欢呼胜利，殊不知真正的瓶颈毫发无伤。务必核实你瞄准的核心指标确实发生了预期变化，而不只是墙上时钟碰巧动了动。</p>
+<!-- Section: Bottleneck Migration -->
+<h2><span class="hl-yellow">瓶颈迁移</span></h2>
+<p>最深刻、也最反直觉的真相藏在这里。<strong class="hl-red">当你真正修掉当前瓶颈时，一道全新的瓶颈就会立刻浮出水面</strong>——这看起来像失败，实则正是成功的铁证。比方说，你的 Kernel 原本卡死在内存带宽上，你把它修通了，结果性能剖析工具马上报警：现在卡死在计算单元上了。新手看到新警报往往以为白改了，其实恰恰相反：Kernel 已经变快了，只不过瓶颈向上迁移到了下一道更高的天花板。性能优化的本质就是这样：亲手敲碎眼前的上限，一头撞上更高的新上限，周而复始，步步攀升。世界上不存在“毫无瓶颈”的乌托邦，存在的只有你此刻正顶在哪一层天花板下。</p>
+<p>而它的另一面——也是最隐蔽的陷阱——在于一次看似合理的改动可能会在暗处把事情搞砸。既然所有硬件资源共享同一池预算，给这边减压，往往会把压力转嫁到那边。你完全可能强行往芯片上塞进更多并发线程，却无意中把每个线程的寄存器榨干，最终虽然盯着的那个指标好看了，实际总耗时反而变慢。这正是改后必测的铁律所在：纸面上天衣无缝的优化，暗地里可能在其他地方赔得精光，只有实测的端到端运行时间不会说谎。各项指标是破案线索，墙上时钟才是最终裁判。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把 GPU 代码写快，靠的从来不是背熟多少奇技淫巧，而是克制住“凭直觉瞎猜”的工程纪律。</p>
+<p><span class="hl-green">务必先自顶向下测量</span>（看全局时间线），因为只要 GPU 在两次启动间大片闲置，再完美的 Kernel 也毫无意义。每次严格只改一个变量，并复测确认目标瓶颈指标确实发生了移动。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">优化的本质，是一层层敲碎旧瓶颈、去触碰更高的天花板……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">在测量数据指明下刀位置之前，坚决不碰代码。</strong></span></p>
+</div>
+</div>
+</div>
+</div>
 </body>
 </html>

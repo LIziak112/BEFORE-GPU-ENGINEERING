@@ -1,0 +1,38 @@
+{
+  "chapter": 54,
+  "rel_path": "the-measurement-mandate/chapter-54.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "The Measurement Mandate - Chapter 54: Observe, don't assume",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 53: The 91 missing TFLOPS",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 55: Nsight Systems vs Compute →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE MEASUREMENT MANDATE : </span>Chapter 54",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">Observe, don't assume</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Content coming soon...",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": []
+}
