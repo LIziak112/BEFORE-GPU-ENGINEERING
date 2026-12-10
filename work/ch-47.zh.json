@@ -1,0 +1,127 @@
+{
+  "chapter": 47,
+  "rel_path": "shared-memory-and-tiling/chapter-47.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "Shared Memory & Tiling - Chapter 47: Compare-and-swap: The universal atomic primitive.",
+    "zh": "共享内存与分块（Tiling） - 第 47 章：比较并交换（CAS）：通用的原子操作原语"
+  },
+  "nav_prev": {
+    "src": "← Chapter 46: What is predication? Why GPUs refuse to branch.",
+    "zh": "← 第 46 章：什么是谓词执行（Predication）？为什么 GPU 拒绝跳转分支"
+  },
+  "nav_next": {
+    "src": "Chapter 48: Register tiling: The tile inside the tile. →",
+    "zh": "第 48 章：寄存器分块（Register Tiling）：块中之块 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">SHARED MEMORY &amp; TILING : </span>Chapter 47",
+    "zh_html": "<span class=\"title-prefix\">共享内存与分块 — </span>第 47 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">Compare-and-swap: The universal atomic primitive.</span>",
+      "zh_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">比较并交换（CAS）：通用的原子操作原语</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The hardware gives you a handful of built-in atomic operations, safe ways for many threads to update the same spot without stepping on each other, like atomic addition. But what happens when you need something the hardware doesn't offer, some custom update that isn't just an add. It turns out there is one primitive underneath all of them, a single operation from which you can build any atomic update you can imagine. It is called compare-and-swap, and understanding it is understanding how threads coordinate at the deepest level, the foundation of nearly all lock-free code.",
+      "zh_html": "硬件为你内置了寥寥几种原子操作——让成百上千个线程安全更新同一块内存而互不踩踏的工具，比如原子加法。但如果你需要的不是简单的加法，而是某种硬件没有内置的自定义更新逻辑呢？事实证明，所有原子操作的底层都站着同一块基石：只要有这一条原语，你就能拼出你能想象到的任何原子更新。它就是比较并交换（Compare-and-Swap，简称 CAS）。看懂了 CAS，你就看懂了多线程在最底层究竟如何协同——它是几乎所有无锁（Lock-free）代码的根基。"
+    },
+    {
+      "id": "block_2",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Stale Data Problem</span>",
+      "zh_html": "<span class=\"hl-yellow\">过期数据难题</span>"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with the problem it solves. When many threads want to update a shared value in some non-trivial way, you have the classic danger. A thread reads the current value, computes a new one based on it, and writes it back. But between its read and its write, another thread might sneak in, read the same old value, and now they both compute from stale data and one update gets lost. The built-in atomic add avoids this for the specific case of adding, by doing the whole read-add-write as one indivisible step. But addition is only one kind of update. What about all the others, taking a maximum with some complicated condition, updating a value only if it passes some test, modifying a packed structure. The hardware can't provide a dedicated atomic for every possible operation.",
+      "zh_html": "先看它究竟在解决什么问题。当大量线程想要以某种复杂方式更新同一个共享变量时，经典的并发危险立刻浮现：一个线程读出当前值，据此算出新值，再写回内存；可就在它“读”和“写”的缝隙里，另一个线程悄悄插了进来，读走了同一个旧值。结果两个线程都基于过期数据算出结果，后写进去的直接覆盖掉前一个，一次更新就这样凭空丢失。内置原子加法针对“相加”这一特例解决了问题，因为它把“读—加—写”焊死成了不可分割的单一步骤。但加法只是千百种更新中的一种——带复杂条件求最大值、满足特定校验才更新、修改位域打包结构怎么办？硬件不可能为世上每一种自定义操作都单独造一条专用原子指令。"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Universal Primitive</span>",
+      "zh_html": "<span class=\"hl-pink\">通用原语</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So what is the one general tool. Compare-and-swap is a single indivisible operation that does exactly this. You hand it three things, a memory location, the value you expect to find there, and the new value you want to put there. Atomically, in one unbreakable step, it checks whether the location still holds the value you expected. If it does, it writes your new value and reports success. If it doesn't, meaning someone else changed it since you looked, it writes nothing and reports failure, handing you back the value it actually found. That's the whole primitive, check if it is what I expect, and only if so, swap in my new value, all as one atomic action that no other thread can interrupt.",
+      "zh_html": "那么，那把以一敌百的通用工具是什么？比较并交换（CAS）是一条不可分割的单一硬件操作，干的正是这件事：你交给它三个参数——目标内存地址、你预期那里存放的旧值、以及你想写入的新值。硬件会以不可打断的原子步骤检查该地址当前是否仍然等于你的预期值：如果相等，立刻写入你的新值并回报成功；如果不相等（说明在你看完之后有人改过它），则什么也不写，直接回报失败，并把该地址此刻真正的最新值交还给你。这就是整条原语的全部逻辑：“确认它还是我上次看到的值，唯有如此才换上我的新值”——全程封装成一道任何其他线程都无法插足的原子铁幕。"
+    },
+    {
+      "id": "block_6",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Try-and-Retry Loop</span>",
+      "zh_html": "<span class=\"hl-blue\">尝试与重试循环</span>"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the beautiful part, how this one operation lets you build any atomic update you want. The pattern is a loop. First, you read the current value of the shared location. Second, you compute your desired new value from it, doing whatever arbitrary calculation you like, no restrictions, because this part is just local work on your own copy. Third, you attempt a compare-and-swap, saying, put my new value here, but only if the location still holds the value I originally read. If it succeeds, great, your update landed cleanly and you are done. If it fails, it means another thread changed the value in the meantime, so your computation was based on stale data, and you simply loop back and try again with the new current value it handed you. You keep retrying until a swap succeeds.",
+      "zh_html": "最精妙的部分来了：单靠这一条原语，怎么就能搭出任意想要的原子更新？答案是一段循环模式。第一步，读出共享位置的当前值；第二步，基于这个值算出你想写入的新值——你想做多复杂的运算都行，毫无限制，因为这一步完全是在你自己的私有副本上本地计算；第三步，发起一次 CAS，告诉硬件：“只有当这个位置依然存着我当初读到的那个值时，才把我的新值写进去。”如果成功，大功告成，你的更新干净落地；如果失败，说明中途有别的线程改掉了数据，你刚才算的基于过期数据，于是直接拿着 CAS 返回的最新当前值回到循环开头重算再试，直到某一次交换成功为止。"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So consider why this loop is correct. The only way your swap succeeds is if the value never changed between your read and your swap, which means your computation was based on current data and your update is valid. If anyone interfered, the compare fails, and you throw away your stale attempt and redo it fresh. So you can never accidentally overwrite someone else's update with a computation based on old data. The compare is the guard that guarantees you only commit when your view of the world was still accurate. This read-compute-tryswap-retry loop can implement literally any atomic operation, which is why compare-and-swap is called universal, every other atomic is really just a specialized, hardware-accelerated version of this pattern.",
+      "zh_html": "想清楚为什么这段循环绝对正确：你的 CAS 能够成功，唯一前提就是从你读取到你提交之间，那个内存位置的值从未被任何人动过——也就是说，你的计算严格基于最新鲜的数据，更新完全有效。一旦期间有人插手修改，比较必然失败，你立刻作废这次过期尝试、基于最新值重头再来，绝无可能拿旧数据算出的结果把别人的更新覆盖掉。那一次“比较”就是门卫，死死守住“只有视野未过期才允许提交”的底线。这套“读取—计算—尝试交换—失败重试”的循环，能实现字面意义上的任何原子操作，这正是 CAS 被称为通用原语的原因——其余所有原子操作，本质上都只是这套模式的硬件特化加速版。"
+    },
+    {
+      "id": "block_9",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Cost of Retrying</span>",
+      "zh_html": "<span class=\"hl-green\">重试的代价</span>"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Now the objection that reveals the cost. If failed attempts just retry, doesn't that mean threads can waste tons of work spinning in the loop, redoing their computation over and over. Yes, and this is the real price. When many threads hammer the same location at once, only one wins each round, and all the others fail their compare and have to loop back and try again. Under heavy contention, threads can retry many times before succeeding, and all that recomputation is wasted effort. So compare-and-swap loops are wonderful when contention is light, threads rarely collide and almost always succeed on the first try, but they degrade badly when a crowd all fights over one spot, everyone spinning and retrying while one at a time squeezes through. It is the same lesson as every shared-location update, the coordination is cheap only when the threads are mostly not actually colliding.",
+      "zh_html": "下面这个反问直指它的真实成本：既然失败了就重来，那线程岂不是可能在循环里疯狂空转，把同一段计算翻来覆去白做无数遍？没错，这就是它实打实的代价。当大批线程同时猛砸同一个内存地址时，每一轮只能有一个线程胜出，其余所有线程全部比较失败、被迫打回重算。在重度竞争下，线程往往要重试很多轮才能过关，期间所有的重复计算全是纯粹的浪费。因此，CAS 循环在竞争轻微时如鱼得水——线程鲜少撞车，几乎把把一次过关；一旦一大群线程死磕同一个热点，性能就会断崖式崩塌，所有人都在原地空转重试，每次只放行一个。这和所有共享热点更新遵循同一条铁律：并发协调之所以廉价，前提是绝大多数时候线程并没有真正撞在一起。"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And this is exactly why, on a gpu with its thousands of threads, you avoid funneling them all onto one location whenever you can. The retry storm from a massive crowd contending on a single spot can cripple performance. So the fast pattern is to let threads work on their own private spots and only combine at the end, or to use the built-in specialized atomics when they fit, and to reach for the compare-and-swap loop mainly for the custom updates that nothing else can express, ideally where the contention is spread out rather than concentrated. The tool is universal and powerful, but its cost scales with how much the threads crowd the same place.",
+      "zh_html": "正因如此，在动辄数千线程并行的 GPU 上，能不把所有线程一股脑灌向同一个内存地址，就千万别这么干。海量线程争抢单点掀起的重试风暴，足以把整颗芯片的性能直接拖垮。真正高效的写法是让线程先在各自私有空间里算完、只在最后阶段归并，或者在场景契合时优先调用硬件内置的专用原子指令；把 CAS 循环留给其他原语表达不了的自定义原子更新，而且尽量让竞争分散到不同位置而非扎堆一点。工具本身万能且锋利，但它的开销会随着线程在同一点上的拥挤程度急剧放大。"
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. The hardware offers a few fixed atomic operations, but compare-and-swap is the universal one beneath them all, a single indivisible check-and-conditionally-write. From it you build any atomic update through a loop, read the value, compute your new one however you like, then try to swap it in only if nothing changed, and retry if something did. It is correct because the swap only commits when your view was still current, so you never clobber another thread's work with stale data. Its cost is the retrying under contention, which is cheap when collisions are rare and punishing when a crowd fights over one spot. The deep idea is that all coordination between threads ultimately rests on this one tiny atomic promise, I will change this only if it is still what I last saw, and everything else, every lock, every counter, every shared update, is built on top of that single honest guarantee.",
+      "zh_html": "全貌已经清晰：硬件只内置了少数固定原子操作，而比较并交换（CAS）是立在它们之下的通用基石——一条不可分割的“校验并条件写入”原语。依托它，你可以用一段循环拼出任意原子更新：先读值，再随心所欲本地计算新值，接着尝试在原值未变的前提下换入新值，若被别人抢先改动则原地重试。它的正确性来自那道硬性守门：只有你的数据视野依然最新，写入才会落地，绝不会拿陈旧计算结果覆盖他人成果。它的代价则是高竞争下的重试空转——冲突稀疏时近乎免费，千军万马抢独木桥时代价惨重。最深层的洞见在于：多线程间的一切同步协调，归根结底都建立在这句微小而诚实的原子承诺之上——“唯有它还是我上次见到的样子，我才动手改写”；所有锁、所有计数器、所有共享状态更新，都筑造在这块基石之上。"
+    }
+  ],
+  "svg_slots": []
+}

@@ -1,0 +1,235 @@
+{
+  "chapter": 45,
+  "rel_path": "global-memory-and-coalescing/chapter-45.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "Global Memory & Coalescing - Chapter 45: DRAM row-buffer thrashing: why scattered access is structurally broken.",
+    "zh": "全局内存与合并访存 - 第 45 章：DRAM 行缓冲颠簸：为什么离散访存在结构上就注定崩溃"
+  },
+  "nav_prev": {
+    "src": "← Chapter 44: What is memory coalescing? 32 threads, 1 transaction vs 32 transactions.",
+    "zh": "← 第 44 章：什么是内存合并访问？32 个线程：1 次事务 vs. 32 次事务"
+  },
+  "nav_next": {
+    "src": "Chapter 46: What is predication? Why GPUs refuse to branch. →",
+    "zh": "第 46 章：什么是谓词执行（Predication）？为什么 GPU 拒绝跳转分支 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">GLOBAL MEMORY &amp; COALESCING : </span>Chapter 45",
+    "zh_html": "<span class=\"title-prefix\">全局内存与合并访存 — </span>第 45 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">DRAM row-buffer thrashing: why scattered access is structurally broken.</span>",
+      "zh_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">DRAM 行缓冲颠簸：为什么离散访存在结构上就注定崩溃</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the specialist circuit*",
+      "zh_html": "*专精电路*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "For years, a GPU's cores did math one small operation at a time: one multiply, one add, over and over. Then the workloads shifted to AI, which is almost entirely one operation: multiplying matrices, done at colossal scale.",
+      "zh_html": "多年来，GPU 核心干的都是细碎的常规算术：一次乘法、一次加法，周而复始。随后计算负载全面转向 AI——而 AI 几乎从头到尾只做一件事：以惊人的规模做矩阵乘法。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> So chipmakers did something drastic. They carved out a piece of the chip and built a circuit that does nothing but multiply small matrices, in a single shot, dozens of times faster than the regular cores could.",
+      "zh_html": "<span class=\"arrow\">↳</span> 于是芯片厂商祭出了一记狠招：直接从硅片上划出一块专地，造出一套什么杂活都不干、只管一口气算完小矩阵乘法的专用电路，速度比普通核心快出几十倍。"
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "These are <strong class=\"hl-red\">tensor cores</strong>, and they are the reason a modern GPU can train models that would have been unthinkable a decade ago. Understanding them shows you what happens when hardware stops being general and becomes a specialist.",
+      "zh_html": "这就是 <strong class=\"hl-red\">Tensor Core</strong>——正是它们让现代 GPU 得以训练出十年前想都不敢想的庞大模型。看懂 Tensor Core，你就能体会当硬件放弃“全能通才”、化身“极致专才”时会迸发出怎样的威力。"
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Generalist Ceiling</span>",
+      "zh_html": "<span class=\"hl-yellow\">通才核心的天花板</span>"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with how a regular core works, because the contrast is the whole point. An ordinary GPU core is a generalist. It can add, multiply, compare, do all sorts of operations, but only one at a time, in sequence.",
+      "zh_html": "先看普通核心是怎么工作的，因为两者的反差才是全部重点。一颗普通的 GPU 核心是个通才：加法、乘法、比较，样样都会，但每个拍子只能按顺序做其中一件。"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The fundamental step in multiplying matrices is to take two numbers, multiply them, and add the result to a running total: a multiply-then-add. A regular core does one of these per tick. And multiplying two large matrices requires an astronomical number of these multiply-adds. So even with thousands of regular cores each grinding through them one per tick, the sheer count of operations is enormous, and that is the ceiling on how fast the math can go.",
+      "zh_html": "矩阵乘法最基本的动作，是取出两个数相乘，再把乘积累加到总和里——也就是一次乘加运算（Multiply-Add）。普通核心每个时钟节拍只能完成一次乘加。而两个大矩阵相乘，需要天文数字般的乘加次数；哪怕上千个普通核心齐上阵、各自每拍磨一次，庞大的操作总数依然摆在那里，锁死了算力的上限。"
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Tensor Core Answer</span>",
+      "zh_html": "<span class=\"hl-pink\">Tensor Core 给出的答案</span>"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Now the question that led to tensor cores: if the entire workload is dominated by this one pattern, multiply-add repeated billions of times in the specific structure of a matrix multiply, why keep doing it one step at a time on general hardware? Why not build a dedicated circuit that swallows a whole chunk of that pattern in one bite?",
+      "zh_html": "催生 Tensor Core 的追问直截了当：既然整片工作负载都被“按矩阵乘法结构重复数十亿次乘加”这一种固定模式彻底统治，为什么还要在通用硬件上一步步慢慢磨？为什么不造一块专用电路，一口就把整块矩阵乘法的模式吞下去？"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That is exactly what a tensor core is. Instead of doing one multiply-add per tick, a tensor core takes two small matrices as input and computes their entire product in effectively a single operation.",
+      "zh_html": "Tensor Core 正是为此而生。它不再每拍只算一次乘加，而是直接吃进两个小矩阵，在实质上单次硬件操作内就把它们的完整乘积算出来。"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Picture a small grid of tiny multiply-add units all wired together in hardware, arranged so that the numbers flow through them and every multiply-add needed for that little matrix multiply happens at once, in parallel, in one coordinated step. What would have been many separate instructions on a regular core, marching through row-times-column one pair at a time, collapses into a single hardware action that produces the whole small result grid together.",
+      "zh_html": "想象一张由许多微型乘加单元在硬件里直接焊连而成的小网格：数据像水流一样穿行其中，这个小矩阵乘法所需的全部乘加在同一个协同步骤里瞬间并行完成。放在普通核心上原本要拆成一大串独立指令、逐对推进“行乘列”的繁琐过程，被折叠成了单次硬件动作，一口气吐出整张小结果矩阵。"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So where a regular core does one multiply-add, a tensor core does a whole batch of them fused into one step, which is where the huge speedup comes from.",
+      "zh_html": "普通核心每拍算一次乘加，Tensor Core 却把一整批乘加熔铸在一步之内完成——那几十倍的惊人提速，正来源于此。"
+    },
+    {
+      "id": "block_13",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Rigid Specialist</span>",
+      "zh_html": "<span class=\"hl-blue\">死板的专才</span>"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "And this raises the obvious question: if this specialized circuit is so much faster, why not build the whole chip out of tensor cores and forget the regular ones?",
+      "zh_html": "这就冒出了一个显而易见的问题：既然这套专用电路快了这么多，干嘛不拿 Tensor Core 铺满整块芯片，把普通核心全扔掉？"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Because a tensor core is a rigid specialist. It does exactly one thing, multiply small matrices, and nothing else. It cannot run your general logic, cannot handle branches, cannot do the thousand other operations a real program needs. The moment your work is not a matrix multiply, the tensor core is useless.",
+      "zh_html": "因为 Tensor Core 是个极其死板的专才。它只会干这一件事——小矩阵相乘，此外一概不会。它跑不了你的通用逻辑，处理不了条件分支，更干不了真实程序所需的成千上万种其他操作。只要你的任务不是矩阵乘法，Tensor Core 就毫无用武之地。"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So a GPU keeps both: a sea of flexible general cores for all the varied work, and a set of tensor cores for the one specialized pattern that dominates AI. It is the classic tradeoff: specialized hardware is dramatically faster at its one job and worthless at everything else, so you include it alongside the generalists rather than replacing them.",
+      "zh_html": "因此，GPU 必须两者兼备：一片灵活的通用核心海洋，扛起五花八门的日常计算；再加上一批 Tensor Core，专门收割统治 AI 的那一种核心模式。这是硬件设计里的经典权衡：专用硬件在自己的独门绝活上快到飞起，干别的却一文不值——所以我们把它配在通才身旁，而不是取而代之。"
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Role of Low Precision</span>",
+      "zh_html": "<span class=\"hl-green\">低精度的助推力</span>"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is a second key part of how tensor cores get their speed, and it ties into a theme that runs through modern AI hardware. They typically take their inputs in a lower-precision form, numbers stored with fewer bits, coarser and less exact.",
+      "zh_html": "Tensor Core 的极速还有第二大支柱，而且它紧扣着贯通现代 AI 硬件的另一条主线：它们通常接收低精度格式的输入——用更少的比特位来存数字，颗粒更粗、没那么精确。"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Feeding smaller, coarser numbers lets the circuit pack in more multiply-add units and run them faster, because each one is doing cheaper arithmetic. And this works for the same reason quantization works: neural networks are tolerant of imprecision, so doing the multiplies in a coarse form barely affects the final result while dramatically boosting speed.",
+      "zh_html": "喂给它更小、更粗的数字，电路就能塞进更多乘加单元、跑出更高的速度，因为每个单元做的算术都更轻便。这之所以行得通，和量化（Quantization）背后的原理如出一辙：神经网络天生对微小误差不敏感，用粗精度做乘法几乎不影响最终效果，却能换来成倍暴涨的算力。"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "To keep things from drifting too far, the circuit often accumulates its running totals in a more precise form even while multiplying in the coarse one, getting most of the speed of low precision without the full loss of accuracy. So tensor cores are fast partly because they are specialized, and partly because they lean into low precision exactly where the math can tolerate it.",
+      "zh_html": "为了防止误差越滚越大，电路通常会在用低精度做乘法的同时，改用更高精度的格式来累加运行总和——既吃下了低精度带来的绝大部分提速，又避开了精度崩盘的代价。所以 Tensor Core 之所以快，一半靠电路专精，另一半靠在数学容忍的边界内果断拥抱低精度。"
+    },
+    {
+      "id": "block_21",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Hungry Circuit</span>",
+      "zh_html": "<span class=\"hl-yellow\">胃口惊人的饿兽</span>"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now it is worth connecting this to why you still need everything else you know about the memory system. A tensor core is so fast at the math that it makes the imbalance between compute and memory even more extreme.",
+      "zh_html": "最后，有必要把这件事和你前面学过的整套内存体系串起来。Tensor Core 算得实在太快了，反而把算力与访存之间的失衡推向了更加极端的地步。"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The circuit can consume small matrices and spit out products at a blistering rate, which means it is even hungrier for data than a regular core. So feeding it becomes the whole challenge, and all the techniques for staging data in fast memory and reusing it heavily become more important, not less. A tensor core starved for data is an even bigger waste than a regular core starved for data, because it could have done so much more. <span class=\"hl-yellow\">The specialist circuit made the math so cheap that moving the data is now almost the entire game.</span>",
+      "zh_html": "这套电路吞下小矩阵、吐出乘积的速度快如闪电，意味着它对数据的饥渴程度远超普通核心。于是，“怎么喂饱它”成了整场战役的全部焦点——前面讲过的所有把数据暂存到高速内存并狠狠复用的技巧，非但没有过时，反而变得更加生死攸关。一颗挨饿空转的 Tensor Core，浪费掉的算力比一颗挨饿的普通核心惨重得多，因为它本可以干完多得多的活。<span class=\"hl-yellow\">专用电路把算术本身压得如此廉价，以至于数据搬运如今几乎成了整场游戏的全部。</span>"
+    },
+    {
+      "id": "block_24",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. Regular GPU cores are generalists that do one multiply-add at a time, and matrix multiplication needs an astronomical number of those, which caps how fast AI math can run. Tensor cores are specialized circuits that compute a whole small matrix product in a single fused hardware step, dozens of times faster, by wiring many multiply-add units together and running them at once.",
+      "zh_html": "纵观全局：普通 GPU 核心是每拍算一次乘加的通才，而矩阵乘法动辄需要天文数字般的乘加操作，死死卡住了 AI 计算的速度上限。Tensor Core 则是专用电路，通过把众多乘加单元硬连线并同步运行，在单次融合硬件步骤里算出整个小矩阵的乘积，速度飙升数十倍。"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "They cannot do anything but matrix multiply, so they live alongside the flexible general cores rather than replacing them, and they lean on low precision where the math can tolerate it for extra speed. And because they make the math so blindingly fast, they push the real bottleneck even harder onto the memory system, making the art of feeding them the central problem.",
+      "zh_html": "它除了矩阵乘法什么都干不了，所以只能与灵活的通用核心并肩共存，并在数学可容忍之处借助低精度榨取额外速度。也正因为它把算术变得如此快如闪电，它把真正的瓶颈更加猛烈地推向了内存系统，让“如何喂饱它”彻底成了核心命题。"
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The deep lesson is that when one pattern dominates everything,<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">the winning move is to burn silicon on a circuit that does only that pattern,</strong></span><br/>\n            and then spend all your remaining effort just keeping that circuit fed.",
+      "zh_html": "最深刻的教训在于：当一种计算模式彻底统治一切时，<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">致胜的一步就是把硅片砸进只做这一种模式的专用电路，</strong></span><br/>\n然后把剩下全部的心血，都花在源源不断地喂饱这套电路上。"
+    }
+  ],
+  "svg_slots": []
+}

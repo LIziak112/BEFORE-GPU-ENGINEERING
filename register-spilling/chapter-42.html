@@ -1,146 +1,80 @@
 <!DOCTYPE html>
-<html lang="en">
+
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Register Spilling - Chapter 42: When spilling is acceptable: and when it destroys performance.</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>寄存器溢出 - 第 42 章：寄存器溢出何时可以接受，何时又是性能杀手</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-41.html" class="nav-sidebar nav-prev">← Chapter 41: Splitting the giant</a>
-    <a href="../global-memory-and-coalescing/chapter-43.html" class="nav-sidebar nav-next">Chapter 43: Why global memory latency is 350 to 1,000 cycles: the physics of distance. →</a>
-
-    <!-- Notebook Header -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">17 / jul / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">REGISTER SPILLING : </span>Chapter 42</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow" style="font-size: 0.9em;">When spilling is acceptable: and when it destroys performance.</span></h1>
-        <span class="annotation">*the thirty-two windows*</span>
-        
-        <!-- Section: Introduction -->
-        <p style="margin-top: calc(var(--grid-size) * 1.5);">
-          The fast on-chip memory that GPU threads share is often called a scratchpad, and it is praised for being roughly a hundred times quicker than main memory. 
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> But that speed comes with a hidden rule, and if you break it, that same fast memory quietly slows down by up to thirty-two times, turning your carefully optimized code into a crawl. 
-        </p>
-        
-        <p>
-          The culprit is something called a <strong class="hl-red">bank conflict</strong>, and it is one of the most common invisible performance killers in GPU code. Understanding it means understanding that fast memory is only fast if all your threads access it in the right shape.
-        </p>
-
-        <!-- Section: How it works -->
-        <h2><span class="hl-yellow">Thirty-Two Separate Doors</span></h2>
-        
-        <p>
-          Start with why this fast memory is fast in the first place. The reason it can serve a whole bundle of 32 threads almost instantly is that it is not one single door that everyone queues at. It is physically built as 32 separate doors, or windows, side by side, each able to hand out data independently at the same moment. 
-        </p>
-        <p>
-          So when the 32 threads of a bundle each want a value, the ideal case is that all 32 windows open at once, each serving one thread, and the entire bundle gets its data in a single tick. Thirty-two requests satisfied in parallel through thirty-two independent windows. <span class="hl-yellow">That parallelism across the windows is the entire source of the speed.</span>
-        </p>
-
-        <!-- Section: The Serialization Trap -->
-        <h2><span class="hl-pink">The Serialization Trap</span></h2>
-
-        <p>
-          Now the catch, which follows directly from that design. The memory is spread across those 32 windows in a repeating pattern, consecutive slots of memory assigned to consecutive windows, wrapping around. So slot zero belongs to window zero, slot one to window one, and so on, and after slot thirty-one it wraps back so slot thirty-two belongs to window zero again. Each window is responsible for its own set of slots. 
-        </p>
-        <p>
-          And here is the rule: <strong class="hl-pink">a single window can only serve one thread at a time.</strong> If two threads in the bundle happen to want slots that live behind the same window, that window cannot open twice at once. It has to serve the first thread, then the second, one after the other. Those two threads are now serialized, waiting in line at the same window while the other windows sit idle.
-        </p>
-        <p>
-          So picture the disaster case. Suppose every one of the 32 threads wants a slot that happens to map to the very same window. Now instead of 32 windows opening in parallel, you have one window serving 32 threads in a slow single-file line, one after another, while the other 31 windows do nothing. The access that should have taken a single tick now takes thirty-two ticks. You got the worst possible slowdown, and you were using the fast memory the whole time. It wasn't slow because of the memory, it was slow because your threads all crowded the same window. This is a bank conflict, two or more threads in a bundle colliding on the same window, forcing serialization.
-        </p>
-
-        <!-- Section: What causes it -->
-        <h2><span class="hl-blue">What Causes the Crowd?</span></h2>
-
-        <p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">
-          So what actually causes threads to crowd one window?
-        </p>
-
-        <p>
-          It comes down to the spacing between the slots your threads access, the stride. If the 32 threads read 32 consecutive slots, each lands on a different window, perfect parallelism, no conflict. But suppose each thread reads a slot spaced out by a stride that happens to line up with the number of windows. Then thread after thread lands on the same window, because the wrapping pattern brings them all back to the same place. 
-        </p>
-        <p>
-          A very common way this happens is walking down a column of a two-dimensional grid whose width matches the window count, where every element in that column sits behind the same window. So a completely natural access pattern, reading down a column, can accidentally funnel the whole bundle into one window and trigger the maximum slowdown, without you ever seeing anything obviously wrong in the code.
-        </p>
-
-        <!-- Section: The Exception -->
-        <h2><span class="hl-green">The Exception: Identical Values</span></h2>
-        
-        <p class="handwritten-highlight text-green" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">
-          Now a fair objection, because it seems like sharing a window should always be the problem. What if all 32 threads want the exact same slot, not just the same window but the identical value? Isn't that the worst conflict of all, 32 threads on one window?
-        </p>
-
-        <p>
-          Surprisingly, no, and this is a neat exception. When all the threads want the very same value, the hardware doesn't make them line up. It simply reads that one value once and <strong class="hl-green">broadcasts it to all of them simultaneously</strong>, in a single tick. 
-        </p>
-        <p>
-          The conflict only happens when threads want different slots that unfortunately share a window. Wanting the identical slot is free, served to everyone at once. So it is not sharing a window that hurts, it's specifically different addresses colliding on the same window. Same address, broadcast, fast. Different addresses, same window, serialized, slow.
-        </p>
-        
-        <!-- Section: The Fix -->
-        <h2><span class="hl-yellow">The Fix: Memory Padding</span></h2>
-
-        <p>
-          So how do you fix a conflict once you find one? The classic trick is delightfully simple: you pad the memory. If reading down a column is funneling everyone onto one window because the grid's width lines up badly with the window count, you just make each row of the grid one slot wider than it needs to be. 
-        </p>
-        <p>
-          That little extra padding shifts where each row starts, so that the elements of a column now land on different windows instead of the same one. You waste a tiny bit of memory on padding you never use, and in exchange the whole bundle spreads across all the windows and reads in a single tick again. It's one of the highest-value-for-effort fixes in GPU programming, a sliver of wasted space buying back a thirty-two-fold slowdown.
-        </p>
-
-        <!-- Takeaway -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-
-          <p>
-            So the whole picture. The shared scratchpad is fast because it is built as many independent windows that can all serve threads at once, but each window can only serve one thread at a time. When threads in a bundle want different slots that map to the same window, they collide and get serialized, and in the worst case a full bundle crowding one window runs thirty-two times slower, all while appearing to use the fast memory. 
-          </p>
-          
-          <p>
-            The collisions come from the stride of your access lining up badly with the number of windows, classically when marching down a column. The one exception is that all threads wanting the identical value is free, because the hardware broadcasts it. And the standard cure is to pad your data so accesses spread back across all the windows. 
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            The deeper lesson is a familiar one on this hardware: fast is never automatic.<br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">Even the fastest memory on the chip is only fast if you approach it in the shape it was built for.</strong></span>
-          </p>
-        </div>
-
-      </div>
-    </div>
-
-  </div>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-41.html">← 第 41 章：拆分庞然大物</a>
+<a class="nav-sidebar nav-next" href="../global-memory-and-coalescing/chapter-43.html">第 43 章：为什么全局内存延迟高达 350 到 1,000 个周期：距离的物理学 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">寄存器溢出 — </span>第 42 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">寄存器溢出何时可以接受，何时又是性能杀手</span></h1>
+<span class="annotation">*三十二扇服务窗口*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">GPU 线程共享的那块高速片上存储通常被称为片上暂存器（Scratchpad），向来以比主存快上大约 100 倍而闻名。</p>
+<p class="text-blue"><span class="arrow">↳</span> 可这份极速背后藏着一条隐形铁律：一旦踩线违背，这同一块高速内存就会悄无声息地暴跌多达 32 倍的速度，把你精心打磨的优化代码拖成龟速爬行。</p>
+<p>罪魁祸首叫作<strong class="hl-red">存储体冲突（Bank Conflict）</strong>，是 GPU 代码里最常见的隐形性能杀手之一。看懂它，你就会明白：高速内存绝不是无条件快的，只有当所有线程按它喜欢的“队形”去访问时，它才快得起来。</p>
+<!-- Section: How it works -->
+<h2><span class="hl-yellow">三十二扇独立的门</span></h2>
+<p>先从这块高速内存为什么快说起。它之所以几乎能在一瞬间伺候完一整个 32 线程的 Warp（线程束），是因为它压根不是一扇让所有人排长队的独木门——它在物理上被建成了并排的 32 扇独立窗口（Bank），每一扇都能在同一瞬间各自独立吐出数据。</p>
+<p>因此，当一捆 32 个线程各自索要一个数值时，最理想的画面是 32 扇窗口同时敞开、每扇伺候一个线程，整捆线程在一个时钟拍子里全部拿到数据。32 路请求穿过 32 扇独立窗口并行兑现——<span class="hl-yellow">跨越这些窗口的并行能力，正是它极速的全部源泉。</span></p>
+<!-- Section: The Serialization Trap -->
+<h2><span class="hl-pink">串行化的陷阱</span></h2>
+<p>可隐患也紧跟着这套设计冒了出来。共享内存按循环交替的方式铺在这 32 扇窗口后面：连续的内存槽位依次分给连续的窗口，满一轮就绕回起点。也就是说，0 号槽位归 0 号窗口，1 号槽位归 1 号窗口，以此类推，越过 31 号槽位后又绕回来——32 号槽位重新归 0 号窗口管。每扇窗口只负责自己名下的那一串槽位。</p>
+<p>铁律就在这里：<strong class="hl-pink">同一扇窗口同一时刻只能服务一个线程。</strong>如果这捆线程里恰好有两个人要取的数据都藏在同一扇窗口后面，这扇窗口没法同时开两次，只能先伺候完第一个，再轮到第二个。这两个线程就此被迫串行化，挤在同一扇窗口前排队，而旁边别的窗口却闲得发慌。</p>
+<p>想象一下最惨烈的灾难场景：假如 32 个线程要取的槽位好巧不巧全都映射到了同一扇窗口。原本该 32 扇窗口并行齐开，现在变成 1 扇窗口排起 32 人的长龙逐个伺候，另外 31 扇窗口彻底歇业。本该一拍拿完的数据，硬生生拖成了 32 拍。你吃下了最惨重的 32 倍减速，而且全程用的还是那块高速共享内存！慢的根本不是内存本身，而是你的线程全挤进了同一扇窗。这就是存储体冲突——同一个 Warp 里两个或更多线程撞上了同一扇窗口，被迫排队串行。</p>
+<!-- Section: What causes it -->
+<h2><span class="hl-blue">是什么把线程挤到了一起？</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">到底是什么导致大家扎堆挤向同一扇窗口的？</p>
+<p>归根结底取决于线程访问槽位之间的间距——也就是步长（Stride）。如果 32 个线程读取 32 个连续槽位，每人恰好落在一扇不同的窗口上，完美并行、零冲突。可一旦线程之间的访存步长刚好踩中窗口总数（32）的倍数，循环取模就会把一个又一个线程精准拽回同一扇窗口。</p>
+<p>实战中最常踩坑的写法，就是在一个宽度恰好等于窗口数的二维网格里按列往下读——这一整列的每个元素都排在同一扇窗口后面。于是，一段看上去再自然不过的“按列读取”代码，就会在不声不响中把整捆 32 个线程全塞进同一扇窗，触发最极端的 32 倍暴跌，而你盯着源码看半天也看不出哪里写了错。</p>
+<!-- Section: The Exception -->
+<h2><span class="hl-green">唯一的例外：读取同一个值</span></h2>
+<p class="handwritten-highlight text-green" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">这里有个很合理的反问：既然共用一扇窗口就会出事，那如果 32 个线程要读的是完全同一个槽位——不只是同一扇窗，而是同一个地址的同一个值呢？32 个线程挤一扇窗，岂不是最严重的冲突？</p>
+<p>出人意料的是：不会！这是一个非常漂亮的硬件特例。当所有线程要的都是完全同一个值时，硬件绝不会傻傻地让它们排队，而是只读这一次，然后在一个时钟拍子里把它<strong class="hl-green">同时广播给所有线程</strong>。</p>
+<p>冲突只发生在“线程索要不同槽位、却偏偏撞进同一扇窗口”的时候。大家要同一个槽位反而是零代价的，一步到位广播发齐。所以伤性能的不是共用窗口本身，而是不同地址在同一扇窗口上狭路相逢：同地址，广播，飞快；不同地址撞同窗，串行，巨慢。</p>
+<!-- Section: The Fix -->
+<h2><span class="hl-yellow">解法：内存填充（Padding）</span></h2>
+<p>揪出冲突之后怎么修？经典招数简单得令人拍案叫绝：给内存做填充（Padding）。既然按列读取之所以全撞在一扇窗上，是因为二维网格的行宽刚好撞上了窗口数量，那你只需要把每一行多垫出 1 个用不上的空槽位。</p>
+<p>多垫这小小一格，每一行的起始位置就顺次错开了一位，原本挤在同一扇窗里的整列元素瞬间散落到了各不相同的窗口上。你只牺牲了一丁点永远不会读取的填充空间，换回的却是整捆线程重新铺满全部 32 扇窗口、重回一拍拿完数据的极速。这是 GPU 编程里性价比最高的优化手法之一——拿一缕微不足道的空间，换回整整 32 倍的性能回升。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把全貌收拢一下：共享片上暂存器之所以快，是因为它由许多彼此独立的窗口并行供数，但每扇窗口同一时刻只能伺候一个线程。只要同一组线程索要的不同槽位落进了同一扇窗口，就会发生碰撞并被迫串行；最坏情况下，整组线程全挤进一扇窗，速度暴跌 32 倍，表面上却还顶着“高速片上内存”的光环。</p>
+<p>这种碰撞源于访存步长与窗口数撞车，最典型的诱因就是按列遍历矩阵。唯一的例外是全员读取同一个地址——硬件会直接广播，毫无代价。而标准的解药就是给数据行尾加上填充，把访问重新打散铺回全部窗口。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">更深一层的教训在这块硬件上早已屡见不鲜：极速从来不会白白掉进碗里。<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">哪怕是芯片上最快的一块内存，也只有当你顺着它的物理结构去访问时，才真正快得起来。</strong></span></p>
+</div>
+</div>
+</div>
+</div>
 </body>
 </html>

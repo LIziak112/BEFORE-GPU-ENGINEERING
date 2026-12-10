@@ -1,0 +1,235 @@
+{
+  "chapter": 43,
+  "rel_path": "global-memory-and-coalescing/chapter-43.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "Global Memory & Coalescing - Chapter 43: Why global memory latency is 350 to 1,000 cycles: the physics of distance.",
+    "zh": "全局内存与合并访存 - 第 43 章：为什么全局内存延迟高达 350 到 1,000 个周期：距离的物理学"
+  },
+  "nav_prev": {
+    "src": "← Chapter 42: When spilling is acceptable: and when it destroys performance.",
+    "zh": "← 第 42 章：寄存器溢出何时可以接受，何时又是性能杀手"
+  },
+  "nav_next": {
+    "src": "Chapter 44: What is memory coalescing? 32 threads, 1 transaction vs 32 transactions. →",
+    "zh": "第 44 章：什么是内存合并访问？32 个线程：1 次事务 vs. 32 次事务 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">GLOBAL MEMORY &amp; COALESCING : </span>Chapter 43",
+    "zh_html": "<span class=\"title-prefix\">全局内存与合并访存 — </span>第 43 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">Why global memory latency is 350 to 1,000 cycles: the physics of distance.</span>",
+      "zh_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">为什么全局内存延迟高达 350 到 1,000 个周期：距离的物理学</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*passing notes*",
+      "zh_html": "*直接传纸条*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "When the 32 threads of a bundle need to share data with each other, the obvious way is to write it into the shared scratchpad memory and have everyone read it back. That works, but it is heavier than it looks, involving a trip to a separate pool of memory, a synchronization barrier so nobody reads too early, and the risk of threads colliding on the same memory windows.",
+      "zh_html": "当同一个 Warp（32 个线程组成的一束）里的线程需要彼此共享数据时，最直观的做法是把数据写进共享的片上暂存器（Scratchpad），再让大家各自读回来。这招确实管用，但比表面看起来重得多：你得绕道去访问另一块独立内存池，插一道同步屏障防止有人抢跑误读，还得承担多个线程撞在同一内存窗口上的冲突风险。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> There is a faster, almost magical alternative for threads within a single bundle, letting them read each other's private values directly, with no shared memory, no barrier, and no collision.",
+      "zh_html": "<span class=\"arrow\">↳</span> 对于同一个 Warp 内部的线程，其实存在一条快得多、近乎魔法的捷径：让它们直接读取彼此的私有数值——不用共享内存，不用屏障，也没有访问冲突。"
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It is called a <strong class=\"hl-red\">shuffle</strong>, and understanding it reveals something deep about why the threads in a bundle are special.",
+      "zh_html": "它叫作<strong class=\"hl-red\">洗牌指令（Shuffle）</strong>。真正看懂它，你就会领悟为什么一个 Warp 里的这 32 个线程如此特别。"
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Scratchpad Tax</span>",
+      "zh_html": "<span class=\"hl-yellow\">片上暂存器的三道税</span>"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with the normal way and why it is clunky. Each thread has its own private working values, held in the fastest storage on the chip, its registers, which no other thread can normally see. So when thread five wants a number that thread twelve computed, it cannot just reach into thread twelve's private storage.",
+      "zh_html": "先看常规做法为什么显得笨重。每个线程都有自己的私有工作数据，存放在芯片上最快的存储——寄存器里，正常情况下别的线程根本看不见。所以，当 5 号线程想要 12 号线程刚算出来的数字时，它没法直接伸手去掏 12 号线程的私有存储。"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The usual solution is a shared bulletin board, the scratchpad. Thread twelve writes its number onto the board, then every thread pauses at a barrier until all the writing is done, and then thread five reads thread twelve's number off the board.",
+      "zh_html": "通常的解法是搬出一块公共留言板——片上暂存器。12 号线程把数字写到留言板上，接着全员在屏障前停下来等所有写入完工，最后 5 号线程再把 12 号线程的数字从板上读走。"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It works, but look at the cost. You went out to a separate memory pool, you forced everyone to stop and wait at the barrier, and if several threads read from the same region of the board they queue up and serialize. Three separate taxes just to pass a number between two threads that are already running side by side.",
+      "zh_html": "这套流程能跑通，但看看代价：你绕道去了一趟独立的内存池，强迫所有人停在屏障前干等；如果好几个线程同时读留言板的同一块区域，它们还得排队串行。仅仅为了在两个本就肩并肩跑着的线程之间传一个数，你硬生生交了三道税。"
+    },
+    {
+      "id": "block_9",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Lockstep Advantage</span>",
+      "zh_html": "<span class=\"hl-pink\">步调一致（Lockstep）带来的红利</span>"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Now the question that motivates the whole trick: if they are all standing shoulder to shoulder marching in step, why should thread five have to leave a note on a distant bulletin board just to hand something to thread twelve? Why can't it just pass the note directly?",
+      "zh_html": "直击整个技巧核心的问题来了：既然这群线程本来就肩并肩站在一起、迈着完全一致的步子前进，为什么 5 号线程递个东西给 12 号线程，还得特意跑到远处的留言板上贴条？为什么不能直接把纸条递过去？"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The 32 threads of a bundle are not really independent. They run in perfect lockstep, executing the same instruction at the same instant, physically right next to each other on the same piece of hardware.",
+      "zh_html": "一个 Warp 里的 32 个线程其实并不是各自为战的独立个体。它们以完美的步调一致（Lockstep）方式运行，在同一瞬间执行完全相同的指令，在物理上就紧挨在同一块硬件上。"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That is exactly what a shuffle does. It is a single instruction that lets a thread reach directly into another thread's registers, within the same bundle, and read the value sitting there, with no detour through shared memory at all.",
+      "zh_html": "这正是 Shuffle 指令干的事。只需一条指令，线程就能直接伸进同一个 Warp 里另一个线程的寄存器，把里面的数值读出来——彻底绕开共享内存，一步到位。"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Thread five simply says, \"give me the value that the thread twelve positions over from me is holding\", and in one step it has it. No bulletin board, no writing, no reading back. The value moves straight from one thread's private register to another's. And because it happens as a single hardware instruction across the whole bundle at once, there is no separate barrier needed. The exchange is inherently synchronized, all 32 threads swapping values in the same instant.",
+      "zh_html": "5 号线程只需喊一句“把离我 12 个位置远的那个线程手里的值给我”，一步之内就拿到手了。没有留言板，没有写入，也没有回读，数值直接从一个线程的私有寄存器飞进另一个线程的寄存器。而且因为这是一条作用在整个 Warp 上的单条硬件指令，根本不需要额外的同步屏障——这次数据交换天生就是同步的，32 个线程在同一瞬间完成互换。"
+    },
+    {
+      "id": "block_14",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Shared Hardware Intimacy</span>",
+      "zh_html": "<span class=\"hl-blue\">共享硬件的亲密距离</span>"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "And this raises the natural question of how that is even possible, when registers are supposed to be private?",
+      "zh_html": "这就引出了一个很自然的问题：寄存器不是号称线程私有的吗？直接去读别人寄存器的操作，在硬件上究竟是怎么做到的？"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The answer is that the 32 threads of a bundle physically share the same execution hardware and their registers sit together in the same register storage on that one unit. Because they move in lockstep and live in the same physical place, the hardware can wire a direct path between their registers, letting them peek at each other's values in a single step.",
+      "zh_html": "答案在于，同一个 Warp 的 32 个线程在物理上共用同一套执行硬件，它们的寄存器也都紧密排布在同一个执行单元的同一片寄存器堆里。正因为它们步调一致又住在一起，硬件完全可以在它们的寄存器之间直接拉通连线，让它们在单个步骤里互相瞄一眼对方的值。"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This is a privilege unique to threads within one bundle. Threads in different bundles, living on possibly different parts of the chip and not in lockstep, cannot do this at all, they are stuck with the slow bulletin board. The shuffle is a special power that comes precisely from the tight, lockstep intimacy of a single bundle.",
+      "zh_html": "这是同一个 Warp 内部线程独享的特权。分属不同 Warp 的线程可能落在芯片的不同角落，彼此也不再步调一致，根本玩不了这招，只能老老实实走慢速的留言板。Shuffle 这项特殊能力，恰恰诞生于单个 Warp 内部那种紧密而步调一致的物理亲密度。"
+    },
+    {
+      "id": "block_18",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">Collapsing and Broadcasting</span>",
+      "zh_html": "<span class=\"hl-green\">归约折叠与广播</span>"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So what is this actually good for? The classic use is collapsing 32 values down to one, like summing them. The old way had every thread write to the scratchpad, sync, read neighbors, sync again, repeatedly. With shuffles, the 32 threads pass their values directly to each other in a folding pattern, each step halving how many active values remain, all through direct register handoffs with no shared memory and no barriers at any point. What took many rounds of write-sync-read becomes a handful of clean shuffle steps.",
+      "zh_html": "那这招在实战里有什么用？最经典的场景就是把 32 个数值折叠归约成一个，比如求和。老办法是每个线程先写进片上暂存器、同步、读邻居的值、再同步，一轮轮循环往复。换用 Shuffle 后，32 个线程像折纸一样直接把数值递给彼此，每一步都让活跃数值减半，全程走寄存器直传，既不碰共享内存，也不需要任何屏障。原本要折腾好多轮“写—同步—读”的活，瞬间化作寥寥几步干脆利落的 Shuffle。"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Another use is broadcast, where one thread has a value everyone needs, and instead of it writing to the board for all to read, every thread just shuffles the value directly out of that one thread's register in a single step. These little bundle-wide exchanges, done through registers, are dramatically cheaper than routing everything through shared memory.",
+      "zh_html": "另一个常见用法是广播（Broadcast）：某个线程手里握着大家都需要的数值，它不必先写到留言板上供大家去读，其余每个线程只需一步 Shuffle，直接从那个线程的寄存器里把值拿走即可。这类 Warp 内部的轻量交换一旦走寄存器直通，成本比绕道共享内存低得多。"
+    },
+    {
+      "id": "block_21",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Bundle Boundary</span>",
+      "zh_html": "<span class=\"hl-yellow\">Warp 的边界</span>"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the honest limits, because the shuffle is powerful but narrow. It is confined entirely to a single bundle of 32 threads. It cannot pass a value to a thread in a different bundle, because that intimacy of shared hardware and lockstep only exists within one bundle.",
+      "zh_html": "现在聊聊它实打实的局限，因为 Shuffle 虽强，施展范围却很窄：它被严格限定在单个 32 线程的 Warp 之内。它无法把数值传给另一个 Warp 里的线程，因为那种共享硬件与步调一致的亲密关系，只存在于单个 Warp 内部。"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So if you need to share data across the whole block of many bundles, you still have to fall back to the scratchpad bulletin board for that wider exchange. Shuffles handle the fast local sharing among 32 neighbors, and shared memory handles the broader sharing across the block, and fast code often uses shuffles for the tight inner exchanges and shared memory only where it genuinely must cross bundle boundaries.",
+      "zh_html": "因此，如果你需要在由多个 Warp 组成的整个线程块（Block）之间共享数据，跨出 Warp 边界的那一步，依然得退回到片上暂存器这块公共留言板。Shuffle 负责 32 个近邻之间的极速局部交换，共享内存负责横跨整个 Block 的广域协作；真正顶尖的高性能代码，往往在最紧凑的内层交换里用尽 Shuffle，只在非跨 Warp 不可的地方才动用共享内存。"
+    },
+    {
+      "id": "block_24",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. Threads normally have private registers, so sharing between them means a clunky trip through shared memory with a barrier and possible collisions. But the 32 threads of a bundle are special, running in lockstep on the same hardware with their registers physically together, which lets a shuffle instruction pass values straight from one thread's register to another's in a single synchronized step: no shared memory, no barrier, no collision.",
+      "zh_html": "把整件事串起来看：线程的寄存器通常是私有的，互相传数就得笨重地绕道共享内存，付上同步屏障和潜在访问冲突的代价。但同一个 Warp 的 32 个线程与众不同——它们在同一块硬件上步调一致地运行，寄存器在物理上也紧挨在一起，于是 Shuffle 指令得以在一个天然同步的步骤里，把数值从一个线程的寄存器直接递到另一个线程的寄存器：无共享内存，无屏障，无冲突。"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It is perfect for collapsing or broadcasting values among the 32, and it is cheaper than the shared-memory route in every way, limited only by the fact that it cannot reach beyond the bundle.",
+      "zh_html": "它天生适合在 32 个线程内部做归约折叠或广播，在方方面面都比走共享内存更省、更快；唯一的边界，就是它触及不到当前 Warp 之外。"
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The deeper idea is that the bundle of 32 is not just a scheduling detail.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">It is a tightly bound unit whose members can talk to each other in ways that threads farther apart simply cannot,</strong></span><br/>\n            and the fastest code exploits that closeness wherever it can.",
+      "zh_html": "更深层的洞见在于：32 个线程组成的 Warp 绝不仅仅是一个调度细节。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">它是一个紧密绑定的物理单元，成员之间能用远距离线程根本做不到的方式直接对话，</strong></span><br/>\n而最快的 GPU 代码，总是在一切可能的地方榨干这份近邻红利。"
+    }
+  ],
+  "svg_slots": []
+}

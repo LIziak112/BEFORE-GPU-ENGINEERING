@@ -1,151 +1,82 @@
 <!DOCTYPE html>
-<html lang="en">
+
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Register Spilling - Chapter 41: Splitting the giant</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>寄存器溢出 - 第 41 章：拆分庞然大物</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-40.html" class="nav-sidebar nav-prev">← Chapter 40: What is register spilling? The cliff between 1 ms and 50 ms.</a>
-    <a href="chapter-42.html" class="nav-sidebar nav-next">Chapter 42: When spilling is acceptable: and when it destroys performance. →</a>
-
-    <!-- Notebook Header -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">17 / jul / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">REGISTER SPILLING : </span>Chapter 41</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow" style="font-size: 0.9em;">Splitting the giant</span></h1>
-        <span class="annotation">*Why "local" memory is not local at all*</span>
-        
-        <!-- Section: Introduction -->
-        <p style="margin-top: calc(var(--grid-size) * 1.5);">
-          Modern models have grown so large that they no longer fit on a single GPU. Not the model's parameters, not the memory it needs to run, none of it. So you are forced to spread one model across many GPUs working together. 
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> And this sounds simple, just cut it into pieces, but it opens up the hardest problem in large-scale AI. Because the moment a model lives on many chips, those chips have to constantly talk to each other, and that talking becomes the new bottleneck. 
-        </p>
-        
-        <p>
-          There are three fundamentally different ways to split a model across GPUs, each with its own pattern of communication and its own way of hurting. Understanding them is understanding how models the size of the ones you use every day are actually run.
-        </p>
-
-        <!-- Section: The Motivation -->
-        <h2><span class="hl-yellow">The Unavoidable Need to Talk</span></h2>
-        
-        <p>
-          Start with the reason you are forced into this at all. A GPU has a fixed, limited amount of memory. A large model's parameters alone can be far more than that, and running it needs even more memory on top. So the model physically cannot sit on one chip. 
-        </p>
-        <p>
-          You have no choice but to divide it across several, and the only question is how you cut it. And every way of cutting creates a need for the GPUs to exchange data, because a model is one connected computation, and if you split that computation across chips, the pieces have to pass results between them. <span class="hl-yellow">The entire art is choosing cuts that minimize how much the chips must talk.</span>
-        </p>
-
-        <!-- Section: Data Parallelism -->
-        <h2><span class="hl-pink">1. Data Parallelism</span></h2>
-
-        <p>
-          The first way is the simplest, called data parallelism, and it applies when the model does fit on one GPU but you want to train it faster on more data. You put a complete copy of the model on each GPU, and feed each copy a different slice of the data. 
-        </p>
-        <p>
-          Each GPU computes independently on its own slice, which is wonderfully parallel with no talking during the work. But there is a catch at the end. Since they are all training one shared model, after each step they must combine what they each learned, averaging their updates together so all the copies stay identical. That averaging step requires every GPU to share its results with all the others, a burst of heavy communication. So data parallelism is nearly free during the computation and then pays a large communication bill at the synchronization point. And it does not solve the core problem, because it requires the whole model to fit on each GPU in the first place.
-        </p>
-
-        <!-- Section: Tensor Parallelism -->
-        <h2><span class="hl-green">2. Tensor Parallelism</span></h2>
-
-        <p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">
-          So what happens when the model itself is too big to fit on one chip? Now you have to split the model, not just the data.
-        </p>
-
-        <p>
-          The second way, tensor parallelism, slices individual layers of the model across GPUs. Take one big mathematical operation in the model and cut it lengthwise, so each GPU holds a fraction of that layer and does a fraction of the work. 
-        </p>
-        <p>
-          The problem is immediate and severe. Because you split a single operation across chips, the chips must combine their partial results to complete that one operation, and this happens deep inside the model, for every layer, on every single token. So tensor parallelism generates constant, intense communication, chips exchanging data many times per token as the computation flows through the split layers. This only works when the GPUs are connected by an extremely fast, short link, because the talking is so frequent that any delay would dominate everything. You keep tensor parallelism inside a tightly connected group of chips sitting right next to each other, never spread across a slow network.
-        </p>
-
-        <!-- Section: Pipeline Parallelism -->
-        <h2><span class="hl-blue">3. Pipeline Parallelism</span></h2>
-        
-        <p>
-          The third way, pipeline parallelism, cuts the model the other direction. Instead of splitting each layer, you put different whole layers on different GPUs: the early layers on the first chip, the middle layers on the next, the late layers on another, like stations on an assembly line. 
-        </p>
-        <p>
-          Data flows through, chip one does its layers then passes the result to chip two, which does its layers and passes to chip three. The communication here is light, just handing off a result once between neighboring stages, not the constant chatter of tensor parallelism. 
-        </p>
-        <p>
-          But it has its own ugly problem. When the first chip is working on the first stage, all the other chips are sitting idle waiting for work to reach them, and when the work has moved down the line, the early chips are now idle. This idle time is called the bubble, and it is pure waste, GPUs doing nothing while they wait their turn in the line.
-        </p>
-
-        <p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">
-          So here is the question that reveals the real engineering: If pipeline parallelism leaves chips idle waiting their turn, how do you keep them all busy?
-        </p>
-        
-        <p>
-          The answer is to not send one piece of work down the line at a time, but to keep a steady stream of them flowing. You break your batch into many small pieces and feed them into the pipeline one after another, so that while chip two is working on the first piece, chip one is already working on the second piece, and soon every chip is busy on a different piece at once, just like a real factory line running full. You cannot eliminate the bubble at the very start and end when the line is filling and draining, but you can shrink it to a small fraction by keeping the pipeline packed with work.
-        </p>
-
-        <!-- Section: Combining them -->
-        <h2><span class="hl-yellow">Braiding them together</span></h2>
-
-        <p>
-          Now the truth about how the biggest models actually run, which is that you don't choose one of these, you combine all three at once. 
-        </p>
-        <p>
-          You use tensor parallelism inside a small group of tightly linked chips to split each layer, because they can talk fast enough to afford the constant chatter. You use pipeline parallelism to spread the model's layers across several such groups, handing off between them with light communication. And you wrap the whole thing in data parallelism, running many complete copies of this multi-GPU model on different data slices to train faster. So a single enormous training run might spread across thousands of GPUs, organized in this layered way, each type of split chosen to match how fast the underlying connections are.
-        </p>
-
-        <!-- Takeaway -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-
-          <p>
-            So the whole picture. Models outgrew single GPUs, forcing you to split them across many, and every split creates communication because one connected computation now spans separate chips. 
-          </p>
-          
-          <p>
-            Data parallelism copies the whole model and only talks at the end to sync. Tensor parallelism splits each layer and talks constantly, so it demands the fastest links and stays local. Pipeline parallelism splits by layers into an assembly line with light handoffs but risks idle bubbles, which you hide by streaming many small pieces through.
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            Once your work outgrows a single machine,<br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">your real enemy is no longer computation, it is the cost of making the machines talk.</strong></span><br>
-            Every good design is really a scheme for making them talk as little as possible.
-          </p>
-        </div>
-
-      </div>
-    </div>
-
-  </div>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-40.html">← 第 40 章：什么是寄存器溢出？从 1 ms 跌到 50 ms 的性能悬崖</a>
+<a class="nav-sidebar nav-next" href="chapter-42.html">第 42 章：寄存器溢出何时可以接受，何时又是性能杀手 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">寄存器溢出 — </span>第 41 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">拆分庞然大物</span></h1>
+<span class="annotation">*为什么“本地内存”一点也不本地*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">现代大模型的体量早已膨胀到单颗 GPU 根本装不下的地步——无论是模型本身的参数，还是运行它所需的显存，统统塞不进去。你别无选择，只能把同一个模型拆开，铺到多颗协同工作的 GPU 上。</p>
+<p class="text-blue"><span class="arrow">↳</span> 听上去似乎很简单——切成几块不就完了？可这一刀切下去，直接揭开了大规模 AI 系统里最棘手的难题：只要一个模型分散在多块芯片上，芯片之间就必须不停地互通数据，而“彼此通信”立刻就会沦为新的性能瓶颈。</p>
+<p>把模型拆分到多颗 GPU 上，有三种截然不同的基本切法，每一种都有各自独特的通信模式和各自的痛点。吃透这三种切法，你就真正看懂了你每天使用的那些庞然大物究竟是怎么跑起来的。</p>
+<!-- Section: The Motivation -->
+<h2><span class="hl-yellow">躲不开的芯片间通信</span></h2>
+<p>先看清为什么非拆不可。单颗 GPU 的显存容量是有限且固定的，大模型光参数本身就可能远远超出这个上限，运行起来还需要额外吃掉更多显存。所以从物理上讲，模型压根不可能塞进单颗芯片。</p>
+<p>你别无他法，只能把它拆给好几颗芯片，唯一的问题就是“怎么切”。而任何切法都会催生 GPU 之间的数据交换，因为模型本质上是一整张首尾相连的计算图——一旦把它劈开放到不同芯片上，各个分片就必须彼此传递中间结果。<span class="hl-yellow">整门架构艺术的核心，就是挑出能让芯片之间少说话的切法。</span></p>
+<!-- Section: Data Parallelism -->
+<h2><span class="hl-pink">1. 数据并行（Data Parallelism）</span></h2>
+<p>第一种方法最简单，叫数据并行，适用于“单颗 GPU 装得下整个模型，但你想喂更多数据来加速训练”的场景。你在每颗 GPU 上都放一份完整的模型副本，然后给每份副本喂不同切片的训练数据。</p>
+<p>每颗 GPU 在各自的数据切片上埋头独立计算，干活期间完全不用通信，并行度极佳。但收尾时有道坎：既然大家训练的是同一个共享模型，每一步算完后就必须把各自学到的东西汇总起来、对参数更新求平均，确保所有副本保持完全一致。这个求平均的动作要求每颗 GPU 把结果同步给所有其他芯片，瞬间爆发一波沉重的通信流量。所以数据并行在计算阶段几乎零通信，却要在同步点上一次性结清一笔高昂的通信账单。而且它并没有解决最根本的问题——它前提就要求每颗 GPU 都能装下整个模型。</p>
+<!-- Section: Tensor Parallelism -->
+<h2><span class="hl-green">2. 张量并行（Tensor Parallelism）</span></h2>
+<p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">那么，当模型本身大到单颗芯片都塞不下时该怎么办？现在你必须拆分模型本身，而不仅仅是拆分数据了。</p>
+<p>第二种方法叫张量并行，直接把模型的单个网络层劈开分给多颗 GPU。把模型里一次庞大的矩阵运算纵向切分，每颗 GPU 只存这一层的一部分权重，只算这一层的一部分活。</p>
+<p>代价立竿见影且极其严酷。因为你把同一道运算硬拆到了多块芯片上，芯片之间必须不断把各自的局部结果拼起来才能完成这一步计算——而且这种汇总发生在模型深处、贯穿每一层、覆盖每一个 token。结果就是张量并行会产生持续不断、密度极高的通信，计算每推进一个 token，芯片之间就得来回倒腾好几轮数据。这种切法只有在 GPU 之间连着极快、极短的高速互联通道（如 NVLink）时才玩得转，因为通信实在太频繁，哪怕一丝延迟都会立刻吞噬全部性能。你只能把张量并行局限在紧挨在一起的一小簇高带宽芯片内部，绝不能跨过慢速网络去铺开。</p>
+<!-- Section: Pipeline Parallelism -->
+<h2><span class="hl-blue">3. 流水线并行（Pipeline Parallelism）</span></h2>
+<p>第三种方法叫流水线并行，换了个方向下刀。它不劈开单个网络层，而是把一整层一整层分别放进不同的 GPU：前几层放第一颗芯片，中间层放下一颗，后几层再放另一颗，就像工厂装配线上的各个工位。</p>
+<p>数据顺着工位一路流下去：一号芯片算完自己的层，把结果交接给二号芯片；二号算完再交给三号。这里的通信非常轻巧，只是相邻工位之间交接一次中间结果，绝不像张量并行那样没完没了地高频互传。</p>
+<p>但它也有自己难看的软肋：一号芯片在算第一段时，后面所有芯片都只能干坐着等活流过来；等活流到下游工位时，上游芯片又闲了下来。这段白白空转的时间叫作“流水线气泡（Bubble）”，纯属浪费——GPU 什么也没干，只是在排队等轮到自己。</p>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">真正见工程功力的问题来了：既然流水线并行会让芯片干等轮班，那怎么让它们全部忙起来？</p>
+<p>答案是别一次只往线上放一件活，而是让源源不断的工件连成流水。你把一个大批次切分成许多微批次（Micro-batch），一个接一个地送进流水线：二号芯片在加工第一块时，一号芯片已经在加工第二块了；很快，每颗芯片手上都同时忙着不同的微批次，就像真正满负荷运转的工厂产线。流水线刚启动装填和末尾排空时的气泡确实消不掉，但只要把产线塞满，就能把气泡压缩到极小的比例。</p>
+<!-- Section: Combining them -->
+<h2><span class="hl-yellow">三股拧成一股绳</span></h2>
+<p>现在揭晓超大规模模型真正运行时的真相：你根本不会三选一，而是把这三种并行同时叠在一起用。</p>
+<p>在一小簇紧密互联的芯片内部，你用张量并行切分每一层，因为它们之间的高速链路撑得住高频互传；跨出这一小簇，你用流水线并行把模型的不同层分布到若干组芯片上，组间只做轻量级的阶段交接；最后在最外层包上数据并行，把这套多卡组合出的完整模型复制很多份，同时吃进不同切片的数据来提速训练。于是，一次动辄横跨数千颗 GPU 的巨型训练任务就这样被分层组织起来——每一种切分方式，都精准匹配它脚下物理互联通道的速度。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把全局收拢一下：模型体量撑破了单颗 GPU 的边界，逼着你把它拆到多颗芯片上；而只要一拆，就必然产生通信，因为原本连成一体的计算如今横跨了物理分离的多块硅片。</p>
+<p>数据并行复制整套模型，只在步末同步时集中通信；张量并行切分每一层，通信密不透风，因此必须死守最快互联、局限在本地节点内；流水线并行按层排成装配线，交接轻量却容易冒出闲置气泡，需要靠源源不断的微批次流把气泡压扁。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">一旦你的任务撑破了单台机器的边界，<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">真正的敌人就不再是计算本身，而是让机器彼此对话的代价。</strong></span><br/>
+            一切优秀的分布式设计，归根结底都是在想方设法让机器少说话。</p>
+</div>
+</div>
+</div>
+</div>
 </body>
 </html>

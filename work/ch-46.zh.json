@@ -1,0 +1,127 @@
+{
+  "chapter": 46,
+  "rel_path": "shared-memory-and-tiling/chapter-46.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "Shared Memory & Tiling - Chapter 46: What is predication? Why GPUs refuse to branch.",
+    "zh": "共享内存与分块（Tiling） - 第 46 章：什么是谓词执行（Predication）？为什么 GPU 拒绝跳转分支"
+  },
+  "nav_prev": {
+    "src": "← Chapter 45: DRAM row-buffer thrashing: why scattered access is structurally broken.",
+    "zh": "← 第 45 章：DRAM 行缓冲颠簸：为什么离散访存在结构上就注定崩溃"
+  },
+  "nav_next": {
+    "src": "Chapter 47: Compare-and-swap: The universal atomic primitive. →",
+    "zh": "第 47 章：比较并交换（CAS）：通用的原子操作原语 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">SHARED MEMORY &amp; TILING : </span>Chapter 46",
+    "zh_html": "<span class=\"title-prefix\">共享内存与分块 — </span>第 46 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">What is predication? Why GPUs refuse to branch.</span>",
+      "zh_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">什么是谓词执行（Predication）？为什么 GPU 拒绝跳转分支</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is a clever thing gpus do with small if-else branches that seems to violate common sense. Faced with a branch, the hardware sometimes refuses to branch at all. Instead of choosing a path, it runs both sides for everyone, and then quietly throws away the results nobody wanted. This sounds wasteful, and sometimes it is, but more often it is faster than the alternative, and understanding why teaches you something deep about how a bundle of gpu threads really executes.",
+      "zh_html": "面对短小的 <code>if-else</code> 分支，GPU 会使出一招看似违背常识的妙棋：它压根拒绝跳转。硬件既不选这条路，也不选那条路，而是干脆让所有线程把两条分支都算一遍，最后再悄悄把没人要的结果扔掉。听起来像在白白做无用功，某些时候也确实如此，但绝大多数场景下，这反而比老老实实做分支跳转更快。搞明白其中的道理，你就能真正看透一整组 GPU 线程在硅片里究竟是怎么执行的。"
+    },
+    {
+      "id": "block_2",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Danger of Branches</span>",
+      "zh_html": "<span class=\"hl-yellow\">分支的凶险之处</span>"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with why branches are dangerous on a gpu in the first place. The threads run in bundles of a fixed size, and all the threads in a bundle share one instruction stream, marching in lockstep, every thread doing the same operation at the same instant. Now put an if-else in the code where some threads take the if and others take the else. The bundle cannot do two different things at once, it has only one instruction stream. So it is forced to run the if-path with only the if-threads active while the else-threads sit frozen, then run the else-path with only the else-threads active while the if-threads sit frozen. Both paths run one after the other, and on each path some of the threads are idle. That serialization is the classic penalty of a branch inside a bundle, the two sides taking turns instead of running together.",
+      "zh_html": "先从根本说起：为什么分支在 GPU 上如此凶险？因为 GPU 线程是以固定大小的线程束（Warp）捆绑运行的，同一组内的所有线程共享同一条指令流，步调一致（Lockstep）地推进——每个线程在同一瞬间必须执行完全相同的操作。现在往代码里插一个 <code>if-else</code>，让一部分线程走 <code>if</code>、另一部分走 <code>else</code>。这组线程手里只有一条指令流，绝不可能同时干两件不同的事，于是硬件只能被迫先跑 <code>if</code> 路径（仅激活 <code>if</code> 线程，<code>else</code> 线程全部冻结干等），跑完再切去跑 <code>else</code> 路径（仅激活 <code>else</code> 线程，<code>if</code> 线程原地冻结）。两条路径一前一后串行执行，每一趟都有大批线程在空转。这种被迫轮流上场的串行化，正是线程束内部分支发散的经典代价。"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Predication Trick</span>",
+      "zh_html": "<span class=\"hl-pink\">谓词执行的妙招</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the trick. For a small branch, the hardware asks a different question. What if we never split the bundle at all. What if every thread just computes both sides of the branch, and then each thread keeps only the answer that applies to it and discards the other. No splitting, no taking turns, the whole bundle stays together running one straight line of instructions, and the choosing happens quietly at the end by throwing away the unwanted result. This is called predication, and the key is that there was never a real branch in the execution, just a single unbroken stream where each thread silently ignores the part that wasn't meant for it.",
+      "zh_html": "下面看硬件使出的妙招。遇到短小分支时，硬件换了个思路：干脆别把这组线程拆开行不行？让每个线程把分支的两侧都算一遍，然后各自只留下符合自己条件的那份答案，把另一份直接丢弃。不拆分、不轮流排队，整组线程始终并肩沿着一条笔直的指令流向前推进，真正的“选择”只在最后落笔那一刻悄悄完成——丢掉不该留的结果。这套机制就叫作谓词执行（Predication）。它的核心在于：执行过程中从未发生过真正的控制流跳转，只有一条连贯不间断的直线指令流，每个线程只是默默忽略掉不属于自己的那一部分。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So walk through how each thread ignores a part. Every thread carries a little true-or-false tag for a given operation, based on the condition. The thread computes the operation regardless, but the result is only actually written down if its tag says true, and simply dropped if its tag says false. So the if-threads compute both the if-work and the else-work, but only keep the if-work. The else-threads do the same, but only keep the else-work. Everyone ran the identical straight-line code, nobody split off, and yet each thread ended up with the right answer. The branch dissolved into a single stream with a keep-or-discard flag on each step.",
+      "zh_html": "把“默默忽略”的底层细节走一遍。针对某一条操作，每个线程都会根据条件判断结果，随身携带一枚真/假标记位（谓词）。无论标记是真是假，线程照常把运算算完；但到了写回结果时，只有标记为真的线程才会真正把结果写下去，标记为假的线程直接把结果丢弃。于是，走 <code>if</code> 的线程既算了 <code>if</code> 又算了 <code>else</code>，但只保留 <code>if</code> 的结果；走 <code>else</code> 的线程同样两边都算，但只保留 <code>else</code> 的结果。全员跑的是一模一样的直线代码，没人掉队分叉，最后每个线程却都精准拿到了正确答案。原本的分支，就这样消融成了一条带“保留/丢弃”开关的单一指令流。"
+    },
+    {
+      "id": "block_7",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Obvious Objection</span>",
+      "zh_html": "<span class=\"hl-blue\">显而易见的反问</span>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Now the obvious objection, because this should smell inefficient. If every thread computes both sides, isn't that pure wasted work. You're doing the if-work and the else-work for everybody, when each thread only needed one of them.",
+      "zh_html": "到这里，一个显而易见的质疑一定会冒出来——这听着也太浪费算力了吧？如果每个线程都把两条路算一遍，岂不是纯纯的重复劳动？明明每个线程只需要其中一边，你却逼着所有人把 <code>if</code> 和 <code>else</code> 的活全干了一遍。"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Yes, and that is exactly the trade. Predication does more total computation, both sides for everyone, in exchange for never splitting the bundle. So when is that a good deal. When the two sides are small. If each side is just a couple of quick operations, computing both is cheap, and you gladly pay that small extra cost to avoid the overhead of splitting the bundle, freezing half the threads, and running two serialized passes. The doubled work is tiny, and you dodged the serialization entirely. So for a short, light branch, running both sides for everyone is faster than the honest branch, even though it computes more.",
+      "zh_html": "没错，这正是谓词执行的本质交易：拿更多的总计算量（全员双边计算），去换取绝不拆散线程束。那么这笔交易什么时候划算？当分支两侧都很短小的时候。如果两边各只有寥寥几条轻量运算，两边都算一遍代价微乎其微，你完全愿意掏这点小钱，去避开拆散线程束、冻结一半线程、串行跑两趟的调度开销。翻倍的计算量小到可以忽略，而串行化惩罚被彻底抹平了。因此面对短小轻量的分支，全员算两边反而比老老实实跳转更快——即便它做的总算术量更大。"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But flip it around and the deal falls apart. Suppose each side of the branch is huge, hundreds of operations, or one side does a heavy chunk of work the other doesn't. Now forcing every thread to compute both sides means every thread does hundreds of operations of wasted work it will throw away. That is far more expensive than just splitting the bundle and letting each half do only its own path. So for a big, heavy branch, you actually want the real branch, the serialized split, because at least each thread only does its own side's work once, instead of doing both sides' heavy work in full.",
+      "zh_html": "但把条件反过来，这笔买卖就瞬间亏本了。假设分支两边都非常庞大，动辄几百条指令，或者其中一边干着另一边完全不需要的重活。这时再强迫所有线程两边都算，每个线程都要白白执行几百条最终会被扔掉的废指令，代价远远超过把线程束拆开、各自只跑自己路径的开销。所以遇到庞大沉重的分支，你反而需要真正的分支跳转——老实接受串行拆分，因为起码每个线程只做自己那一侧的活，不必把两边沉重的计算量全扛下来。"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the hardware, or the compiler, makes a judgment call based on the size of the branch. Tiny branches get turned into predication, no real branching, both sides computed and selected, staying in one smooth stream. Large branches stay as genuine branches, splitting the bundle and paying the serialization, because that is cheaper than doubling a large amount of work. The whole decision is a cost comparison, is it cheaper to compute both sides for everyone, or cheaper to split up and take turns. Small branches, compute both. Large branches, split.",
+      "zh_html": "因此，硬件或编译器会根据分支体量做出权衡裁决：极小的分支直接编译成谓词执行——不发生真实跳转，两边齐算、按位筛选，稳稳维持一条顺滑指令流；庞大的分支则保留为真实跳转，宁可拆分线程束并承担串行化代价，也比把海量计算白白翻倍划算。整套决策本质上就是一笔成本账：全员算两边便宜，还是拆开轮流跑便宜？小分支，全算；大分支，拆分。"
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. Threads in a bundle share one instruction stream, so a real branch forces the two sides to run serially with half the threads idle on each pass. Predication avoids that by never branching, having every thread compute both sides of a small branch and keep only the result that applies, so the bundle stays whole and flows in a single unbroken stream. It costs extra computation, doing both sides for everyone, which is a great deal when the sides are small and a terrible one when they are large, so tiny branches become predicated and big branches stay as real splits. The deeper lesson is that on this hardware, keeping a bundle marching together is so valuable that its often worth doing extra work to avoid ever breaking it apart, and the fastest code is often the code that never makes the threads disagree in the first place.",
+      "zh_html": "整幅图景清晰明了：同一线程束内的线程共享同一条指令流，因此真实分支会逼迫两条路径串行执行，每一趟都有部分线程原地空转。谓词执行（Predication）通过彻底消灭跳转来绕开这道代价——让每个线程把短小分支的两侧全部算完，只保留符合自身条件的那份结果，从而保住整组线程沿着一条连贯直线指令流齐头并进。它的代价是额外的计算量，在分支短小时血赚，在分支庞大时血亏；所以短分支走谓词执行，大分支走真实拆分。更深一层的启示在于：在 GPU 这种硬件上，保住整组线程步调一致的价值实在太高了，高到常常值得多做一点额外计算来避免把队伍拆散——而跑得最快的代码，往往从一开始就尽量不让同一组里的线程产生分歧。"
+    }
+  ],
+  "svg_slots": []
+}

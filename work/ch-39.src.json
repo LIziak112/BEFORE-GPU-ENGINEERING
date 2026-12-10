@@ -1,0 +1,236 @@
+{
+  "chapter": 39,
+  "rel_path": "the-register-physics/chapter-39.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "The Register Physics - Chapter 39: Why higher occupancy can make performance worse.",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 38: What is occupancy, really? It's a ratio, not a count — and 100% is not the goal.",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 40: What is register spilling? The cliff between 1 ms and 50 ms. →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE REGISTER PHYSICS — </span>Chapter 39",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">Why higher occupancy can make performance worse.</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*guess and check*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Generating text from a large model is painfully slow for a reason that feels almost insulting. The model produces one word at a time, and to produce each single word it has to haul its entire enormous set of parameters out of memory.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> So the expensive compute cores do a tiny bit of work, then wait a long time for the next sweep of the model to arrive, then do a tiny bit more. The cores are mostly idle, starved, waiting on memory.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">Speculative decoding</strong> is a trick that fills that idle time by turning generation into a game of guess and check, and it can make a model produce text several times faster while giving you the exact same words it would have produced anyway. How it pulls that off is genuinely clever.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Key Asymmetry</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with why one word at a time is so wasteful. Each time the big model runs, it drags all its parameters from memory just to produce a single word, and the actual math involved is trivial compared to the cost of that memory sweep. So the model has enormous compute capacity sitting unused on every step, because the bottleneck is the data movement, not the arithmetic.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here is the key realization hiding in that waste. Running the big model to check five words at once costs <strong class=\"hl-yellow\">almost the same</strong> as running it to produce one word, because either way you pay for one sweep of the parameters from memory, and the extra math to handle five words instead of one is nearly free on those idle cores.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Producing is serial and slow. Checking many at once is nearly the same price as checking one. That asymmetry is the whole opening.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Cheap Guess</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the plan. What if you had a second model, a small fast one, that could cheaply guess the next several words? This little model is far less capable, but it's also far smaller, so it can generate words quickly because its parameter sweep from memory is tiny.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "You let this small draft model race ahead and blurt out a guess for, say, the next five words. These are just guesses, some right, some wrong, but they were cheap to produce.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Bulk Verification</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the beautiful part. You take those five guessed words and hand them all to the big model at once, and ask it to check them in a single pass. And remember, checking five words costs the big model almost the same as producing one, because it's the same one memory sweep.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "In that single pass, the big model effectively says, for each guessed position, whether that is the word it would have chosen itself. It works through the guesses and accepts them one by one as long as they match what it would have said, and <strong class=\"hl-green\">stops at the first guess it disagrees with.</strong> Everything up to that first disagreement is confirmed correct, exactly what the big model would have produced on its own, and at the point of disagreement the big model supplies its own correct word instead.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Multiple Words for the Price of One</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So think about what just happened. If the little model guessed five words and the big model agreed with the first three, then in a single expensive pass—the price of normally producing just one word—you produced four correct words: the three accepted guesses plus the one correction.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "You got several words for the price of one memory sweep. The small model did the cheap speculative labor, and the big model, instead of slowly birthing one word, ratified a whole batch in the time it would have taken to make one. The idle compute that was going to waste is now spent verifying guesses, which is nearly free, and it buys you multiple words per expensive step.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Speed Without Compromise</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the objection that should be nagging you, because it sounds like it might cheat. If a small dumb model is doing the guessing, aren't you degrading the output? Isn't this a quality shortcut where you get worse words in exchange for speed?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "No, and this is the elegant heart of it. The small model never gets the final say on anything. It only proposes. Every single word that survives is one the big model explicitly confirmed it would have chosen itself, and any guess the big model disagrees with is thrown away and replaced with the big model's own choice.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the output is word for word identical to what the big model would have produced alone, just arrived at faster. The little model is only there to guess, the big model is the sole authority on what actually gets written. Speed went up, quality did not move a hair. That's what makes the trick honest rather than a shortcut.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The Gamble</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Of course there is a cost, and it lives in the guessing. The whole scheme only pays off when the little model guesses well, because every accepted guess is a word you got nearly for free.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "If the draft model is decent and its guesses are often right, you accept long runs and fly. But if the draft model is bad, or the text is hard to predict, most guesses get rejected, and then you wasted effort running the draft model and checking guesses that got thrown away, and you crawl back toward the original one-word-at-a-time speed, now with extra overhead on top. So the art is in choosing a draft model that's small enough to be cheap but smart enough to be right often, and the actual speedup you get depends entirely on how often its guesses are accepted. Easy, predictable text flies. Hard, surprising text barely benefits.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. A big model generating one word per memory sweep leaves its compute cores mostly idle, because the cost is in moving the parameters, not the math, and checking many words costs nearly the same as checking one.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Speculative decoding exploits this by letting a small fast model guess several words ahead, then having the big model verify all of them in a single pass, accepting the run of correct guesses and fixing the first wrong one. You get multiple words for the price of one expensive step, and because the big model confirms every surviving word, the output is exactly what it would have produced alone.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "When your expensive resource is idle because it's waiting on something slow,<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">you can often fill that idle time with cheap speculative work and verify it in bulk,</strong></span><br/>\n            getting real speed from capacity that was otherwise going to waste.",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": []
+}

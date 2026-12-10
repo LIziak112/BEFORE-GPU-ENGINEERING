@@ -1,0 +1,256 @@
+{
+  "chapter": 44,
+  "rel_path": "global-memory-and-coalescing/chapter-44.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "Global Memory & Coalescing - Chapter 44: What is memory coalescing? 32 threads, 1 transaction vs 32 transactions.",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 43: Why global memory latency is 350 to 1,000 cycles: the physics of distance.",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 45: DRAM row-buffer thrashing: why scattered access is structurally broken. →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">GLOBAL MEMORY &amp; COALESCING : </span>Chapter 44",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-size: 0.9em;\">What is memory coalescing? 32 threads, 1 transaction vs 32 transactions.</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the tile*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Multiplying two matrices is the single most important operation a GPU does. It is the heart of every neural network layer, every attention calculation, nearly all the heavy lifting in AI.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> And the difference between a naive way of doing it and the clever way, called tiling, is not a small tweak. It is often close to a tenfold speedup, from the same arithmetic, on the same hardware.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Tiling is the flagship example of the one idea that governs almost all GPU performance: that the cost is never the math, it is moving the data. Seeing exactly how it rescues matrix multiplication teaches you the whole philosophy in one concrete picture.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Setup</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with what multiplying two matrices requires. Every entry in the result is computed by taking one row from the first matrix and one column from the second, marching down them together, multiplying pairs and adding up.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So to fill in the whole result grid, every row of the first matrix has to meet every column of the second. The total amount of arithmetic is large but perfectly parallel: one thread can compute each output entry independently. So far this looks like an ideal GPU job, tons of independent work.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Fatal Flaw</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the naive approach and its fatal flaw. You assign one thread to each output entry, and each thread reads its row from the first matrix and its column from the second, straight out of the slow main memory, and does its multiply-add march.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And here is the waste. Think about all the threads computing entries in the same row of the result. They all need the exact same row from the first matrix. But each one independently goes out to slow memory and fetches that entire row for itself. The same row gets pulled from slow memory again and again, once per thread that needs it. And the same is true for columns.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Every piece of the input matrices gets hauled out of slow memory not once, but as many times as there are threads that touch it, which can be hundreds of times over. The actual multiplying is quick, so nearly all the time is spent on this mountain of repeated slow-memory traffic. The operation is badly memory-bound, drowning in redundant fetches.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Cooperative Loading</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "So the question that points straight at the fix: if the problem is that the same rows and columns are fetched from slow memory over and over, can we fetch each piece just once, put it somewhere fast, and let all the threads that need it share that one copy?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That is tiling, and it uses the fast on-chip scratchpad memory that a group of threads shares. Instead of each thread independently streaming its whole row and column from slow memory, the threads cooperate. They break the matrices into small square blocks called <strong class=\"hl-blue\">tiles</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The group of threads works together to load one tile from each input matrix out of slow memory and into the fast shared scratchpad, one single trip. Then, with those tiles sitting in fast memory, every thread does its share of the multiplying by reading from the fast scratchpad, not slow memory.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Because the tile holds data that many threads need, each value loaded once from slow memory now gets reused by many threads out of fast memory. Once the group has squeezed all the arithmetic it can out of the current pair of tiles, it loads the next pair, and marches across the matrices tile by tile, accumulating the results as it goes.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Dramatic Win</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now see why this is such a dramatic win, because it is worth making concrete. In the naive version, each value from the input was dragged out of slow memory once for every thread that used it. In the tiled version, each value is dragged out of slow memory once for the whole tile, and then reused by every thread in the tile from fast memory.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So if a tile is, say, sixteen by sixteen, then each value loaded serves a whole row or column of threads within that tile, meaning you cut the slow-memory traffic by a factor equal to the tile's width. Load once, reuse many times. The mountain of redundant slow fetches collapses to a fraction. And since the operation was memory-bound, slashing the memory traffic by that factor speeds up the whole thing by nearly the same factor. You moved the bottleneck off of memory and back onto the actual math, which is exactly where you want it.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Tension</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "Now an objection that gets at the real tradeoff: if bigger tiles mean more reuse and less slow-memory traffic, why not use enormous tiles and reuse everything?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Because the fast scratchpad is tiny. It can only hold so much, and a tile has to fit inside it. Push the tile too big and it simply does not fit. Worse, the more scratchpad each group of threads claims, the fewer groups can run on the hardware at once, which chokes the GPU's ability to hide delays by switching between groups.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So tile size is a balance: big enough to get strong reuse, small enough to fit in the scratchpad and leave room for enough groups to run. It's the same tension that runs through all of this hardware, the fast memory is precious and scarce, and using it well means using just the right amount.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Subtlety of Loading</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is one more subtlety that connects to how memory is delivered. When the group loads a tile from slow memory, it matters that the threads read neighboring locations together, so the hardware can grab them in one efficient sweep rather than many scattered fetches.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So a well-written tiled multiply is careful to arrange the loading so that consecutive threads pull consecutive values, keeping the tile-loading itself efficient. The tiling gives you reuse, and careful loading gives you efficient fetches, and you need both for the full speedup.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. Multiplying matrices has every thread needing the same rows and columns, and the naive version fetches each of those from slow memory once per thread, a crushing pile of redundant traffic that leaves the operation memory-bound.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Tiling fixes it by having a group of threads cooperatively load small blocks into the fast shared scratchpad once, then reuse each loaded value across many threads, cutting slow-memory traffic by a factor of the tile width and flipping the operation from memory-bound to compute-bound. The tile size is a balance against the scarce fast memory, and the loading must be arranged for efficient fetches.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "And the reason this one example matters so much is that this exact pattern:<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">stage a chunk in fast memory and reuse it heavily before moving on,</strong></span><br/>\n            is the beating heart of fast matrix multiplication, which is itself the beating heart of essentially all of modern AI.",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": []
+}

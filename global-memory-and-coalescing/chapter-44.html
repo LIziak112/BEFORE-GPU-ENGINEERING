@@ -1,162 +1,86 @@
 <!DOCTYPE html>
-<html lang="en">
+
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Global Memory & Coalescing - Chapter 44: What is memory coalescing? 32 threads, 1 transaction vs 32 transactions.</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>全局内存与合并访存 - 第 44 章：什么是内存合并访问？32 个线程：1 次事务 vs. 32 次事务</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-43.html" class="nav-sidebar nav-prev">← Chapter 43: Why global memory latency is 350 to 1,000 cycles: the physics of distance.</a>
-    <a href="chapter-45.html" class="nav-sidebar nav-next">Chapter 45: DRAM row-buffer thrashing: why scattered access is structurally broken. →</a>
-
-    <!-- Notebook Header -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">17 / jul / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">GLOBAL MEMORY & COALESCING : </span>Chapter 44</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow" style="font-size: 0.9em;">What is memory coalescing? 32 threads, 1 transaction vs 32 transactions.</span></h1>
-        <span class="annotation">*the tile*</span>
-        
-        <!-- Section: Introduction -->
-        <p style="margin-top: calc(var(--grid-size) * 1.5);">
-          Multiplying two matrices is the single most important operation a GPU does. It is the heart of every neural network layer, every attention calculation, nearly all the heavy lifting in AI. 
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> And the difference between a naive way of doing it and the clever way, called tiling, is not a small tweak. It is often close to a tenfold speedup, from the same arithmetic, on the same hardware. 
-        </p>
-        
-        <p>
-          Tiling is the flagship example of the one idea that governs almost all GPU performance: that the cost is never the math, it is moving the data. Seeing exactly how it rescues matrix multiplication teaches you the whole philosophy in one concrete picture.
-        </p>
-
-        <!-- Section: The Setup -->
-        <h2><span class="hl-yellow">The Setup</span></h2>
-        
-        <p>
-          Start with what multiplying two matrices requires. Every entry in the result is computed by taking one row from the first matrix and one column from the second, marching down them together, multiplying pairs and adding up. 
-        </p>
-        <p>
-          So to fill in the whole result grid, every row of the first matrix has to meet every column of the second. The total amount of arithmetic is large but perfectly parallel: one thread can compute each output entry independently. So far this looks like an ideal GPU job, tons of independent work.
-        </p>
-
-        <!-- Section: The Fatal Flaw -->
-        <h2><span class="hl-pink">The Fatal Flaw</span></h2>
-
-        <p>
-          Now the naive approach and its fatal flaw. You assign one thread to each output entry, and each thread reads its row from the first matrix and its column from the second, straight out of the slow main memory, and does its multiply-add march. 
-        </p>
-
-        <p>
-          And here is the waste. Think about all the threads computing entries in the same row of the result. They all need the exact same row from the first matrix. But each one independently goes out to slow memory and fetches that entire row for itself. The same row gets pulled from slow memory again and again, once per thread that needs it. And the same is true for columns. 
-        </p>
-
-        <p>
-          Every piece of the input matrices gets hauled out of slow memory not once, but as many times as there are threads that touch it, which can be hundreds of times over. The actual multiplying is quick, so nearly all the time is spent on this mountain of repeated slow-memory traffic. The operation is badly memory-bound, drowning in redundant fetches.
-        </p>
-
-        <!-- Section: The Fix -->
-        <h2><span class="hl-blue">Cooperative Loading</span></h2>
-
-        <p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">
-          So the question that points straight at the fix: if the problem is that the same rows and columns are fetched from slow memory over and over, can we fetch each piece just once, put it somewhere fast, and let all the threads that need it share that one copy?
-        </p>
-
-        <p>
-          That is tiling, and it uses the fast on-chip scratchpad memory that a group of threads shares. Instead of each thread independently streaming its whole row and column from slow memory, the threads cooperate. They break the matrices into small square blocks called <strong class="hl-blue">tiles</strong>. 
-        </p>
-        <p>
-          The group of threads works together to load one tile from each input matrix out of slow memory and into the fast shared scratchpad, one single trip. Then, with those tiles sitting in fast memory, every thread does its share of the multiplying by reading from the fast scratchpad, not slow memory. 
-        </p>
-        <p>
-          Because the tile holds data that many threads need, each value loaded once from slow memory now gets reused by many threads out of fast memory. Once the group has squeezed all the arithmetic it can out of the current pair of tiles, it loads the next pair, and marches across the matrices tile by tile, accumulating the results as it goes.
-        </p>
-
-        <!-- Section: The Dramatic Win -->
-        <h2><span class="hl-green">The Dramatic Win</span></h2>
-        
-        <p>
-          Now see why this is such a dramatic win, because it is worth making concrete. In the naive version, each value from the input was dragged out of slow memory once for every thread that used it. In the tiled version, each value is dragged out of slow memory once for the whole tile, and then reused by every thread in the tile from fast memory. 
-        </p>
-        <p>
-          So if a tile is, say, sixteen by sixteen, then each value loaded serves a whole row or column of threads within that tile, meaning you cut the slow-memory traffic by a factor equal to the tile's width. Load once, reuse many times. The mountain of redundant slow fetches collapses to a fraction. And since the operation was memory-bound, slashing the memory traffic by that factor speeds up the whole thing by nearly the same factor. You moved the bottleneck off of memory and back onto the actual math, which is exactly where you want it.
-        </p>
-        
-        <!-- Section: The Tension -->
-        <h2><span class="hl-yellow">The Tension</span></h2>
-
-        <p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">
-          Now an objection that gets at the real tradeoff: if bigger tiles mean more reuse and less slow-memory traffic, why not use enormous tiles and reuse everything?
-        </p>
-
-        <p>
-          Because the fast scratchpad is tiny. It can only hold so much, and a tile has to fit inside it. Push the tile too big and it simply does not fit. Worse, the more scratchpad each group of threads claims, the fewer groups can run on the hardware at once, which chokes the GPU's ability to hide delays by switching between groups. 
-        </p>
-        <p>
-          So tile size is a balance: big enough to get strong reuse, small enough to fit in the scratchpad and leave room for enough groups to run. It's the same tension that runs through all of this hardware, the fast memory is precious and scarce, and using it well means using just the right amount.
-        </p>
-
-        <!-- Section: The Subtlety of Loading -->
-        <h2><span class="hl-pink">The Subtlety of Loading</span></h2>
-
-        <p>
-          There is one more subtlety that connects to how memory is delivered. When the group loads a tile from slow memory, it matters that the threads read neighboring locations together, so the hardware can grab them in one efficient sweep rather than many scattered fetches. 
-        </p>
-        <p>
-          So a well-written tiled multiply is careful to arrange the loading so that consecutive threads pull consecutive values, keeping the tile-loading itself efficient. The tiling gives you reuse, and careful loading gives you efficient fetches, and you need both for the full speedup.
-        </p>
-
-        <!-- Takeaway -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-
-          <p>
-            So the whole picture. Multiplying matrices has every thread needing the same rows and columns, and the naive version fetches each of those from slow memory once per thread, a crushing pile of redundant traffic that leaves the operation memory-bound. 
-          </p>
-          
-          <p>
-            Tiling fixes it by having a group of threads cooperatively load small blocks into the fast shared scratchpad once, then reuse each loaded value across many threads, cutting slow-memory traffic by a factor of the tile width and flipping the operation from memory-bound to compute-bound. The tile size is a balance against the scarce fast memory, and the loading must be arranged for efficient fetches. 
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            And the reason this one example matters so much is that this exact pattern:<br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">stage a chunk in fast memory and reuse it heavily before moving on,</strong></span><br>
-            is the beating heart of fast matrix multiplication, which is itself the beating heart of essentially all of modern AI.
-          </p>
-        </div>
-
-      </div>
-    </div>
-
-  </div>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-43.html">← 第 43 章：为什么全局内存延迟高达 350 到 1,000 个周期：距离的物理学</a>
+<a class="nav-sidebar nav-next" href="chapter-45.html">第 45 章：DRAM 行缓冲颠簸：为什么离散访存在结构上就注定崩溃 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">全局内存与合并访存 — </span>第 44 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">什么是内存合并访问？32 个线程：1 次事务 vs. 32 次事务</span></h1>
+<span class="annotation">*数据分块（Tile）*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">两个矩阵相乘，是 GPU 干得最重要的一件事。它是每一层神经网络、每一次注意力机制计算的核心，几乎撑起了现代 AI 全部的重头算力。</p>
+<p class="text-blue"><span class="arrow">↳</span> 而矩阵乘法的朴素写法与聪明写法——也就是分块（Tiling）——之间的差距，绝不是微不足道的小修小补：同样的算术量、同一块硬件，往往就能拉出将近十倍的速度鸿沟。</p>
+<p>分块（Tiling）正是支配几乎全部 GPU 性能的那条铁律的头号样板：瓶颈从来不在算术本身，而在数据搬运。看透分块究竟如何拯救矩阵乘法，你就等于在一幅具体的画面里吃透了整套 GPU 优化哲学。</p>
+<!-- Section: The Setup -->
+<h2><span class="hl-yellow">问题设定</span></h2>
+<p>先看两个矩阵相乘到底需要算什么。结果矩阵里的每一个元素，都是从第一个矩阵里取出对应的一整行，再从第二个矩阵里取出对应的一整列，一路并排推进，逐对相乘再累加求和。</p>
+<p>因此，为了填满整张结果矩阵，第一个矩阵的每一行都必须和第二个矩阵的每一列相遇一次。总算术量固然庞大，却完美契合并行：每个输出元素都可以交给一个独立线程去算。乍看之下，这简直是 GPU 的天选任务——海量的独立计算。</p>
+<!-- Section: The Fatal Flaw -->
+<h2><span class="hl-pink">致命缺陷</span></h2>
+<p>再看朴素做法以及它的致命硬伤。你给每个输出元素派一个线程，每个线程直接从缓慢的主存里读出自己要的那一行和那一列，然后一路做乘加推进。</p>
+<p>惊人的浪费就藏在这里。想想所有负责计算结果矩阵同一行的线程：它们需要的全都是第一个矩阵里的同一行。可每个线程却各自为政，自己跑去慢速主存把那一整行重新拉一遍。同一行数据被一遍遍从慢速主存拖出来，有几个线程要它就拖几遍；第二个矩阵的每一列也是如出一辙。</p>
+<p>输入矩阵里的每一个元素，都不是只从慢速主存搬一次，而是被多少个线程用到就被搬多少次——动辄重复几百遍。真正的乘法算得飞快，于是几乎全部时间都耗死在这座堆积如山的重复访存流量上。整个运算严重访存受限，被海量的冗余读取彻底淹没。</p>
+<!-- Section: The Fix -->
+<h2><span class="hl-blue">协作加载</span></h2>
+<p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">直指解法的追问顺理成章：既然症结在于相同的行和列被一遍遍从慢速主存重复拉取，我们能不能把每一小块只取一次、放进某个极快的地方，让所有需要它的线程共享这一份副本？</p>
+<p>这就是分块（Tiling），它动用的正是那块由一组线程共享的高速片上暂存器（Scratchpad）。线程不再各自闷头从慢速主存里流式拖曳整行整列，而是彼此协作，把大矩阵切成一个个小方阵，叫作<strong class="hl-blue">数据块（Tile）</strong>。</p>
+<p>这组线程通力合作，从两个输入矩阵里各搬一个小 Tile 进高速共享暂存器——只跑这一趟慢速主存。等这两个 Tile 安稳落进高速内存，每个线程就从片上暂存器里读取数据完成自己那份乘法，再也不用去碰慢速主存。</p>
+<p>因为一个 Tile 里装着许多线程共同需要的数据，从慢速主存里只加载一次的每个数值，都能在高速内存里被众多线程反复复用。等这组线程把当前这一对 Tile 的算术价值榨干，再一起加载下一对 Tile，一块接一块地横扫整个矩阵，一路把部分和累加起来。</p>
+<!-- Section: The Dramatic Win -->
+<h2><span class="hl-green">悬殊的收益</span></h2>
+<p>现在把这份收益具象化，看看它为什么如此惊人。在朴素版本里，输入矩阵的每个数值有多少个线程用它，就得从慢速主存拖多少次；而在分块版本里，每个数值对于整个 Tile 只从慢速主存拖一次，随后由 Tile 内的所有线程从高速内存里反复复用。</p>
+<p>打个比方，如果一个 Tile 的尺寸是 16 × 16，那么加载进来的每个数值就能服务整个 Tile 里的一整行或一整列线程——这意味着你把慢速主存流量直接砍掉了等于 Tile 宽度的倍数。加载一次，复用多次，那座堆积如山的冗余访存瞬间塌缩成原来的零头。而既然原本的瓶颈正是访存受限，把访存流量削减这么多倍，整体速度就会几乎按同等倍数飙升。你亲手把瓶颈从内存上挪开，重新推回了真正的算术计算——这正是我们最想要的结果。</p>
+<!-- Section: The Tension -->
+<h2><span class="hl-yellow">藏在背后的拉锯</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">接着抛出一个直击核心权衡的反问：既然 Tile 越大、复用次数越多、慢速主存流量越少，干嘛不把 Tile 设得巨大无比，把所有数据全复用个遍？</p>
+<p>因为高速片上暂存器实在太小了。它的容量就那么丁点儿，Tile 必须塞得进去；把 Tile 撑得太大，压根就装不下。更糟的是，每组线程霸占的暂存器越多，硬件同一时刻能容纳的线程组就越少，这会活生生掐死 GPU 靠切换线程组来隐藏访存延迟的能力。</p>
+<p>所以，Tile 的尺寸是一场精妙的平衡：既要足够大以换取可观的复用率，又要足够小以装进暂存器并给足够多的并发线程组留出空间。这是贯穿整颗芯片的永恒张力——高速内存金贵而稀缺，用好它靠的不是越多越好，而是恰到好处。</p>
+<!-- Section: The Subtlety of Loading -->
+<h2><span class="hl-pink">加载姿势里的门道</span></h2>
+<p>还有一个微妙的细节，直连内存系统的交付方式。当线程组从慢速主存搬运一个 Tile 时，必须让线程一起读取彼此相邻的内存地址，这样硬件才能一趟高效扫完，而不是被迫拆成一大堆零散的独立读取。</p>
+<p>因此，写得漂亮的矩阵分块乘法，都会精心编排加载顺序，确保连续的线程去拉取连续的数值，让搬运 Tile 本身就保持高效。分块（Tiling）给你数据复用，精心的加载排布给你高效访存——两者缺一不可，合在一起才能拿满全部加速比。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>纵观全局：矩阵乘法天然要求大量线程反复用到相同的行和列；朴素写法让每个线程各自去慢速主存把它们重新拖一遍，制造出压垮性能的冗余流量，把运算死死钉在访存受限的泥潭里。</p>
+<p>分块（Tiling）破局的方式，是让一组线程协作把小方阵一次性加载进高速片上暂存器，随后在众多线程间反复复用每个数值，将慢速访存流量按 Tile 宽度成倍削减，把瓶颈从访存受限翻转为算力受限。Tile 尺寸必须在稀缺的高速内存约束下拿捏平衡，同时加载过程也要精心排布以保证访存高效。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">这个例子之所以如此举足轻重，是因为正是这一套固定范式：<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">把一小块数据暂存进高速内存，榨干复用价值后再切下一块，</strong></span><br/>
+正是高速矩阵乘法跳动的心脏——而矩阵乘法，本身就是几乎整个现代 AI 跳动的心脏。</p>
+</div>
+</div>
+</div>
+</div>
 </body>
 </html>

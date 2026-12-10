@@ -1,77 +1,61 @@
 <!DOCTYPE html>
-<html lang="en">
+
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Shared Memory & Tiling - Chapter 48: Register tiling: The tile inside the tile.</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>共享内存与分块（Tiling） - 第 48 章：寄存器分块（Register Tiling）：块中之块</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
 <body>
-  <div class="notebook-wrapper">
-    <!-- Sidebar Navigation -->
-    <a href="chapter-47.html" class="nav-sidebar nav-prev">← Chapter 47: Compare-and-swap: The universal atomic primitive.</a>
-    <a href="../gemm-and-the-synthesis/chapter-49.html" class="nav-sidebar nav-next">Chapter 49: Why matmul is king →</a>
-
-    <!-- Notebook Header -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">24 / aug / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span class="active">s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">SHARED MEMORY & TILING : </span>Chapter 48</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-        <!-- Title -->
-        <h1><span class="hl-yellow" style="font-size: 0.9em;">Register tiling: The tile inside the tile.</span></h1>
-        
-        <p style="margin-top: calc(var(--grid-size) * 1.5);">
-          There is a technique that makes fast matrix multiplication several times faster still, on top of the usual trick of staging data in fast shared memory, and it hinges on an idea that sounds almost too simple to matter. You tile a second time, inside the first tiling. And the reason this compounds into a large win rather than a small one is a piece of arithmetic worth internalizing, because two levels of reuse do not add together, they multiply. Understanding why is understanding how the fastest kernels actually reach their speed.
-        </p>
-
-        <h2><span class="hl-yellow">The First Level of Reuse</span></h2>
-        <p>Start with the first level, the one most people know. Multiplying matrices has every thread needing the same rows and columns over and over, so the naive version drags each piece of data from slow far memory again and again, drowning in redundant traffic. The fix is to have a group of threads cooperatively load a small block of the matrices into the fast shared memory once, and then everyone reads from there instead of going back to slow memory. Each value hauled once from slow memory now gets reused by many threads. That is the reuse you already know, and it converts the operation from starving on slow-memory traffic into something much healthier.</p>
-        <p>But there is a second, subtler bottleneck hiding underneath, and it is what motivates the second tiling. Even after the data sits in fast shared memory, every thread still has to keep reaching into that shared memory for each value it uses, once per multiply. Shared memory is fast, but it is not free, and if every single arithmetic step requires a fresh trip to shared memory, then those trips become the new limit. The threads are no longer starved on slow far memory, but they are now bottlenecked on the constant stream of reads from the shared scratchpad. You moved the wall closer, but there is still a wall.</p>
-
-        <h2><span class="hl-pink">Unlocking the Second Level</span></h2>
-        <p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">
-          So the question that unlocks the second level. Is there an even faster place than shared memory, and can each thread stage its own little piece there and reuse it. And there is. Each thread has its own private registers, the absolute fastest storage on the chip, sitting right inside the execution units. So the idea is, instead of each thread computing one output value and fetching from shared memory for every multiply, you make each thread responsible for a small block of output values, and have it pull a little strip of data from shared memory into its private registers just once, then reuse those register-held values across all the output values in its block.
-        </p>
-
-        <h2><span class="hl-green">Multiplying the Reuse</span></h2>
-        <p>Walk through why that compounds. Suppose a thread, instead of computing one result, computes a small square of results, say a handful by a handful. To do that it loads a short strip of row data and a short strip of column data from shared memory into its registers. And here is the multiplication, each value in that row strip gets combined with every value in the column strip to produce the little square of outputs. So a single value loaded from shared memory into a register is not used once, it is used once for every element along the other strip. One shared-memory read, many register-speed reuses. The thread pulls a small amount of data into registers and then does a whole square of multiplies out of them without touching shared memory again.</p>
-        <p>So now count the two levels together, because this is the whole point. At the first level, each value from slow far memory was reused by the whole group of threads out of shared memory. At the second level, each value pulled from shared memory is reused many times out of registers. So a single value that made the expensive trip from slow memory is first shared across many threads, and then, within each thread, reused many more times from registers. The total reuse is the first factor times the second factor, not the first plus the second. That multiplication is why a second tiling, which sounds like a minor refinement, can lift performance by another large factor. You are not adding a little more reuse, you are multiplying the reuse you already had.</p>
-
-        <h2><span class="hl-blue">The Scarcity Constraint</span></h2>
-        <p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">
-          Now the objection that keeps this honest, because it cannot be free. If each thread now holds a whole square of results plus strips of input in its private registers, isn't it using far more registers than a thread computing just one value. Yes, and that is the exact cost. Registers are a small, fixed resource on each part of the chip, shared among all the threads running there. The more registers each thread claims for its little block of work, the fewer threads can run at once. And running many threads at once is how the gpu hides its delays, by switching to another ready thread whenever one stalls. So pushing the register tiling too hard, making each thread hold too big a block, starves the chip of the many threads it needs to stay busy, and you lose more from that than you gained from the reuse. It is the same tension that governs everything on this hardware, the fast storage is scarce, and using more of it per thread means fewer threads in flight.
-        </p>
-        <p>So register tiling is a balance, exactly like the first tiling was. A bigger per-thread block means more reuse from registers and fewer trips to shared memory, but it also means more registers per thread and fewer threads running together. Push it just far enough to get strong reuse while keeping enough threads alive to hide the delays, and no further. The sweet spot is not the maximum, its the point where the two pressures balance.</p>
-
-        <!-- Takeaway -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-          <p>So the whole picture. The first tiling stages data from slow far memory into shared memory so a group of threads can reuse it, curing the slow-memory bottleneck. But then reaching into shared memory for every multiply becomes the new limit, so you tile a second time, having each thread pull a small strip into its private registers and reuse those values across a whole block of outputs it computes. The two levels of reuse multiply rather than add, which is why the second tiling delivers another large speedup instead of a marginal one. And it costs registers, which are scarce, so it trades against how many threads can run at once, making it the same balance against the fast, limited storage that shows up everywhere on this hardware. The deep pattern is worth carrying, whenever you have a hierarchy of faster and faster memories, you win by staging data into the fastest one you can and reusing it heavily there, and doing it at every level so the savings compound.</p>
-        </div>
-
-      </div>
-    </div>
-  </div>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-47.html">← 第 47 章：比较并交换（CAS）：通用的原子操作原语</a>
+<a class="nav-sidebar nav-next" href="../gemm-and-the-synthesis/chapter-49.html">第 49 章：波次量化效应（Wave Quantization）：最后一波的隐性代价 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">24 / aug / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span class="active">s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">共享内存与分块 — </span>第 48 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">寄存器分块（Register Tiling）：块中之块</span></h1>
+<p style="margin-top: calc(var(--grid-size) * 1.5);">有一项技术，能在“用高速共享内存暂存数据”这一常规绝招之上，把矩阵乘法的速度再硬生生拔高好几倍。它背后的点子简单到近乎不可思议：在第一层分块（Tiling）里面，再套一层分块。之所以这招能叠出成倍的大收益而非蚊子腿般的微调，全靠一条值得刻进骨子里的算术规律——两级数据复用不是相加，而是相乘。看透这一点，你就真正看懂了顶级 Kernel 是如何榨干硬件极限的。</p>
+<h2><span class="hl-yellow">第一级数据复用</span></h2>
+<p>先从大家熟悉的第一级说起。做矩阵乘法时，每个线程都要反反复复读取相同的行和列；朴素写法会一遍又一遍把同一份数据从遥远缓慢的全局内存拖过来，整颗芯片瞬间被冗余访存流量淹没。标准解法是让一组线程协同发力，把矩阵的一小块一次性搬进片上高速共享内存（Shared Memory），之后所有人统统从共享内存里读，不再回访慢速全局内存。原本从远端拖回来一次的数据，如今被整组线程反复复用。这就是你早已熟知的第一级分块复用，它把算子从“被全局内存活活饿死”的泥潭里拉了出来。</p>
+<p>但水面之下，藏着第二道更隐蔽的瓶颈——正是它催生了第二层分块。就算数据已经稳稳躺进高速共享内存，每个线程每做一次乘法，依然得伸手去共享内存里取一次操作数。共享内存虽然快，却绝不是零开销；如果每一步算术运算都要跑一趟共享内存，这些源源不断的片上读取很快就会成为新的瓶颈。线程不再卡死在遥远的全局内存上，却转而卡死在对共享暂存器的高频读取上。你把墙往前挪了一截，但前面依然横着一堵墙。</p>
+<h2><span class="hl-pink">解锁第二级复用</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">于是，撬开第二级优化的钥匙呼之欲出：芯片上还有比共享内存更快的地方吗？每个线程能不能把属于自己的那小撮数据暂存在那里反复复用？当然有。每个线程手里都握着私有寄存器——整颗芯片上速度最快的存储介质，直接贴在执行单元身旁。因此核心思路变成：别再让每个线程只算 1 个输出元素、每乘一次就去翻一次共享内存；而是让每个线程承包一整小块输出矩阵，一次性从共享内存里拉出一小条行数据和一小条列数据塞进私有寄存器，然后把这批寄存器里的数据在整块输出的计算中榨干复用。</p>
+<h2><span class="hl-green">复用倍率相乘</span></h2>
+<p>把这套倍增效应拆开看。假设每个线程不再只算 1 个结果，而是算一小方阵的输出（比如几行乘以几列）。为了算出这片小方阵，它只需从共享内存往寄存器里加载一小条行数据和一小条列数据。乘法效应就发生在这里：行条里的每一个元素，都要和列条里的每一个元素两两配对相乘，共同填满这片输出小方阵。也就是说，从共享内存加载进寄存器的每一个数值，绝不是只用一次，而是顺着另一条边上的每个元素被连用好多次——一次共享内存读取，换来多次寄存器全速复用。线程只需搬进很少一点数据到寄存器，就能一口气轰完一整块方阵的乘法，期间再也不用碰共享内存。</p>
+<p>现在把两级复用合起来算总账，这正是全章的灵魂所在。在第一级，从慢速全局内存搬来的每个数值，经由共享内存被整组线程共享复用；在第二级，从共享内存拉出来的每个数值，又经由私有寄存器在单线程内部被反复复用多次。结果，一个历经漫长旅途从全局内存运来的数值，先跨线程复用了一轮，再在每个线程内部沿着寄存器又复用了一轮。总复用次数等于第一级倍率乘以第二级倍率，而不是两者相加。正是这种乘法级放大，让听起来像个小修小补的“二次分块”，硬是把性能又推高了一大截——你不是在原有复用上添砖加瓦，而是在给它做乘法。</p>
+<h2><span class="hl-blue">稀缺资源的硬约束</span></h2>
+<p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">最后必须直面那句让工程保持清醒的反问：天底下没有免费的午餐。既然现在每个线程都要在私有寄存器里攥着一整块输出累加器、外加两段输入条带，它消耗的寄存器数量岂不是比“单线程算一个数”暴涨一大截？没错，这正是实打实的代价。芯片上每个处理单元的寄存器堆容量都很小且完全固定，必须由驻留其上的所有线程平分。单个线程为自己的小分块圈占的寄存器越多，同一时刻能并发驻留的线程数（占用率）就越少；而保持海量活跃线程并发，恰恰是 GPU 隐藏延迟的立身之本——一个线程卡住时，硬件立刻切去跑另一个就绪线程。所以如果把寄存器分块（Register Tiling）推得过猛、让单线程背负过大的块，芯片就会因缺少足够多的并发线程而断粮，由此丢掉的性能会彻底吞噬掉复用赚回来的红利。这还是那条支配整颗 GPU 的底层张力：极速片上存储永远稀缺，单线程吃得越多，同时在飞的线程就越少。</p>
+<p>因此，寄存器分块和第一层共享内存分块一样，本质上是一门权衡的艺术。单线程承包的块越大，寄存器复用率越高、访问共享内存的次数越少；但与此同时，单线程寄存器开销飙升、并行驻留线程数骤减。你只能往外推到恰到好处的位置——既吃到可观的数据复用，又保住足够多的活跃线程来隐藏延迟，再多一寸就过犹不及。真正的最佳甜点从来不是拉满极限，而是两股反向压力刚好咬合平衡的那个支点。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把整套逻辑串成一线：第一层分块把数据从慢速全局内存暂存进共享内存，供整组线程协同复用，治好了全局内存带宽瓶颈；可紧接着，每次乘法都去读共享内存又成了新的天花板，于是再套第二层分块——寄存器分块（Register Tiling），让每个线程把一小条数据拉进私有寄存器，跨整片私有输出块反复复用。两级复用以乘法而非加法叠加，这正是“块中之块”能带来又一次巨幅加速的根本原因。代价则是消耗稀缺的寄存器资源，迫使你在数据复用与并发线程数之间做经典权衡。最值得带走的底层范式是：只要面对逐级加速的内存层次结构，制胜法则永远是把数据搬进你能触及的最快那一层、在那里把复用榨到极致，并且每一层都这么干，让节省下来的访存开销层层相乘。</p>
+</div>
+</div>
+</div>
+</div>
 </body>
 </html>
