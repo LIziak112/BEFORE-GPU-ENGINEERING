@@ -52,7 +52,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "But there is a second, subtler bottleneck hiding underneath, and it is what motivates the second tiling. Even after the data sits in fast shared memory, every thread still has to keep reaching into that shared memory for each value it uses, once per multiply. Shared memory is fast, but it is not free, and if every single arithmetic step requires a fresh trip to shared memory, then those trips become the new limit. The threads are no longer starved on slow far memory, but they are now bottlenecked on the constant stream of reads from the shared scratchpad. You moved the wall closer, but there is still a wall.",
-      "zh_html": "但水面之下，藏着第二道更隐蔽的瓶颈——正是它催生了第二层分块。就算数据已经稳稳躺进高速共享内存，每个线程每做一次乘法，依然得伸手去共享内存里取一次操作数。共享内存虽然快，却绝不是零开销；如果每一步算术运算都要跑一趟共享内存，这些源源不断的片上读取很快就会成为新的瓶颈。线程不再卡死在遥远的全局内存上，却转而卡死在对共享暂存器的高频读取上。你把墙往前挪了一截，但前面依然横着一堵墙。"
+      "zh_html": "但水面之下，藏着第二道更隐蔽的瓶颈——正是它催生了第二层分块。就算数据已经稳稳躺进高速共享内存，每个线程每做一次乘法，依然得伸手去共享内存里取一次操作数。共享内存虽然快，却绝不是零开销；如果每一步算术运算都要跑一趟共享内存，这些源源不断的片上读取很快就会成为新的瓶颈。线程不再卡死在遥远的全局内存上，却转而受限于对片上共享内存的高频读取。你把墙往前挪了一截，但前面依然横着一堵墙。"
     },
     {
       "id": "block_5",
@@ -114,7 +114,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So register tiling is a balance, exactly like the first tiling was. A bigger per-thread block means more reuse from registers and fewer trips to shared memory, but it also means more registers per thread and fewer threads running together. Push it just far enough to get strong reuse while keeping enough threads alive to hide the delays, and no further. The sweet spot is not the maximum, its the point where the two pressures balance.",
-      "zh_html": "因此，寄存器分块和第一层共享内存分块一样，本质上是一门权衡的艺术。单线程承包的块越大，寄存器复用率越高、访问共享内存的次数越少；但与此同时，单线程寄存器开销飙升、并行驻留线程数骤减。你只能往外推到恰到好处的位置——既吃到可观的数据复用，又保住足够多的活跃线程来隐藏延迟，再多一寸就过犹不及。真正的最佳甜点从来不是拉满极限，而是两股反向压力刚好咬合平衡的那个支点。"
+      "zh_html": "因此，寄存器分块和第一层共享内存分块一样，本质上是一门权衡的艺术。单线程承包的块越大，寄存器复用率越高、访问共享内存的次数越少；但与此同时，单线程寄存器开销飙升、并行驻留线程数骤减。你只能往外推到恰到好处的位置——既吃到可观的数据复用，又保住足够多的活跃线程来隐藏延迟，再多一寸就过犹不及。真正的最佳平衡点从来不是推向极限，而是两股反向压力刚好咬合平衡的那个支点。"
     },
     {
       "id": "block_13",

@@ -83,7 +83,7 @@
         "text-red"
       ],
       "src_html": "Now the obvious objection, because this should smell inefficient. If every thread computes both sides, isn't that pure wasted work. You're doing the if-work and the else-work for everybody, when each thread only needed one of them.",
-      "zh_html": "到这里，一个显而易见的质疑一定会冒出来——这听着也太浪费算力了吧？如果每个线程都把两条路算一遍，岂不是纯纯的重复劳动？明明每个线程只需要其中一边，你却逼着所有人把 <code>if</code> 和 <code>else</code> 的活全干了一遍。"
+      "zh_html": "到这里，一个显而易见的质疑一定会冒出来——这听着也太浪费算力了吧？如果每个线程都把两条路算一遍，岂不是纯粹的重复劳动？明明每个线程只需要其中一边，你却逼着所有人把 <code>if</code> 和 <code>else</code> 的活全干了一遍。"
     },
     {
       "id": "block_9",
@@ -120,7 +120,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So the whole picture. Threads in a bundle share one instruction stream, so a real branch forces the two sides to run serially with half the threads idle on each pass. Predication avoids that by never branching, having every thread compute both sides of a small branch and keep only the result that applies, so the bundle stays whole and flows in a single unbroken stream. It costs extra computation, doing both sides for everyone, which is a great deal when the sides are small and a terrible one when they are large, so tiny branches become predicated and big branches stay as real splits. The deeper lesson is that on this hardware, keeping a bundle marching together is so valuable that its often worth doing extra work to avoid ever breaking it apart, and the fastest code is often the code that never makes the threads disagree in the first place.",
-      "zh_html": "整幅图景清晰明了：同一线程束内的线程共享同一条指令流，因此真实分支会逼迫两条路径串行执行，每一趟都有部分线程原地空转。谓词执行（Predication）通过彻底消灭跳转来绕开这道代价——让每个线程把短小分支的两侧全部算完，只保留符合自身条件的那份结果，从而保住整组线程沿着一条连贯直线指令流齐头并进。它的代价是额外的计算量，在分支短小时血赚，在分支庞大时血亏；所以短分支走谓词执行，大分支走真实拆分。更深一层的启示在于：在 GPU 这种硬件上，保住整组线程步调一致的价值实在太高了，高到常常值得多做一点额外计算来避免把队伍拆散——而跑得最快的代码，往往从一开始就尽量不让同一组里的线程产生分歧。"
+      "zh_html": "整幅图景清晰明了：同一线程束内的线程共享同一条指令流，因此真实分支会逼迫两条路径串行执行，每一趟都有部分线程原地空转。谓词执行（Predication）通过彻底消灭跳转来绕开这道代价——让每个线程把短小分支的两侧全部算完，只保留符合自身条件的那份结果，从而保住整组线程沿着一条连贯直线指令流齐头并进。它的代价是额外的计算量，在分支短小时收益显著，在分支庞大时得不偿失；所以短分支走谓词执行，大分支走真实拆分。更深一层的启示在于：在 GPU 这种硬件上，保住整组线程步调一致的价值实在太高了，高到常常值得多做一点额外计算来避免把队伍拆散——而跑得最快的代码，往往从一开始就尽量不让同一组里的线程产生分歧。"
     }
   ],
   "svg_slots": []

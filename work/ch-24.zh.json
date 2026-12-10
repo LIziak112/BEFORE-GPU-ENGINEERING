@@ -126,7 +126,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "It is tempting to think, just make everyone pause between reading and writing. But watch it fail. Every thread reads the counter before the pause, so they all see the same value. Then they all wait at the pause. Then they all write their incremented value, and the last one to write still stomps on everyone else.",
-      "zh_html": "很多人会下意识想：在“读”和“写”之间插一道栅栏，让大家先停一下不就好了？可走一遍就会发现它照样翻车：所有线程在栅栏前一起读计数器，于是所有人读到的都是同一个旧值；接着全员在栅栏处等齐；放行后所有人同时写回加 1 后的结果，最后落笔的那个线程照样把前面所有人的成果一笔勾销。"
+      "zh_html": "很多人会下意识想：在“读”和“写”之间插一道栅栏，让大家先停一下不就好了？可按执行顺序推演一遍就会发现它照样出错：所有线程在栅栏前一起读计数器，于是所有人读到的都是同一个旧值；接着全员在栅栏处等齐；放行后所有人同时写回加 1 后的结果，最后落笔的那个线程照样把前面所有人的成果一笔勾销。"
     },
     {
       "id": "block_15",

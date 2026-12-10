@@ -136,7 +136,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "A very common way this happens is walking down a column of a two-dimensional grid whose width matches the window count, where every element in that column sits behind the same window. So a completely natural access pattern, reading down a column, can accidentally funnel the whole bundle into one window and trigger the maximum slowdown, without you ever seeing anything obviously wrong in the code.",
-      "zh_html": "实战中最常踩坑的写法，就是在一个宽度恰好等于窗口数的二维网格里按列往下读——这一整列的每个元素都排在同一扇窗口后面。于是，一段看上去再自然不过的“按列读取”代码，就会在不声不响中把整捆 32 个线程全塞进同一扇窗，触发最极端的 32 倍暴跌，而你盯着源码看半天也看不出哪里写了错。"
+      "zh_html": "实战中最容易触发冲突的写法，就是在一个宽度恰好等于窗口数的二维网格里按列往下读——这一整列的每个元素都排在同一扇窗口后面。于是，一段看上去再自然不过的“按列读取”代码，就会在不声不响中把整捆 32 个线程全塞进同一扇窗，触发最极端的 32 倍暴跌，而你盯着源码看半天也看不出哪里写了错。"
     },
     {
       "id": "block_16",

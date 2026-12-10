@@ -210,7 +210,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Digesting a user's initial prompt is <strong class=\"hl-pink\">compute-heavy</strong>, because you process all the prompt's words together in parallel, plenty of math per byte, the cores stay busy. But then generating the reply, word by word, flips to <strong class=\"hl-pink\">memory-bound</strong>, one parameter-sweep per word. So a single request lives on both sides of the divide: compute-rich while reading your question, memory-starved while writing its answer. Advanced systems even split these two phases onto different machines, matching each phase to hardware suited for its bottleneck.",
-      "zh_html": "消化用户输入的初始提示词（Prefill）是<strong class=\"hl-pink\">计算密集型</strong>的——整段提示词里的所有词可以一次性并行处理，每字节对应的计算量极高，核心忙得不可开交。可一旦进入逐词生成回复（Decode）阶段，局面立刻翻转为<strong class=\"hl-pink\">访存受限</strong>——每吐一个词就要把整套参数扫一遍。于是同一条请求横跨了分水岭的两端：读你提问时算力拉满，写回答时却被内存卡死。先进的推理系统甚至会把这两个阶段拆到不同的机器上，让每个阶段各自匹配最对口硬件。"
+      "zh_html": "消化用户输入的初始提示词（Prefill）是<strong class=\"hl-pink\">计算密集型</strong>的——整段提示词里的所有词可以一次性并行处理，每字节对应的计算量极高，核心忙得不可开交。可一旦进入逐词生成回复（Decode）阶段，局面立刻翻转为<strong class=\"hl-pink\">访存受限</strong>——每吐一个词就要把整套参数扫一遍。于是同一条请求横跨了分水岭的两端：处理提问时算力满载，生成回答时却受限于内存带宽。先进的推理系统甚至会把这两个阶段拆到不同的机器上，让每个阶段各自匹配最合适的硬件。"
     },
     {
       "id": "block_27",

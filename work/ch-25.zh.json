@@ -105,7 +105,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "<strong class=\"hl-green\">1. Correct Output:</strong> Meaning the right answer by design, not by luck of the draw. A broken kernel might give the correct result ninety-nine times out of a hundred simply because the same thread usually happens to win the timing race, which lulls you into false confidence right up until the day it doesn't.",
-      "zh_html": "<strong class=\"hl-green\">1. 正确输出（Correct Output）：</strong>正确答案必须来自严谨设计，而不是撞大运。一个有缺陷的 Kernel 完全可能在 100 次运行里蒙对 99 次，仅仅因为同一个线程碰巧总能赢下时序竞速——这会给你制造虚假的安全感，直到某天它毫无征兆地翻车。"
+      "zh_html": "<strong class=\"hl-green\">1. 正确输出（Correct Output）：</strong>正确答案必须来自严谨设计，而不是撞大运。一个有缺陷的 Kernel 完全可能在 100 次运行里蒙对 99 次，仅仅因为同一个线程碰巧总能赢下时序竞速——这会给你制造虚假的安全感，直到某天它毫无征兆地失效。"
     },
     {
       "id": "block_12",

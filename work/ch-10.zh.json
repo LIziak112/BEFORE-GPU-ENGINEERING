@@ -189,7 +189,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "There's a second reason occupancy isn't something you simply crank to the max. You don't fully control it; the hardware does, based on resources.",
-      "zh_html": "占用率不能想拉满就拉满，还有第二个原因：决定权并不完全在你手里，硬件会根据片上资源的余量来拍板。"
+      "zh_html": "占用率并非想推高就能推高，还有第二个原因：决定权并不完全在你手里，硬件会根据片上资源的余量来拍板。"
     },
     {
       "id": "block_24",

@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Almost everyone learns one way to keep a GPU busy while its slow memory catches up: pile on more threads. When one group of threads stalls waiting for data, the chip switches to another group that is ready, and as long as you have enough groups, the cores never sit idle. This is true, and it's the story you hear everywhere. But it is only half the story, and the missing half explains a genuinely surprising fact: that a GPU running at a fraction of its supposed capacity can sometimes run at full speed anyway. There are two levers for hiding latency, not one, and understanding the second changes how you think about performance entirely.",
-      "zh_html": "几乎每个人在入门 GPU 时都会学到一招用来掩盖慢速显存延迟的办法：拼命堆线程。当一组线程停下来等数据时，芯片立刻切去跑另一组已经就绪的线程；只要备胎足够多，核心就永远不会闲着。这没错，也是到处都能听到的标准剧本。但这仅仅是故事的一半。漏掉的那一半，恰恰能解释一个真正令人吃惊的现象：为什么一颗占用率看着只用到一小半的 GPU，照样能跑出 100% 的峰值速度？隐藏延迟的杠杆其实有两根，而不是一根；摸清第二根杠杆，你看待 GPU 性能的视角会被彻底改写。"
+      "zh_html": "几乎每个人在入门 GPU 时都会学到一招用来掩盖慢速显存延迟的办法：拼命堆线程。当一组线程停下来等数据时，芯片立刻切去跑另一组已经就绪的线程；只要后备线程组足够多，核心就永远不会闲着。这没错，也是到处都能听到的标准剧本。但这仅仅是故事的一半。漏掉的那一半，恰恰能解释一个真正令人吃惊的现象：为什么一颗占用率看着只用到一小半的 GPU，照样能跑出 100% 的峰值速度？隐藏延迟的杠杆其实有两根，而不是一根；摸清第二根杠杆，你看待 GPU 性能的视角会被彻底改写。"
     },
     {
       "id": "block_3",
@@ -63,7 +63,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Start with the lever everyone knows. The slow part of a GPU is fetching data from far memory, which takes a long time. So when a group of threads asks for data, it stalls, and the chip fills the wait by running other groups that already have their data. The more groups you have resident and ready, the more the chip can switch around and stay busy. How full this pool of resident groups is has a name (occupancy), and people treat filling it up as the whole goal of performance tuning. More groups, more coverage, more hiding. This is real, and it's the first lever.",
-      "zh_html": "先回顾人尽皆知的第一根杠杆。GPU 最慢的环节是从遥远的全局内存取数，一趟来回耗时极长。于是当某组线程发出访存请求后被迫停顿，芯片就把这段等待空白填满——切去执行其他数据早已就位的线程组。常驻在 SM 上随时待命的线程组越多，芯片腾挪切换的余地就越大，核心就越不容易空转。这个常驻池子的饱满程度有个专有名词叫占用率（Occupancy），很多人干脆把“把占用率拉满”当成了调优的全部目标：线程组越多，覆盖面越广，延迟藏得越好。这招确实管用，它就是第一根杠杆。"
+      "zh_html": "先回顾人尽皆知的第一根杠杆。GPU 最慢的环节是从遥远的全局内存取数，一趟来回耗时极长。于是当某组线程发出访存请求后被迫停顿，芯片就把这段等待空白填满——切去执行其他数据早已就位的线程组。常驻在 SM 上随时待命的线程组越多，芯片腾挪切换的余地就越大，核心就越不容易空转。这个常驻池子的饱满程度有个专有名词叫占用率（Occupancy），很多人干脆把“把占用率推到极致”当成了调优的全部目标：线程组越多，覆盖面越广，延迟藏得越好。这招确实管用，它就是第一根杠杆。"
     },
     {
       "id": "block_6",
@@ -122,7 +122,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Which means the thing everyone treats as the master dial, how full the pool of groups is, is not actually the goal. It is one way to buy coverage, not the only way. And here is the counterintuitive consequence: a kernel running with only a modest pool of groups, well below the chip's maximum, can completely hide its latency and hit peak speed, as long as each of those groups is juggling several independent operations at once. It looks underutilized by the usual measure, the pool is half empty, and yet it runs flat out, because the second lever made up the difference. Low on the metric everyone watches, full speed in reality.",
-      "zh_html": "这意味着，被大家奉为圭臬的“常驻线程组池有多满”（占用率），其实根本不是终极目标——它只是买到并发覆盖面的其中一种手段，绝非唯一手段。于是诞生了一个极其反直觉的事实：一个常驻线程组不多、占用率远低于芯片上限的 Kernel，只要每组线程内部同时兜着好几条独立操作，照样能把访存延迟藏得严严实实、直接飙上峰值吞吐。从大家盯着的传统指标看它像是“没吃饱”、池子空了一半，实际跑起来却火力全开，因为第二根杠杆把缺口全补齐了。账面指标偏低，真实速度拉满。"
+      "zh_html": "这意味着，被大家奉为圭臬的“常驻线程组池有多满”（占用率），其实根本不是终极目标——它只是买到并发覆盖面的其中一种手段，绝非唯一手段。于是诞生了一个极其反直觉的事实：一个常驻线程组不多、占用率远低于芯片上限的 Kernel，只要每组线程内部同时兜着好几条独立操作，照样能把访存延迟藏得严严实实、直接飙上峰值吞吐。从大家盯着的传统指标看它像是“没吃饱”、池子空了一半，实际跑起来却火力全开，因为第二根杠杆把缺口全补齐了。账面指标偏低，实际吞吐却已达到峰值。"
     },
     {
       "id": "block_14",

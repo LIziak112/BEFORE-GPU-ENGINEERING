@@ -212,7 +212,7 @@
       "tag": "li",
       "classes": [],
       "src_html": "When a bundle of 32 reads <span class=\"hl-green\">neighboring slots</span>, it all fits in one box, one transaction, full efficiency.",
-      "zh_html": "当一个 32 线程的 Warp 读取<span class=\"hl-green\">相邻槽位</span>时，所有数据装进 1 个货箱，1 次事务搞定，效率拉满。"
+      "zh_html": "当一个 32 线程的 Warp 读取<span class=\"hl-green\">相邻槽位</span>时，所有数据装进 1 个货箱，1 次事务即可完成，效率达到最高。"
     },
     {
       "id": "block_27",

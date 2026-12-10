@@ -104,7 +104,7 @@
 <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
 <p>拉远看全景：GPU 只按固定 <strong class="hl-pink">128 字节货箱</strong>投递内存，因此线程访存地址的排布方式决定了一切。</p>
 <ul>
-<li>当一个 32 线程的 Warp 读取<span class="hl-green">相邻槽位</span>时，所有数据装进 1 个货箱，1 次事务搞定，效率拉满。</li>
+<li>当一个 32 线程的 Warp 读取<span class="hl-green">相邻槽位</span>时，所有数据装进 1 个货箱，1 次事务即可完成，效率达到最高。</li>
 <li>当它们读取<span class="hl-red">离散槽位</span>时，请求会爆炸成多达数十次事务，每次搬回整箱却只用其中薄薄一片，塞爆内存队列并拖停所有单元。</li>
 </ul>
 <p>保持访存连续、采用让所有线程共需字段紧挨排布的数据布局，并把避不开的离散访问导流到片上暂存器——这就是保持高速的秘诀。</p>

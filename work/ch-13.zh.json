@@ -123,7 +123,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And just to see the logic end-to-end, slide it all the way to 100 percent cache. Now the entire chip is storage and there are zero cores. You have built a beautiful warehouse with not a single worker in it. Production is zero. It does no math at all. That's the absurd endpoint that proves the point: <strong class=\"hl-red bold\">more cache always means fewer workers, right down to none.</strong>",
-      "zh_html": "为了把逻辑推演到底，干脆把滑块拉满到 100% 缓存。现在整块芯片全是存储，核心数为零——你造了一座气派无比的空仓库，里头连一个干活的工人都没有，产出为零，一行算术也算不出来。这个荒诞的终点恰恰印证了铁律：<strong class=\"hl-red bold\">缓存越多，工人就必然越少，直到一个不剩。</strong>"
+      "zh_html": "为了把逻辑推演到底，干脆把滑块推到 100% 缓存的极端。现在整块芯片全是存储，核心数为零——你造了一座气派无比的空仓库，里头连一个干活的工人都没有，产出为零，一行算术也算不出来。这个荒诞的终点恰恰印证了铁律：<strong class=\"hl-red bold\">缓存越多，工人就必然越少，直到一个不剩。</strong>"
     },
     {
       "id": "block_14",

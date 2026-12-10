@@ -186,7 +186,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So the whole picture: launching GPU work is fire-and-forget. The CPU drops a ticket in a queue and immediately moves on while the work travels through a relay of independent handoffs before running. Because the CPU does not wait, reading results too early gives you garbage, the reader outrunning the writer. Beginners get rescued by the copy-back quietly blocking on their behalf, which hides the async nature until the day it doesn't. And the real fix is to synchronize on purpose, choosing the heavy wait-for-everything or a lighter targeted wait depending on what you actually need.",
-      "zh_html": "把整幅图景串起来：启动 GPU 任务就是发射即忘。CPU 往队列里丢下一张命令单便立刻前行，任务随后历经多级独立接力才真正抵达核心。因为 CPU 不会等待，过早读取结果只会拿到垃圾数据——读者跑赢了作者。初学者之所以没翻车，只是因为把数据拷回主机的操作悄悄替他们阻塞了，把异步本质藏了起来，直到某一天不再奏效。真正的正道是有意识地同步：按需选择全局同步的重锤，或是只盯住某条流的精准等待。"
+      "zh_html": "把整幅图景串起来：启动 GPU 任务就是发射即忘。CPU 往队列里丢下一张命令单便立刻前行，任务随后历经多级独立接力才真正抵达核心。因为 CPU 不会等待，过早读取结果只会拿到垃圾数据——读者跑赢了作者。初学者之所以没有立刻遇到错误，只是因为把数据拷回主机的操作悄悄替他们阻塞了，把异步本质藏了起来，直到某一天不再奏效。真正的正道是有意识地同步：按需选择全局同步的重锤，或是只盯住某条流的精准等待。"
     },
     {
       "id": "block_23",

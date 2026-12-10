@@ -178,7 +178,7 @@
         "text-blue"
       ],
       "src_html": "Worth separating two AI phases here, because the wall hits them differently. <strong class=\"hl-yellow\">Training</strong> a model is often compute-bound. You feed it huge batches of data at once, the cores grab that data and multiply it an enormous number of times, so they're running flat out and the math is the bottleneck. But <strong class=\"hl-green\">Inference</strong>, the answering phase, is memory-bound, because each new word forces another full sweep of the weights out of memory. The same chip, doing two different jobs, gets choked by two different limits.",
-      "zh_html": "这里有必要把 AI 的两个阶段拆开来看，因为内存墙对它们的影响截然不同。<strong class=\"hl-yellow\">训练（Training）</strong>阶段往往是算力受限的：你一次性塞进海量批次的数据，核心拿到后反复执行无数次矩阵乘法，算力全速拉满，瓶颈落在计算本身。而<strong class=\"hl-green\">推理（Inference）</strong>——也就是模型作答的阶段——则是典型的访存受限，因为每生成一个新词，都必须把全套权重从内存里重新扫一遍。同一颗芯片，干着两份不同的活，却被两道截然不同的天花板卡住喉咙。"
+      "zh_html": "这里有必要把 AI 的两个阶段拆开来看，因为内存墙对它们的影响截然不同。<strong class=\"hl-yellow\">训练（Training）</strong>阶段往往是算力受限的：你一次性塞进海量批次的数据，核心拿到后反复执行无数次矩阵乘法，算力满负荷运转，瓶颈落在计算本身。而<strong class=\"hl-green\">推理（Inference）</strong>——也就是模型作答的阶段——则是典型的访存受限，因为每生成一个新词，都必须把全套权重从内存里重新扫一遍。同一颗芯片，干着两份不同的活，却被两道截然不同的天花板卡住喉咙。"
     },
     {
       "id": "block_21",

@@ -189,7 +189,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now the objection that reveals the deeper principle. By not storing the grid, you sometimes have to recompute pieces of it later, for instance during the training backward pass, where the old method would have just reread the stored grid. So flash attention deliberately does more math, redoing some scoring rather than saving it. How is doing extra work faster?",
-      "zh_html": "接下来这个反问，会逼出更深一层的底层原则：既然不把矩阵存下来，后续需要时（比如训练的反向传播阶段）就得把其中一部分重新算一遍，而老办法只需直接读回存好的矩阵即可。也就是说，FlashAttention 故意多做了算术，宁可重算打分也不肯落盘保存。多干活怎么反而跑得更快？"
+      "zh_html": "接下来这个反问，会逼出更深一层的底层原则：既然不把矩阵存下来，后续需要时（比如训练的反向传播阶段）就得把其中一部分重新算一遍，而老办法只需直接读回存好的矩阵即可。也就是说，FlashAttention 故意多做了算术，宁可重算打分也不肯写回显存保存。多干活怎么反而跑得更快？"
     },
     {
       "id": "block_24",

@@ -54,7 +54,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Start with the illusion. We say threads run together, and loosely they do. But <strong class=\"hl-yellow\">together is not the same as in perfect step with instant shared results</strong>. When one thread writes a value into shared memory, that write does not appear in the memory the same instant the instruction runs. The value has to travel through a pipeline of buffers before it physically lands in the memory cells and becomes visible to everyone else.",
-      "zh_html": "先从这个错觉说起。我们常说线程在“一起跑”，粗略讲确实如此。但<strong class=\"hl-yellow\">“一起跑”绝不等于“严丝合缝地齐步走，且写入结果瞬间对所有人可见”</strong>。当某个线程把一个值写入共享内存时，这个值并不会在指令执行的同一瞬间就出现在存储单元里。它必须穿过一整条由缓冲区和队列组成的流水线，才能真正落盘到物理存储单元中，并对其他线程可见。"
+      "zh_html": "先从这个错觉说起。我们常说线程在“一起跑”，粗略讲确实如此。但<strong class=\"hl-yellow\">“一起跑”绝不等于“严丝合缝地齐步走，且写入结果瞬间对所有人可见”</strong>。当某个线程把一个值写入共享内存时，这个值并不会在指令执行的同一瞬间就出现在存储单元里。它必须穿过一整条由缓冲区和队列组成的流水线，才能真正落位到物理存储单元中，并对其他线程可见。"
     },
     {
       "id": "block_5",
@@ -107,7 +107,7 @@
         "text-blue"
       ],
       "src_html": "<span class=\"arrow\">↳</span> That combination, the stop plus the flush, is what makes the read safe. Everyone writes, everyone hits the barrier, the writes are guaranteed committed, and only then does anyone read.",
-      "zh_html": "<span class=\"arrow\">↳</span> 正是“全员停顿 + 刷新提交”这两记组合拳，才让后续读取彻底安全：所有人先写，所有人撞上栅栏，所有写入确保落盘可见，然后才轮到任何人去读。"
+      "zh_html": "<span class=\"arrow\">↳</span> 正是“全员停顿 + 刷新提交”这两记组合拳，才让后续读取彻底安全：所有人先写，所有人撞上栅栏，所有写入确保落位生效并对全员可见，然后才轮到任何人去读。"
     },
     {
       "id": "block_12",
@@ -278,7 +278,7 @@
       "src": "TIME IS FLUID: A WRITE DOESN'T LAND INSTANTLY",
       "keep_as_is": false,
       "max_cjk_chars": 26,
-      "zh": "时间是流动的：写入不会瞬间落盘"
+      "zh": "时间是流动的：写入不会瞬间生效"
     },
     {
       "id": "svg_0_t_1_s_0",

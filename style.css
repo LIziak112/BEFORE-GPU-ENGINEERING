@@ -431,7 +431,7 @@ ol li::before {
   text-align: left;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1340px) {
   .notebook-wrapper {
     display: flex;
     flex-wrap: wrap;

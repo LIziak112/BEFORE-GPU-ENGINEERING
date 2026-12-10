@@ -70,7 +70,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Start with the problem in the normal design, called a dense model. In a dense model, every word you feed in is processed by the entire network, touching every parameter along the way. So if you want the model to know more, you add more parameters, and now every word has to grind through all of them.",
-      "zh_html": "先看传统设计——所谓“稠密模型（Dense Model）”的症结。在稠密模型里，喂进去的每一个词都要穿过整张网络，沿途触碰每一个参数。你想让模型懂得更多，就只能堆更多参数，于是每个词都得把所有新增参数从头到尾硬啃一遍。"
+      "zh_html": "先看传统设计——所谓“稠密模型（Dense Model）”的症结。在稠密模型里，喂进去的每一个词都要穿过整张网络，沿途触碰每一个参数。你想让模型懂得更多，就只能堆更多参数，于是每个词都得把所有新增参数从头到尾完整计算一遍。"
     },
     {
       "id": "block_7",
