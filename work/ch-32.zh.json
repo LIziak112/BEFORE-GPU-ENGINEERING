@@ -1,0 +1,243 @@
+{
+  "chapter": 32,
+  "rel_path": "scale-and-performance/chapter-32.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "Scale & Performance - Chapter 32: When NOT to use a GPU — and the reduction tree",
+    "zh": "规模与性能 - 第 32 章：什么时候不该用 GPU——以及归约树（Reduction Tree）"
+  },
+  "nav_prev": {
+    "src": "← Chapter 31: Why matrix add scales but a linked list dies",
+    "zh": "← 第 31 章：为什么矩阵加法能线性扩展，链表却寸步难行"
+  },
+  "nav_next": {
+    "src": "Chapter 33: Your ALUs are idle. Memory is the real bottleneck. →",
+    "zh": "第 33 章：你的 ALU 正在空转：内存才是真正的瓶颈 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">SCALE &amp; PERFORMANCE — </span>Chapter 32",
+    "zh_html": "<span class=\"title-prefix\">规模与性能 — </span>第 32 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">When NOT to use a GPU — and the reduction tree</span>",
+      "zh_html": "<span class=\"hl-yellow\">什么时候不该用 GPU——以及归约树（Reduction Tree）</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": "*从第一性原理出发推导*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "You have a million numbers and you want their sum. On a machine with thousands of cores, how fast can you go? The obvious answer is embarrassing, and fixing it reveals one of the most elegant patterns in all of parallel computing, the one hiding inside every sum, every average, every max, every dot product a neural network computes. It turns a job that looks stubbornly sequential into one that finishes in the blink of an eye.",
+      "zh_html": "手里有一百万个数，你想求它们的总和。在一台坐拥数千个核心的机器上，这活能跑多快？最直觉的答案其实相当尴尬，而修正它的过程，恰恰会揭开整个并行计算世界中最优雅的模式之一——它隐藏在神经网络计算的每一次求和、每一个均值、每一个最大值和每一次点积背后，能把一件表面上死硬串行的差事，变成眨眼间就能收工的并行杰作。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The trick is to <strong class=\"hl-blue\">stop adding and start running a tournament.</strong>",
+      "zh_html": "<span class=\"arrow\">↳</span> 诀窍在于：<strong class=\"hl-blue\">别再一个个累加了，改办一场淘汰赛。</strong>"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The One-Soldier Trap</span>",
+      "zh_html": "<span class=\"hl-red\">单兵作战的陷阱</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with the naive approach, because its trap is instructive. One thread, a loop, add each number to a running total, a million times over. It works. But on a chip with thousands of cores, exactly one is working and all the rest sit idle. <span class=\"hl-pink\">You brought an army and sent one soldier.</span> The total time is a million sequential additions. A plain CPU would do this just as well, so the GPU bought you nothing.",
+      "zh_html": "先从最朴素的做法看起，因为它的坑极具启发性。派一个线程写个循环，把每个数依次加到累计总和里，循环一百万次。这当然算得对，可在一块拥有数千核心的芯片上，只有 1 个核心在干活，其余数千个全在旁边干瞪眼。<span class=\"hl-pink\">你拉来了一整支大军，却只派了一名士兵上阵。</span>总耗时等于一百万次串行加法。一颗普通 CPU 照样能干得一样好，GPU 在这里半点便宜没占到。"
+    },
+    {
+      "id": "block_6",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The One-Lane Toll Booth</span>",
+      "zh_html": "<span class=\"hl-pink\">单车道收费站</span>"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the natural fix: unleash all the threads. Give every one of a million threads a number, and have them all add into a single shared total at once. And this is the trap that catches everyone, because it collapses instantly.",
+      "zh_html": "于是自然的念头来了：把所有线程全放出去！给一百万个线程每人发一个数，让它们同时往同一个共享总和里加。可这正是所有人都会踩中的陷阱——它会瞬间崩盘。"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That shared total can only be safely updated by one thread at a time, otherwise two threads read the same running value, both add their piece, and one update gets stomped. So the hardware forces them to take turns on that one location. A million threads now stand in a single-file line waiting to touch the total, one at a time. <strong class=\"hl-red\">You launched a million workers and built them a one-lane toll booth.</strong> It's as serial as the loop, sometimes worse, because now there is the overhead of all that queueing on top.",
+      "zh_html": "那个共享总和同一时刻只能由一个线程安全更新，否则两个线程同时读到同一个旧值、各自加上自己的数再写回，其中一个人的更新就会被无情覆盖。于是硬件被迫让它们轮流排队去碰那一个地址。一百万个线程排成单列长队，一个接一个地等着更新总和。<strong class=\"hl-red\">你派出了一百万名工人，却只给他们修了一座单车道收费站。</strong>这跟单线程循环一样串行，有时甚至更慢，因为现在还得额外背上百万级排队的同步开销。"
+    },
+    {
+      "id": "block_9",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Hidden Freedom</span>",
+      "zh_html": "<span class=\"hl-blue\">隐藏的自由度</span>"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So both extremes fail. One thread doing everything is too serial. A million threads fighting over one spot is also serial, just with a traffic jam.",
+      "zh_html": "可见两个极端全军覆没：一个线程包揽全部，太串行；一百万个线程争抢同一个坑位，照样是串行，还外加一场大堵车。"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The way out comes from a simple property of addition that we normally never think about: <strong class=\"hl-blue\">it doesn't care how you group it</strong>. Adding a to b then adding c gives the same answer as adding a to b and c to d separately and then combining. The order and grouping are free. That freedom is the whole key, because it means you don't have to funnel everything through one running total. You can add lots of independent pairs at the same time.",
+      "zh_html": "出路藏在加法一条我们平时习以为常、却很少深思的性质里：<strong class=\"hl-blue\">它不在乎你怎么分组结合</strong>。先把 a 和 b 相加再去加 c，与分别算完 a + b 和 c + d 再合并，结果完全相同。顺序和分组都是自由的。这份自由就是整把钥匙——它意味着你不必把所有数都塞进同一个累加器，完全可以同时把大量彼此独立的数对相加。"
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Parallel Tournament</span>",
+      "zh_html": "<span class=\"hl-green\">并行淘汰赛</span>"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So picture a tournament instead. Round one, take the million numbers and pair them up, and every pair gets added by its own thread, all at the exact same instant. Half a million additions happen in parallel in the time of a single addition. Now you have half a million partial sums.",
+      "zh_html": "现在把它想象成一场淘汰赛。第一轮，把一百万个数两两配对，每一对交由专属线程在同一瞬间相加。五十万次加法并行发生，只花了单次加法的时间，手里剩下五十万个局部和。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Round two, pair those up and add them in parallel too, leaving a quarter million. Round three, an eighth. Each round halves how many numbers remain, and each round takes just one parallel step. Keep halving and you go from a million, to half a million, to a quarter million, and after only about twenty of these halvings you are down to the single final answer.",
+      "zh_html": "第二轮，把这五十万个数继续两两配对并行相加，剩下二十五万个；第三轮，十二万五千个。每一轮都把剩余数字砍掉一半，而每一轮只占一个并行步骤。一路对半折下去——从一百万到五十万、二十五万——大约只需折上 20 轮，就归约成了唯一的最终答案。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That is the magic: <strong class=\"hl-green\">a million numbers summed in roughly twenty parallel steps instead of a million sequential ones.</strong> Halving repeatedly reaches one absurdly fast, which is the same reason a knockout tournament of a thousand players crowns a champion in only ten rounds.",
+      "zh_html": "这就是归约树（Reduction Tree）的魔力：<strong class=\"hl-green\">一百万个数求和，从一百万次串行步骤压缩到了大约 20 次并行步骤。</strong>反复折半逼近 1 的速度惊人得近乎荒谬——这和一场千人单败淘汰赛只需 10 轮就能决出冠军是完全一样的道理。"
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Hardware Reality</span>",
+      "zh_html": "<span class=\"hl-yellow\">硬件上的现实落地</span>"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now how this maps onto the real hardware, which adds one more clever layer. You don't run the whole million-wide tournament in one giant pool, because threads in different corners of the chip can't cheaply talk to each other.",
+      "zh_html": "再看这棵归约树如何映射到真实硬件上，这里还多了一层巧妙设计。你不会把百万规模的淘汰赛塞进同一个巨型赛场，因为芯片不同角落的线程之间无法低成本通信。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Instead you <span class=\"hl-yellow\">break the million numbers into many small groups</span>, and each group runs its own little tournament entirely inside the fast on-chip scratchpad memory, where its threads can coordinate quickly. Each group chews its chunk down to a single partial sum. So if you had a million numbers in groups of a thousand, you now have a thousand partial sums, one from each group, computed fully in parallel across the chip.",
+      "zh_html": "相反，你会<span class=\"hl-yellow\">把一百万个数拆成许多小组</span>，每个小组完全在高速片上暂存器（共享内存）内部办自己的微型淘汰赛——在那里组内线程能飞速协作，把各自那份数据一路归约成 1 个局部和。于是，如果把一百万个数按每组一千个拆分，全芯片并行跑完后，你就得到了 1,000 个局部和，每组交出 1 个。"
+    },
+    {
+      "id": "block_19",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Combining the Survivors</span>",
+      "zh_html": "<span class=\"hl-blue\">合并幸存者</span>"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And then the obvious question, how do you combine those last thousand partial sums? And here you have a choice that shows the pattern is recursive.",
+      "zh_html": "紧接着是顺理成章的问题：剩下这 1,000 个局部和怎么合起来？这里有两种选法，恰好展示出这个模式的递归之美。"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "You could have each group's one partial sum do a single safe add into a global total, and because there are now only a thousand of them instead of a million, the toll booth that was catastrophic before is now trivial, a thousand quick additions with almost no contention. Or, more elegantly, you take those thousand partial sums and run the exact same tournament on them again, a second pass that collapses a thousand to one. The reduction calls itself. Either way, the <strong class=\"hl-blue\">million-way traffic jam became a thousand-way trickle</strong>, which is nothing.",
+      "zh_html": "你可以让每个小组派出的那 1 个局部和对全局总和做一次安全累加——既然现在只有 1,000 个而不是一百万个，之前灾难性的收费站如今轻如鸿毛，1,000 次快速累加几乎没有争抢。或者更优雅一点：把这 1,000 个局部和再送进同一套淘汰赛跑第二趟，把 1,000 归约为 1——归约自己调用了自己。无论选哪条路，<strong class=\"hl-blue\">百万级的大堵车都已经化作千级的涓涓细流</strong>，算不上任何负担。"
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Folding Trick</span>",
+      "zh_html": "<span class=\"hl-pink\">对折的巧技</span>"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is one subtlety worth knowing, because the naive tournament has a hidden flaw. If in each round you pair up neighbors right next to each other, then as rounds go on the active threads get scattered further and further apart, and this makes the bundles of threads execute inefficiently, with half a bundle working and half idle, and it also causes them to collide while accessing the fast memory.",
+      "zh_html": "还有一个值得掌握的微妙细节，因为最朴素的淘汰赛暗藏缺陷。如果每一轮都把紧挨着的相邻元素两两配对，随着轮次推进，仍然活跃的线程会越散越开。这会让 Warp 执行效率大打折扣——一半线程干活、一半线程干坐——同时还会引发高速共享内存的访问冲突。"
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The fix is to pair threads that are far apart to begin with, <strong class=\"hl-pink\">folding the data in half each round like folding a strip of paper</strong>, so the still-active threads always stay packed tightly together. Same tournament, same answer, but arranged so the hardware stays fully fed. This is the difference between a textbook reduction and a fast one.",
+      "zh_html": "解法是一开始就让相距较远的线程配对，<strong class=\"hl-pink\">每一轮像对折纸条一样把数据对半折拢</strong>，确保依然活跃的线程始终紧紧簇拥在一起。同样的淘汰赛，同样的答案，却能让硬件始终吃饱满载。教科书里的归约和工程上跑得飞快的归约，分水岭就在这里。"
+    },
+    {
+      "id": "block_25",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. Summing a pile of numbers looks inherently sequential, and both obvious approaches—one thread looping or a million threads brawling over one total—are serial disasters.",
+      "zh_html": "拉远看全景：给一堆数字求和表面上看天生串行，而两种最直觉的写法——单线程循环，或百万线程挤爆同一个累加器——都是不折不扣的串行灾难。"
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But because addition can be regrouped freely, you can run it as a tournament, <span class=\"hl-green\">pairing and halving in parallel until one value remains</span>, turning a million steps into about twenty. On real hardware you do this in two tiers, each group reducing itself in fast local memory, then the handful of survivors combined cheaply, with the whole thing arranged so active threads stay clustered for the hardware's sake.",
+      "zh_html": "但正因为加法允许自由重组，你可以把它改造成一场淘汰赛，<span class=\"hl-green\">并行配对、逐轮折半，直到只剩唯一结果</span>，把一百万步压成大约 20 步。落到真实硬件上则分两层推进：各小组先在高速片上内存内完成局部归约，再以极低代价合并寥寥无几的幸存者，并通过对折配对让活跃线程始终聚拢以迎合硬件特性。"
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the reason this matters far beyond summing is that this exact pattern—collapse many values into one through parallel pairing—is how a GPU computes <strong class=\"hl-blue\">averages, maximums, dot products, and the normalizing totals inside the attention and softmax layers</strong> of every large model.",
+      "zh_html": "这件事之所以意义远超普通求和，是因为这套“通过并行配对把海量数值归约为单一结果”的模式，正是 GPU 计算<strong class=\"hl-blue\">均值、最大值、点积，以及每个大模型里注意力（Attention）和 Softmax 层归一化分母</strong>的底层引擎。"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The humble sum, done right... <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">is one of the deepest tricks the machine has.</strong></span>",
+      "zh_html": "看似平平无奇的求和，一旦做对……<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">就是这台机器最深邃的杀手锏之一。</strong></span>"
+    }
+  ],
+  "svg_slots": []
+}

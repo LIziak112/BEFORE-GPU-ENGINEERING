@@ -1,0 +1,231 @@
+{
+  "chapter": 31,
+  "rel_path": "scale-and-performance/chapter-31.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "Scale & Performance - Chapter 31: Why matrix add scales but a linked list dies",
+    "zh": "规模与性能 - 第 31 章：为什么矩阵加法能线性扩展，链表却寸步难行"
+  },
+  "nav_prev": {
+    "src": "← Chapter 30: Why GPU programs actually slow down",
+    "zh": "← 第 30 章：为什么 GPU 程序反而会变慢"
+  },
+  "nav_next": {
+    "src": "Chapter 32: When NOT to use a GPU — and the reduction tree →",
+    "zh": "第 32 章：什么时候不该用 GPU——以及归约树（Reduction Tree） →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">SCALE &amp; PERFORMANCE — </span>Chapter 31",
+    "zh_html": "<span class=\"title-prefix\">规模与性能 — </span>第 31 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why matrix add scales but a linked list dies</span>",
+      "zh_html": "<span class=\"hl-yellow\">为什么矩阵加法能线性扩展，链表却寸步难行</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": "*从第一性原理出发推导*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Take two tasks that look almost identical on paper. Adding two big matrices together, and walking down a linked list. Both are just memory reads and simple operations. On a GPU, one of them <strong class=\"hl-green\">flies at full speed</strong> and the other <strong class=\"hl-red\">crawls so badly it barely beats a phone</strong>. And the gap between them teaches you the single most important thing about what a GPU actually is.",
+      "zh_html": "拿两个在纸面上看着几乎一模一样的任务做对比：把两个大矩阵相加，以及顺着一条链表一路遍历下去。两者都不过是读内存外加一点简单操作。可放到 GPU 上，一个<strong class=\"hl-green\">全速狂飙</strong>，另一个却<strong class=\"hl-red\">慢得几乎连手机都跑不过</strong>。这悬殊的落差，恰恰点破了关于“GPU 究竟是什么”最核心的一课。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> A GPU is not a general brain that speeds up any code. It's a machine that runs one specific shape of problem beautifully, and chokes on the opposite shape. <strong class=\"hl-blue\">Matrix addition is that shape. A linked list is its nightmare.</strong>",
+      "zh_html": "<span class=\"arrow\">↳</span> GPU 并不是什么代码都能加速的通用大脑。它是一台只对特定“问题形态”极其拿手的机器，一旦碰上截然相反的形态就会彻底窒息。<strong class=\"hl-blue\">矩阵加法正是它梦寐以求的形态，链表则是它的噩梦。</strong>"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Dream Shape</span>",
+      "zh_html": "<span class=\"hl-green\">梦寐以求的形态</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with why matrix addition is the dream. It satisfies three properties at once.",
+      "zh_html": "先看为什么矩阵加法堪称完美。它同时满足了三条黄金性质。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "First, <strong class=\"hl-yellow\">one element, one thread</strong>. Each thread computes its own position from a simple formula and goes straight to its data, no searching. Second, <strong class=\"hl-yellow\">zero communication</strong>. The thread handling one cell never waits on the thread handling the neighbor, because each result depends only on its own two inputs. Run them in any order, no coordination needed. Third, <strong class=\"hl-yellow\">the reads line up perfectly</strong>, so 32 neighboring threads pull 32 neighboring values in a single clean memory fetch.",
+      "zh_html": "第一，<strong class=\"hl-yellow\">一个元素对应一个线程</strong>。每个线程用一条简单公式就能算出自己的坐标，直奔数据而去，无需任何查找。第二，<strong class=\"hl-yellow\">零通信</strong>。负责某个格子的线程绝不需要等隔壁线程，因为每个结果只取决于它自己的两个输入——按任意顺序跑都行，完全不需要协调。第三，<strong class=\"hl-yellow\">读取严丝合缝地对齐</strong>，32 个相邻线程一次干净的合并访存就能拉回 32 个相邻数值。"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Independent work, predictable addresses, tidy memory. This is the exact shape the hardware was built for, and it scales almost perfectly, every core busy at once.",
+      "zh_html": "任务彼此独立、地址完全可预测、内存排布整整齐齐。这正是 GPU 硬件生来要吃的形态，因此它几乎能完美线性扩展，所有核心火力全开。"
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The Nightmare Chain</span>",
+      "zh_html": "<span class=\"hl-red\">噩梦般的链条</span>"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the linked list, and watch every one of those properties collapse. A linked list is a chain, each node holding the location of the next. And here is the killer: <span class=\"hl-pink\">you cannot reach the hundredth node without first walking through all ninety-nine before it</span>, because the only way to learn where a node lives is to read the one pointing to it.",
+      "zh_html": "再看链表，眼睁睁看着这三条性质逐一崩塌。链表是一根锁链，每个节点里存着下一个节点的地址。致命一击就在这里：<span class=\"hl-pink\">不先走完前面 99 个节点，你根本到不了第 100 个节点</span>，因为想知道一个节点住在哪儿，唯一途径就是先读出指向它的前一个节点。"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole traversal is forced into single file. One thread walks the chain while thousands of cores sit stone cold. There is no parallelism to hand out, because step one hundred literally cannot begin until step ninety-nine has finished. The work is <strong class=\"hl-red\">serial by its very nature</strong>.",
+      "zh_html": "于是整趟遍历被迫排成单列纵队。1 个线程独自沿着链条前行，几千个核心在旁边彻底闲置。这里压根没有并行度可分，因为第 100 步在物理上就不可能在第 99 步结束之前启动。这项工作<strong class=\"hl-red\">从骨子里就是串行的</strong>。"
+    },
+    {
+      "id": "block_11",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Failed Rescue</span>",
+      "zh_html": "<span class=\"hl-blue\">注定失败的补救</span>"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the obvious rescue attempt fails. What if you launch a thread per node and let each follow its own pointer? It doesn't work, because thread one wants the second node but has no idea where it is until thread zero has read the first node's pointer. The threads are <span class=\"hl-blue\">chained by a dependency</span>, each unable to start until the previous reveals the next address. The pointer itself is the barrier.",
+      "zh_html": "最直觉的补救办法也行不通。如果给每个节点都派一个线程，让它们各自顺着指针走呢？照样白搭：线程 1 想读第二个节点，可在线程 0 读出第一个节点的指针之前，线程 1 根本不知道第二个节点在哪儿。线程之间<span class=\"hl-blue\">被依赖链死死拴住</span>，前一个不揭晓下一个地址，后一个就动弹不得。指针本身就是一道不可逾越的屏障。"
+    },
+    {
+      "id": "block_13",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Memory Scatter</span>",
+      "zh_html": "<span class=\"hl-pink\">内存四处离散</span>"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now it gets worse, on two fronts that are specific to how a GPU is built. First, memory. The nodes of a linked list were allocated whenever and wherever, so they are <strong class=\"hl-pink\">scattered randomly across memory</strong>. One node here, the next one far away, the one after somewhere else entirely.",
+      "zh_html": "针对 GPU 的硬件特性，情况还会在两条战线上雪上加霜。第一条战线是内存。链表的节点是在不同时间随处动态分配的，因此它们<strong class=\"hl-pink\">随机散落在内存各处</strong>——这个节点在这里，下一个远在天边，再下一个又不知飘去了哪里。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So even when threads do read nodes, each read lands in a completely different region, and the hardware, which likes to deliver neighboring data in one efficient sweep, is instead forced into a separate fetch for every single node, most of each fetch wasted. The tidy one-sweep delivery that made matrix addition fast is impossible when the data is sprinkled all over.",
+      "zh_html": "所以即便线程真的去读节点，每次读取都会落进截然不同的内存区域。偏爱一趟顺手打包搬回相邻数据的硬件，被迫为每一个节点单独发起一次取数，且每次搬回的数据绝大部分都被白白浪费。让矩阵加法飞起来的整洁单趟投递，在数据满地散落时彻底沦为泡影。"
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Fatal Stall</span>",
+      "zh_html": "<span class=\"hl-yellow\">致命的停顿</span>"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the second front is the one that truly kills it. A GPU survives long memory waits by having other work ready. When one group of threads stalls waiting for memory, the scheduler instantly swaps in another group whose data is already available, so the cores stay busy and the wait is hidden.",
+      "zh_html": "第二条战线才是真正宣判死刑的杀招。GPU 扛住漫长访存等待的法宝，是手里总握着其他就绪的工作：当一组线程停下来等内存时，调度器瞬间切进另一组数据已经到位的线程，核心继续忙活，等待就被藏了起来。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But in a linked list walk, <span class=\"hl-yellow\">there is no other ready group</span>, because everything is waiting on the same next pointer to be revealed. Every thread is stuck on the same dependency, so there is nothing to switch to. The scheduler looks for a backup and finds none. The cores sit fully exposed to the memory delay, idling through every single hundreds-of-cycles wait with nothing to fill it. The GPU's whole survival trick depends on having independent work lying around, and a pointer chase provides exactly none.",
+      "zh_html": "但在链表遍历里，<span class=\"hl-yellow\">根本没有其他就绪的线程组</span>，因为所有人都在等同一个“下一个指针”揭晓。所有线程都卡在同一条依赖链上，无从切换。调度器四处寻找替补却扑了个空，核心只能赤裸裸地直面内存延迟，在每一次动辄数百周期的等待里干坐发呆。GPU 整套赖以生存的延迟隐藏绝技，全仰仗四周有充足的独立工作可填缝，而指针追逐提供的独立工作恰好为零。"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> And notice why the GPU can't even see the problem coming. It cannot fetch the next node early, because it doesn't know where the next node is until it finishes reading the current one. The address is <strong class=\"hl-blue\">hidden inside the data you haven't loaded yet</strong>. So there is no guessing ahead, no running start. Every hop is a fresh cold wait.",
+      "zh_html": "<span class=\"arrow\">↳</span> 更要命的是，GPU 连提前预判都做不到。它无法预先抓取下一个节点，因为在读完当前节点之前，它压根不知道下一个节点在哪儿。地址就<strong class=\"hl-blue\">藏在你还没加载进来的数据里面</strong>。没法提前猜测，也没法助跑起跳，每一跳都是一次从零开始的冰冷等待。"
+    },
+    {
+      "id": "block_20",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">Flattening the Data</span>",
+      "zh_html": "<span class=\"hl-green\">把数据拍平</span>"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So are graphs and trees and sparse networks simply hopeless on a GPU, given they are all pointers and links by nature? No, but the fix is not to make the hardware chase pointers faster. It's to <strong class=\"hl-green\">get rid of the pointers entirely</strong> by changing how the data is stored.",
+      "zh_html": "那么图、树、稀疏网络这些天生布满指针与链接的结构，在 GPU 上就彻底没救了吗？并不是——但解法绝不是强迫硬件把指针追得更快，而是改变数据的存储方式，<strong class=\"hl-green\">彻底消灭指针</strong>。"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Instead of nodes scattered across memory linked by addresses, you flatten the whole structure into a few flat arrays laid out back to back. One array holds all the values in order, another records where each group of connections begins, so you can jump straight to any row's data by simple arithmetic instead of following a trail. The pointer chasing vanishes. Now different threads can process different rows independently, their reads fall neighboring in memory so they coalesce into clean fetches, and there is plenty of independent work for the scheduler to hide latency behind. The exact same graph, stored two ways, and <span class=\"hl-green\">only the flattened version fits the machine</span>.",
+      "zh_html": "别再把节点散落各处、靠地址串联，而是把整套结构拍平成几条首尾相连的扁平数组：一条数组按顺序存下所有数值，另一条记录每组连接的起始偏移量。这样一来，只需做一点简单算术，就能直接跳到任意一行的数据，再也不用顺着线索一路摸排。指针追逐消失了：不同线程可以各自独立处理不同行，它们的读取在内存里相邻排列、顺理成章地合并为整洁事务，调度器手里也重新攒足了独立工作用来隐藏延迟。同样一张图，换一种存法，<span class=\"hl-green\">只有拍平后的版本才契合这台机器</span>。"
+    },
+    {
+      "id": "block_23",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. <strong class=\"hl-green\">Matrix addition wins</strong> because it is independent work with predictable, neighboring addresses, the native shape of the hardware.",
+      "zh_html": "拉远看全景：<strong class=\"hl-green\">矩阵加法大获全胜</strong>，因为它由彼此独立的工作、可预测且相邻的地址组成，正是 GPU 硬件的原生形态。"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">A linked list loses</strong> because it is a forced serial chain of data-dependent, scattered, unpredictable reads, which defeats parallelism, defeats efficient memory delivery, and defeats latency hiding, all three at once.",
+      "zh_html": "<strong class=\"hl-red\">链表彻底溃败</strong>，因为它是一条强制串行的链条，充斥着数据依赖、四处离散且不可预测的读取——一口气同时击垮了并行度、高效合并访存和延迟隐藏这三大支柱。"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The deepest truth underneath is that a GPU is not a general-purpose computer, it's a wide array that thrives on regular, flat, independent data and struggles with irregular, pointer-linked, serial data. The CPU is the one built for pointer-heavy tangled structures.",
+      "zh_html": "藏在背后的最深真相是：GPU 不是一台通用计算机，而是一片宽广的计算阵列——它在规则、扁平、独立的数据上如鱼得水，在盘根错节、指针串联的串行数据前步履维艰。那些重度依赖指针的复杂结构，本就是为 CPU 准备的主场。"
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The winning move on a GPU is rarely to write cleverer code. <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">It's to reshape your data.</strong></span><br/>\n            Make it stop looking like a chain of pointers and start looking like a flat grid the hardware already loves.",
+      "zh_html": "在 GPU 上制胜的一步，很少是写出更花哨的代码。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">而是重塑你的数据结构。</strong></span><br/>\n            别让它再像一条指针锁链，把它改造成硬件天生热爱的扁平网格。"
+    }
+  ],
+  "svg_slots": []
+}

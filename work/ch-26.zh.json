@@ -1,0 +1,3274 @@
+{
+  "chapter": 26,
+  "rel_path": "scale-and-performance/chapter-26.html",
+  "svg_count": 7,
+  "head_title": {
+    "src": "Scale & Performance - Chapter 26: Why the GPU context switch is free but CPU's is slow",
+    "zh": "规模与性能 - 第 26 章：为什么 GPU 上下文切换几乎零开销，而 CPU 却很慢"
+  },
+  "nav_prev": {
+    "src": "← Chapter 25: What makes CUDA code \"correct\"",
+    "zh": "← 第 25 章：什么才算“正确”的 CUDA 代码"
+  },
+  "nav_next": {
+    "src": "Chapter 27: Millions of threads, few cores →",
+    "zh": "第 27 章：一步步解剖一次 Kernel 启动全流程 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">SCALE &amp; PERFORMANCE — </span>Chapter 26",
+    "zh_html": "<span class=\"title-prefix\">规模与性能 — </span>第 26 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Why the GPU context switch is free but CPU's is slow</span>",
+      "zh_html": "<span class=\"hl-blue\">为什么 GPU 上下文切换几乎零开销，而 CPU 却很慢</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Free Swap</span>",
+      "zh_html": "<span class=\"hl-yellow\">零开销切换</span>"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A CPU with 8 cores wants about 8 threads. A GPU with a few thousand cores wants hundreds of thousands of threads. That ratio makes no sense until you understand the one trick the whole GPU is built around, and the piece of hardware that makes the trick cost nothing. <strong class=\"hl-blue\">The GPU deliberately floods itself with far more work than it has cores, and then flips between that work for free.</strong> Understanding why that flip is free, when the same flip on a CPU is painfully expensive, explains the deepest design choice in the entire chip.",
+      "zh_html": "一颗 8 核 CPU 大约只需要 8 个线程，而一颗拥有数千个核心的 GPU 却渴望几十万个线程。在看透整颗 GPU 赖以运转的核心戏法，以及让这手戏法毫无代价的硬件底座之前，这个悬殊的比例显得完全不合常理。<strong class=\"hl-blue\">GPU 会故意往自己体内灌入远超核心数量的工作，然后在这些任务之间零开销地来回切换。</strong>搞清楚为什么同样的切换在 CPU 上代价惨重、在 GPU 上却近乎免费，就能看穿这颗芯片最底层的架构抉择。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with the problem the GPU is solving. Fetching data from main memory takes a very long time, hundreds of clock cycles, because the memory sits physically far from the cores and the request has to travel out, fetch, and travel back. That is a fixed physical cost, no chip can make it disappear. So the question is what the cores do during that long wait. And the naive answer is a disaster. If you launch exactly one thread per core, then every core fires off its memory request at once, every core stalls waiting hundreds of cycles, and there is no other work to do. The cores sit frozen. All that expensive silicon, idle. <strong class=\"hl-pink\">Giving the GPU exactly as many threads as cores wastes almost the entire machine.</strong>",
+      "zh_html": "先看 GPU 要解决的物理难题。从主内存（全局内存）抓取数据极其耗时，动辄需要数百个时钟周期——因为内存芯片在物理上离计算核心很远，请求必须长途跋涉发出去、取到数据、再一路传回来。这是一笔写死在物理定律里的固定开销，任何芯片都无法把它变没。于是真正的问题就变成了：在这漫长的等待里，计算核心该干什么？最直觉的做法是一场灾难：如果你恰好给每个核心分配一个线程，那么所有核心会在同一瞬间发出访存请求，紧接着一起卡死等待几百个周期，手头又没有别的活可干。核心全员冻结，整块昂贵的硅片都在空转。<strong class=\"hl-pink\">只给 GPU 分配与核心数量相等的线程，几乎是在浪费整台机器。</strong>"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Overwhelming the Hardware</span>",
+      "zh_html": "<span class=\"hl-blue\">用海量线程压满硬件</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The escape is to overwhelm it on purpose. You launch not one batch of threads but dozens of batches per core, far more than can run at once. The threads run in fixed bundles of 32, and each processing unit keeps many such bundles resident at the same time. Now when one bundle fires its memory request and stalls, the scheduler instantly puts it to sleep and wakes another bundle whose data is already sitting ready. When that one stalls, it wakes the next. By the time the scheduler has cycled through enough bundles, the first one's data has finally arrived from memory, and it is ready to run again.",
+      "zh_html": "破局之道，是故意把硬件压满。你不再只启动一批线程，而是给每个核心塞进几十批——数量远远超过同一时刻能同时运行的上限。线程以 32 个为一组固定打包（即 Warp（线程束）），每个 SM（流式多处理器）都会让大量这样的 Warp 同时常驻在片上。这样一来，当某个 Warp 发出访存请求并停顿时，调度器会瞬间让它挂起，立刻唤醒另一个数据已经就绪的 Warp；等这个也停顿了，就再切到下一个。等调度器把这批 Warp 轮换一圈，最初那个 Warp 等的数据终于从内存传回来了，它又可以无缝接着跑。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The cores never see an idle moment, because there is always another bundle with work ready to go. The long memory wait is still happening, you just hid it behind a wall of other work. This is the GPU's entire performance philosophy, <strong class=\"hl-green\">it does not make any single thread fast, it makes sure the cores never wait by always having a backup army ready.</strong>",
+      "zh_html": "计算核心几乎见不到空闲的瞬间，因为手边永远有下一个数据就绪的 Warp 顶上。漫长的内存等待依然存在，你只是用一堵由其他计算任务筑成的墙，把它严严实实地藏了起来。这就是 GPU 全部的性能哲学：<strong class=\"hl-green\">它不追求让单个线程跑得多快，而是靠随时待命的庞大后备军团，确保核心永远不用干等。</strong>"
+    },
+    {
+      "id": "block_7",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">Why the Switch is Free</span>",
+      "zh_html": "<span class=\"hl-green\">为什么切换是零开销的</span>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But this only works if switching from one bundle to the next is cheap. If every switch cost what a switch costs on a CPU, the cure would be worse than the disease. And here is the beautiful part, <strong class=\"hl-blue\">on a GPU the switch is essentially free, zero or one cycle, no data moved at all.</strong> To see why, you have to look at where the thread's working state, its registers, physically lives.",
+      "zh_html": "但这套戏法有一个生死前提：从一个 Warp 切换到另一个 Warp 必须足够便宜。如果每次切换都要付出 CPU 那样的代价，这剂药就比病本身还致命。而最精妙的地方就在这里：<strong class=\"hl-blue\">在 GPU 上，上下文切换几乎是零开销的——只需 0 到 1 个时钟周期，没有任何数据搬运。</strong>想明白原因，就得看看线程的工作状态——也就是它的寄存器——在物理上究竟住在哪里。"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So first, what actually happens when a CPU switches from one thread to another. A CPU core has one small set of registers, a single scratch space built right into its execution pipeline for the one thread it is running. Those registers hold that thread's live values. When the operating system decides to switch to a different thread, the core cannot just abandon the first thread's values, they are precious. So it has to copy all of the first thread's register values out into memory, then fetch the second thread's saved values from memory and load them into that same small register space, and often flush some cached state too. That copying back and forth takes thousands of cycles and is managed by the operating system. <strong class=\"hl-red\">A CPU context switch is genuinely heavy, real work moving real data.</strong>",
+      "zh_html": "先看 CPU 在切换线程时到底发生了什么。一个 CPU 核心只有一小套寄存器，是直接嵌在执行流水线里的唯一一块工作台，专供当前正在跑的那个线程使用，里面存着该线程所有活跃的中间值。当操作系统决定切去跑另一个线程时，核心绝不能把第一个线程的寄存器值直接扔掉——那些都是保命的现场。它必须先把第一个线程的全部寄存器值拷贝回内存，再从内存把第二个线程先前保存的值取出来、加载进这同一小块寄存器空间，往往还得顺带冲刷掉一部分缓存状态。这一来一回的数据搬运要烧掉数千个时钟周期，且全程由操作系统介入调度。<strong class=\"hl-red\">CPU 的上下文切换是实打实的重体力活，真金白银地搬动了大量数据。</strong>"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the GPU, which made the opposite choice. Instead of one small register space shared by whoever is running, a GPU processing unit has one enormous register file, big enough to hold the complete live state of every resident bundle all at once, side by side. When a bundle is assigned to run on that unit, it is handed its own private slice of that giant register file, and it keeps that slice for its entire life. <strong class=\"hl-yellow\">Bundle 0's registers, bundle 1's registers, bundle 2's, they all sit in physical silicon simultaneously, none of them overwriting the others.</strong>",
+      "zh_html": "再看 GPU，它做出了截然相反的架构选择。GPU 的 SM 没有把一小块寄存器空间拿给当前运行的线程轮流共用，而是直接修建了一座极其庞大的寄存器堆（Register File），大到足以把所有常驻 Warp 的完整活跃状态并排同时装在片上。当一个 Warp 被分派到某个 SM 时，硬件会立刻划给它一块专属的寄存器切片，并在它整个生命周期里死死保留，绝不挪用。<strong class=\"hl-yellow\">Warp 0 的寄存器、Warp 1 的寄存器、Warp 2 的寄存器……它们全部同时常驻在物理硅片上，互不覆盖。</strong>"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So ask the key question. When the scheduler switches from one bundle to another, what data moves? <strong class=\"hl-green\">The answer is none.</strong> Nothing is saved, nothing is loaded. Both bundles' full states are already sitting in the register file, permanently, the whole time. The switch is nothing more than the scheduler updating a pointer, telling the execution units to now read from a different slice of the register file. <span class=\"hl-blue\">A pointer flip.</span> That is why it costs zero or one cycle while the CPU's costs thousands. The CPU pays because it has to shuffle state in and out of a small shared space. The GPU pays nothing because it never shuffles, it just points somewhere else in a space large enough to hold everyone at once.",
+      "zh_html": "现在来问那个最核心的问题：当调度器从一个 Warp 切换到另一个 Warp 时，到底搬运了多少数据？<strong class=\"hl-green\">答案是：零。</strong>不用保存任何状态，也不用加载任何状态——两个 Warp 的完整现场自始至终都稳稳躺在片上寄存器堆里。所谓的切换，不过是调度器拨动一下指针，告诉执行单元“下一拍改从寄存器堆的另一块切片读数”。<span class=\"hl-blue\">仅仅是一次指针翻转。</span>这就是为什么 GPU 切换只要 0 到 1 个周期，而 CPU 却要数千个周期。CPU 付出的代价，源于它必须在狭小的共享空间里反复倒腾现场；GPU 零开销，是因为它压根不倒腾——空间大到能同时装下所有人，切换只需换个指向。"
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This trade is the whole identity of the two chips. The CPU spends its silicon on making a single thread as fast as possible, with big caches and clever prediction, and accepts that switching threads is expensive because it does not switch very often.",
+      "zh_html": "这场取舍，定义了两类芯片的全部性格。CPU 把宝贵的硅片面积砸在大缓存和精密分支预测上，只为把单个线程推到极致速度，同时坦然接受高昂的线程切换成本——反正它本来就不打算频繁切换。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The GPU spends its silicon on a gigantic register file so it can hold a huge crowd of threads resident and flip between them for free, and accepts that any single thread runs slowly because it is never trying to be fast at one thing, it is trying to keep every core fed. This is exactly why <strong class=\"hl-red\">a lone thread with no parallel siblings runs poorly on a GPU.</strong> With nothing to switch to, the free-switch machinery is useless, and you are left with one slow thread on hardware that was never built to rush a single one.",
+      "zh_html": "GPU 则把硅片砸在一座巨型寄存器堆上，好让成群结队的线程同时常驻片上、零开销自由切换；作为代价，它坦然接受单个线程跑得慢——因为它从未想过把某一件小事做到极速，它的唯一目标是喂饱每一个计算核心。正因如此，<strong class=\"hl-red\">一个孤零零、没有并行同伴的单线程在 GPU 上会跑得惨不忍睹。</strong>手边没有别的 Warp 可切，整套零开销切换机制彻底英雄无用武之地，你得到的只是一个跑在慢速硬件上的孤立线程，而这台机器生来就不是为了替单个线程冲刺的。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "<span class=\"hl-pink\" style=\"font-family: inherit; font-size: inherit;\">The GPU's gift and its cost are the same fact.</span><br/>\n            It is a machine for hiding waiting, and it hides it by keeping thousands ready and switching between them at no cost at all.",
+      "zh_html": "<span class=\"hl-pink\" style=\"font-family: inherit; font-size: inherit;\">GPU 的天赋与代价，本就是同一枚硬币的两面。</span><br/>\n它是一台专为隐藏等待而生的机器——靠常驻成千上万个就绪线程，并在它们之间零开销切换，把漫长的等待彻底藏起来。"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE RATIO THAT DOESN'T MAKE SENSE (UNTIL IT DOES)",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": "看似反常的线程比例（直到看懂原理）"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "155",
+        "y": "82",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU (8 cores)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "CPU（8 核心）"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "155",
+        "y": "142",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "155",
+        "y": "250",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Wants about 8 threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "约需 8 个线程"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "155",
+        "y": "270",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(~1 thread per core)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "（每核约 1 线程）"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "325",
+        "y": "212",
+        "font-size": "24",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "VS",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "VS"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "520",
+        "y": "82",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU (Many SMs)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "GPU（多 SM）"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "520",
+        "y": "252",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Wants hundreds of",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "需要数十万"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "520",
+        "y": "270",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "thousands of threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "个并行线程"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "520",
+        "y": "288",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(dozens of warps per SM)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "（每 SM 数十个 Warp）"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "345",
+        "y": "394",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "KEY IDEA: the GPU floods itself with WAY more work",
+      "keep_as_is": false,
+      "max_cjk_chars": 29,
+      "zh": "核心思路：GPU 故意灌入远超核心数的任务，"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "345",
+        "y": "414",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "than it has cores, then flips between it for free.",
+      "keep_as_is": false,
+      "max_cjk_chars": 29,
+      "zh": "再在它们之间零开销地瞬时切换。"
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "28",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE PROBLEM: MEMORY IS SLOW (HUNDREDS OF CYCLES)",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": "核心难题：访存极慢（动辄数百周期）"
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "92",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread issues",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "线程发出"
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "103",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "a mem request",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "访存请求"
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "162",
+        "y": "119",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GO TO",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "前往"
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "162",
+        "y": "131",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "MEMORY",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "主内存"
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "340",
+        "y": "92",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Wait... wait...",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "漫长等待..."
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "228",
+        "y": "125",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "290",
+        "y": "125",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "372",
+        "y": "125",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "434",
+        "y": "125",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "504",
+        "y": "119",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "DATA",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "数据"
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "504",
+        "y": "131",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "RETURNS",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "返回"
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "624",
+        "y": "92",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread can",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "线程继续"
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "624",
+        "y": "103",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "continue",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "执行"
+    },
+    {
+      "id": "svg_1_t_14_s_0",
+      "svg_idx": 1,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "190",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "LAUNCH FEW THREADS",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "只启动少量线程"
+    },
+    {
+      "id": "svg_1_t_15_s_0",
+      "svg_idx": 1,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "205",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(threads = cores)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "（线程数 = 核心数）"
+    },
+    {
+      "id": "svg_1_t_16_s_0",
+      "svg_idx": 1,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "226",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "All cores request at once...",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "所有核心同时发起访存..."
+    },
+    {
+      "id": "svg_1_t_17_s_0",
+      "svg_idx": 1,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "54",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C0"
+    },
+    {
+      "id": "svg_1_t_18_s_0",
+      "svg_idx": 1,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C1"
+    },
+    {
+      "id": "svg_1_t_19_s_0",
+      "svg_idx": 1,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "126",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C2"
+    },
+    {
+      "id": "svg_1_t_20_s_0",
+      "svg_idx": 1,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "162",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C3"
+    },
+    {
+      "id": "svg_1_t_21_s_0",
+      "svg_idx": 1,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "198",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C4"
+    },
+    {
+      "id": "svg_1_t_22_s_0",
+      "svg_idx": 1,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "234",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C5"
+    },
+    {
+      "id": "svg_1_t_23_s_0",
+      "svg_idx": 1,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "270",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C6"
+    },
+    {
+      "id": "svg_1_t_24_s_0",
+      "svg_idx": 1,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "306",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C7",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C7"
+    },
+    {
+      "id": "svg_1_t_25_s_0",
+      "svg_idx": 1,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "326",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "All stall together. All idle.",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "全员同时停顿，集体空转。"
+    },
+    {
+      "id": "svg_1_t_26_s_0",
+      "svg_idx": 1,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "344",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Huge waste.",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "极大浪费。"
+    },
+    {
+      "id": "svg_1_t_27_s_0",
+      "svg_idx": 1,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "190",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "LAUNCH MANY THREADS",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "启动海量线程"
+    },
+    {
+      "id": "svg_1_t_28_s_0",
+      "svg_idx": 1,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "205",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(>> cores)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（>> 核心数）"
+    },
+    {
+      "id": "svg_1_t_29_s_0",
+      "svg_idx": 1,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "226",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "While some wait...",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "部分等待时..."
+    },
+    {
+      "id": "svg_1_t_30_s_0",
+      "svg_idx": 1,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C0"
+    },
+    {
+      "id": "svg_1_t_31_s_0",
+      "svg_idx": 1,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "436",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C1"
+    },
+    {
+      "id": "svg_1_t_32_s_0",
+      "svg_idx": 1,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "472",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C2"
+    },
+    {
+      "id": "svg_1_t_33_s_0",
+      "svg_idx": 1,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "508",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C3"
+    },
+    {
+      "id": "svg_1_t_34_s_0",
+      "svg_idx": 1,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "544",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C4"
+    },
+    {
+      "id": "svg_1_t_35_s_0",
+      "svg_idx": 1,
+      "text_idx": 35,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "580",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C5"
+    },
+    {
+      "id": "svg_1_t_36_s_0",
+      "svg_idx": 1,
+      "text_idx": 36,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "616",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C6"
+    },
+    {
+      "id": "svg_1_t_37_s_0",
+      "svg_idx": 1,
+      "text_idx": 37,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "652",
+        "y": "254",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C7",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C7"
+    },
+    {
+      "id": "svg_1_t_38_s_0",
+      "svg_idx": 1,
+      "text_idx": 38,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "330",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Scheduler flips to a ready warp.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "调度器立刻切到就绪 Warp。"
+    },
+    {
+      "id": "svg_1_t_39_s_0",
+      "svg_idx": 1,
+      "text_idx": 39,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "505",
+        "y": "348",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Cores never sit idle.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "核心永不空转。"
+    },
+    {
+      "id": "svg_1_t_40_s_0",
+      "svg_idx": 1,
+      "text_idx": 40,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "401.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "One thread per core stalls the whole machine; flooding it hides the wait.",
+      "keep_as_is": false,
+      "max_cjk_chars": 42,
+      "zh": "每核一线程会让整机停摆；压满海量线程才能藏住等待。"
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "28",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE TRICK: OVERWHELM THE SM, THEN FLIP BETWEEN WARPS",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "绝招：压满 SM，再在 Warp 间瞬时切换"
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "84",
+        "y": "86",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A WARP =",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "1 Warp ="
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "84",
+        "y": "100",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32 THREADS",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "32 个线程"
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "84",
+        "y": "174",
+        "font-size": "8.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Executes in lockstep.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "步调一致执行。"
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "84",
+        "y": "188",
+        "font-size": "8.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The unit of scheduling.",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "硬件调度的基本单位。"
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "237",
+        "y": "82",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Cycle 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "周期 0"
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "237",
+        "y": "108",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0 (scheduler)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "SM 0（调度器）"
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "237.0",
+        "y": "129",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 0 (running)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Warp 0（运行）"
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "237.0",
+        "y": "155",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 1 (ready)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "Warp 1（就绪）"
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "237.0",
+        "y": "181",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 2 (ready)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "Warp 2（就绪）"
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "237",
+        "y": "190",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "237.0",
+        "y": "213",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 63 (ready)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Warp 63（就绪）"
+    },
+    {
+      "id": "svg_2_t_12_s_0",
+      "svg_idx": 2,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "237",
+        "y": "262",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W0 issues a mem request",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "W0 发出访存请求"
+    },
+    {
+      "id": "svg_2_t_13_s_0",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "387",
+        "y": "82",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Cycle 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "周期 1"
+    },
+    {
+      "id": "svg_2_t_14_s_0",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "387",
+        "y": "108",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0 (scheduler)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "SM 0（调度器）"
+    },
+    {
+      "id": "svg_2_t_15_s_0",
+      "svg_idx": 2,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "387.0",
+        "y": "129",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 0 (waiting)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Warp 0（等待）"
+    },
+    {
+      "id": "svg_2_t_16_s_0",
+      "svg_idx": 2,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "387.0",
+        "y": "155",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 1 (running)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Warp 1（运行）"
+    },
+    {
+      "id": "svg_2_t_17_s_0",
+      "svg_idx": 2,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "387.0",
+        "y": "181",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 2 (ready)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "Warp 2（就绪）"
+    },
+    {
+      "id": "svg_2_t_18_s_0",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "387",
+        "y": "190",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_2_t_19_s_0",
+      "svg_idx": 2,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "387.0",
+        "y": "213",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 63 (ready)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Warp 63（就绪）"
+    },
+    {
+      "id": "svg_2_t_20_s_0",
+      "svg_idx": 2,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "387",
+        "y": "262",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Scheduler flips to W1",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "调度器切至 W1"
+    },
+    {
+      "id": "svg_2_t_21_s_0",
+      "svg_idx": 2,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565",
+        "y": "82",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Cycle N+100",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "周期 N+100"
+    },
+    {
+      "id": "svg_2_t_22_s_0",
+      "svg_idx": 2,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565",
+        "y": "108",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0 (scheduler)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "SM 0（调度器）"
+    },
+    {
+      "id": "svg_2_t_23_s_0",
+      "svg_idx": 2,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565.0",
+        "y": "129",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 0 (running)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Warp 0（运行）"
+    },
+    {
+      "id": "svg_2_t_24_s_0",
+      "svg_idx": 2,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565.0",
+        "y": "155",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 1 (waiting)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Warp 1（等待）"
+    },
+    {
+      "id": "svg_2_t_25_s_0",
+      "svg_idx": 2,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565.0",
+        "y": "181",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 2 (waiting)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Warp 2（等待）"
+    },
+    {
+      "id": "svg_2_t_26_s_0",
+      "svg_idx": 2,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565",
+        "y": "190",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_2_t_27_s_0",
+      "svg_idx": 2,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565.0",
+        "y": "213",
+        "font-size": "8.4",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 63 (ready)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Warp 63（就绪）"
+    },
+    {
+      "id": "svg_2_t_28_s_0",
+      "svg_idx": 2,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565",
+        "y": "262",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W0's data is back. No idle.",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "W0 数据返回，全程零空转。"
+    },
+    {
+      "id": "svg_2_t_29_s_0",
+      "svg_idx": 2,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "475",
+        "y": "168",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_2_t_30_s_0",
+      "svg_idx": 2,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "323.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The long memory wait still happens - you just hide it behind a wall of other warps.",
+      "keep_as_is": false,
+      "max_cjk_chars": 48,
+      "zh": "漫长的访存等待并未消失——只是藏在了其他 Warp 筑成的墙后。"
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "28",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ON CPU: A CONTEXT SWITCH IS EXPENSIVE",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "CPU：上下文切换代价高昂"
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "50",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(thousands of cycles)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "（耗费数千周期）"
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "82",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU Core",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "CPU 核心"
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "97",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(one small register set)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "（仅有一小套寄存器）"
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "122",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU CORE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "CPU 核心"
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "77.0",
+        "y": "140.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "105.0",
+        "y": "140.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "133.0",
+        "y": "140.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "161.0",
+        "y": "140.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "77.0",
+        "y": "159.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "105.0",
+        "y": "159.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "133.0",
+        "y": "159.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "161.0",
+        "y": "159.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_3_t_13_s_0",
+      "svg_idx": 3,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "240",
+        "y": "96",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Switching Thread A to B:",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "从线程 A 切到线程 B："
+    },
+    {
+      "id": "svg_3_t_14_s_0",
+      "svg_idx": 3,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "248",
+        "y": "118",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. Save A's registers to memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "1. 把 A 的寄存器存入内存"
+    },
+    {
+      "id": "svg_3_t_15_s_0",
+      "svg_idx": 3,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "248",
+        "y": "137",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. Load B's registers from memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "2. 从内存加载 B 的寄存器"
+    },
+    {
+      "id": "svg_3_t_16_s_0",
+      "svg_idx": 3,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "248",
+        "y": "156",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3. Flush / restore other state",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "3. 冲刷 / 恢复其他状态"
+    },
+    {
+      "id": "svg_3_t_17_s_0",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "248",
+        "y": "175",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4. Resume B",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "4. 恢复运行 B"
+    },
+    {
+      "id": "svg_3_t_18_s_0",
+      "svg_idx": 3,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "248",
+        "y": "200",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "All of this costs thousands of cycles.",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "整套流程要烧掉数千个周期。"
+    },
+    {
+      "id": "svg_3_t_19_s_0",
+      "svg_idx": 3,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "288",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread A",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 A"
+    },
+    {
+      "id": "svg_3_t_20_s_0",
+      "svg_idx": 3,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "300",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(running)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "（运行）"
+    },
+    {
+      "id": "svg_3_t_21_s_0",
+      "svg_idx": 3,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "194",
+        "y": "260",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SAVE A",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "保存 A"
+    },
+    {
+      "id": "svg_3_t_22_s_0",
+      "svg_idx": 3,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "194",
+        "y": "272",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "to memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "写入内存"
+    },
+    {
+      "id": "svg_3_t_23_s_0",
+      "svg_idx": 3,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "366",
+        "y": "260",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "LOAD B",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "加载 B"
+    },
+    {
+      "id": "svg_3_t_24_s_0",
+      "svg_idx": 3,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "366",
+        "y": "272",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "from memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "读自内存"
+    },
+    {
+      "id": "svg_3_t_25_s_0",
+      "svg_idx": 3,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "502",
+        "y": "288",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread B",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 B"
+    },
+    {
+      "id": "svg_3_t_26_s_0",
+      "svg_idx": 3,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "502",
+        "y": "300",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(running)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "（运行）"
+    },
+    {
+      "id": "svg_3_t_27_s_0",
+      "svg_idx": 3,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "353.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Real data is shuffled in and out of one small register set - expensive, OS-managed.",
+      "keep_as_is": false,
+      "max_cjk_chars": 48,
+      "zh": "真金白银地把数据倒进倒出一小套寄存器——昂贵且需 OS 介入。"
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "28",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ON GPU: THE FLIP IS FREE",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "GPU：切换近乎零开销"
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "50",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(0-1 cycle)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（0-1 周期）"
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "230",
+        "y": "80",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM: one huge register file",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "SM：一座巨型寄存器堆"
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "108",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "REGISTER FILE  (holds many warps at once)",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": "寄存器堆（同时容纳多个 Warp）"
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "82",
+        "y": "130",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Warp 0"
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66.0",
+        "y": "146.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "92.0",
+        "y": "146.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66.0",
+        "y": "163.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "92.0",
+        "y": "163.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "130",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Warp 1"
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "166.0",
+        "y": "146.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "192.0",
+        "y": "146.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "166.0",
+        "y": "163.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "192.0",
+        "y": "163.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "282",
+        "y": "130",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Warp 2"
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "266.0",
+        "y": "146.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "292.0",
+        "y": "146.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "266.0",
+        "y": "163.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_18_s_0",
+      "svg_idx": 4,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "292.0",
+        "y": "163.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_19_s_0",
+      "svg_idx": 4,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "399",
+        "y": "130",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp 63",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Warp 63"
+    },
+    {
+      "id": "svg_4_t_20_s_0",
+      "svg_idx": 4,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "383.0",
+        "y": "146.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_21_s_0",
+      "svg_idx": 4,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "409.0",
+        "y": "146.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_22_s_0",
+      "svg_idx": 4,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "383.0",
+        "y": "163.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_23_s_0",
+      "svg_idx": 4,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "409.0",
+        "y": "163.5",
+        "font-size": "8",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_4_t_24_s_0",
+      "svg_idx": 4,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "347",
+        "y": "158",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_4_t_25_s_0",
+      "svg_idx": 4,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "475",
+        "y": "108",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Switching Warp A to B:",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "从 Warp A 切到 B："
+    },
+    {
+      "id": "svg_4_t_26_s_0",
+      "svg_idx": 4,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "480",
+        "y": "130",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Nothing is saved.",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "不保存任何数据。"
+    },
+    {
+      "id": "svg_4_t_27_s_0",
+      "svg_idx": 4,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "480",
+        "y": "148",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Nothing is loaded.",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "不加载任何数据。"
+    },
+    {
+      "id": "svg_4_t_28_s_0",
+      "svg_idx": 4,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "480",
+        "y": "166",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Just move the pointer.",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "只需拨动指针。"
+    },
+    {
+      "id": "svg_4_t_29_s_0",
+      "svg_idx": 4,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "555",
+        "y": "258",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "POINTER FLIP",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "指针翻转"
+    },
+    {
+      "id": "svg_4_t_30_s_0",
+      "svg_idx": 4,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "555",
+        "y": "273",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(0-1 cycle)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（0-1 周期）"
+    },
+    {
+      "id": "svg_4_t_31_s_0",
+      "svg_idx": 4,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "220",
+        "y": "246",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "No data moves.",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "零数据搬运。"
+    },
+    {
+      "id": "svg_4_t_32_s_0",
+      "svg_idx": 4,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "220",
+        "y": "264",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "All warp state is already resident.",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "所有 Warp 状态均已常驻片上。"
+    },
+    {
+      "id": "svg_4_t_33_s_0",
+      "svg_idx": 4,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "220",
+        "y": "282",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A switch = a pointer change.",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "一次切换 = 改个指针。"
+    },
+    {
+      "id": "svg_4_t_34_s_0",
+      "svg_idx": 4,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "363.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Because every warp is already resident, a switch moves no data at all - it's FREE.",
+      "keep_as_is": false,
+      "max_cjk_chars": 48,
+      "zh": "因为所有 Warp 都常驻片上，切换不搬运任何数据——彻底免费。"
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHY A LONE THREAD RUNS SLOW ON A GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "为什么单个线程在 GPU 上跑得慢"
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "62",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "With nothing else to switch to, the core just waits.",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "没有别的 Warp 可切，核心只能干等。"
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "84",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "All that parallel hardware sits idle.",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "所有并行硬件全部空转。"
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "277",
+        "y": "150",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "One thread",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "单个线程"
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "277",
+        "y": "163",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(running)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "（运行）"
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "277",
+        "y": "230",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "主内存"
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "277",
+        "y": "243",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(slow)",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "（慢）"
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "150",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Stalls.",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "停顿。"
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "170",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "No other warps",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "没有其他 Warp"
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "187",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "to switch to.",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "可供切换。"
+    },
+    {
+      "id": "svg_5_t_10_s_0",
+      "svg_idx": 5,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "311.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "With no siblings to switch to, the free-switch machinery is wasted - one slow thread.",
+      "keep_as_is": false,
+      "max_cjk_chars": 49,
+      "zh": "没有并行同伴可切，零开销切换机制彻底闲置——只剩一个慢线程。"
+    },
+    {
+      "id": "svg_6_t_0_s_0",
+      "svg_idx": 6,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE TRADE-OFF: TWO PHILOSOPHIES",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "架构权衡：两种设计哲学"
+    },
+    {
+      "id": "svg_6_t_1_s_0",
+      "svg_idx": 6,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "163",
+        "y": "90",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU"
+    },
+    {
+      "id": "svg_6_t_2_s_0",
+      "svg_idx": 6,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "58",
+        "y": "122",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• make 1 thread as fast as possible",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "• 把单个线程推到极致速度"
+    },
+    {
+      "id": "svg_6_t_3_s_0",
+      "svg_idx": 6,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "58",
+        "y": "152",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• big caches",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "• 大容量缓存"
+    },
+    {
+      "id": "svg_6_t_4_s_0",
+      "svg_idx": 6,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "58",
+        "y": "182",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• complex control",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "• 复杂控制电路"
+    },
+    {
+      "id": "svg_6_t_5_s_0",
+      "svg_idx": 6,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "58",
+        "y": "212",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• expensive switches",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "• 切换代价高昂"
+    },
+    {
+      "id": "svg_6_t_6_s_0",
+      "svg_idx": 6,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "58",
+        "y": "242",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• few threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "• 少量线程"
+    },
+    {
+      "id": "svg_6_t_7_s_0",
+      "svg_idx": 6,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "537",
+        "y": "90",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "GPU"
+    },
+    {
+      "id": "svg_6_t_8_s_0",
+      "svg_idx": 6,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "432",
+        "y": "122",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• keep cores busy always",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "• 让核心时刻满载"
+    },
+    {
+      "id": "svg_6_t_9_s_0",
+      "svg_idx": 6,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "432",
+        "y": "152",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• huge register file",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "• 巨型寄存器堆"
+    },
+    {
+      "id": "svg_6_t_10_s_0",
+      "svg_idx": 6,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "432",
+        "y": "182",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• free switches",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "• 零开销切换"
+    },
+    {
+      "id": "svg_6_t_11_s_0",
+      "svg_idx": 6,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "432",
+        "y": "212",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• many threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "• 海量线程"
+    },
+    {
+      "id": "svg_6_t_12_s_0",
+      "svg_idx": 6,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "432",
+        "y": "242",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• each thread runs slower",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "• 单个线程跑得更慢"
+    },
+    {
+      "id": "svg_6_t_13_s_0",
+      "svg_idx": 6,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "176",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Different",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "截然不同的"
+    },
+    {
+      "id": "svg_6_t_14_s_0",
+      "svg_idx": 6,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "192",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "philosophies",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "设计哲学"
+    },
+    {
+      "id": "svg_6_t_15_s_0",
+      "svg_idx": 6,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "363.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Same silicon budget, opposite bets: the CPU rushes one thread, the GPU feeds thousands.",
+      "keep_as_is": false,
+      "max_cjk_chars": 50,
+      "zh": "同样的硅片预算，相反的押注：CPU 冲刺单线程，GPU 喂饱上千路。"
+    }
+  ]
+}

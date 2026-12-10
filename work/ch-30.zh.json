@@ -1,0 +1,257 @@
+{
+  "chapter": 30,
+  "rel_path": "scale-and-performance/chapter-30.html",
+  "svg_count": 0,
+  "head_title": {
+    "src": "Scale & Performance - Chapter 30: Why GPU programs actually slow down",
+    "zh": "规模与性能 - 第 30 章：为什么 GPU 程序反而会变慢"
+  },
+  "nav_prev": {
+    "src": "← Chapter 29: Coalesced vs strided memory access",
+    "zh": "← 第 29 章：合并访存 vs. 跨步访存"
+  },
+  "nav_next": {
+    "src": "Chapter 31: Why matrix add scales but a linked list dies →",
+    "zh": "第 31 章：为什么矩阵加法能线性扩展，链表却寸步难行 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">SCALE &amp; PERFORMANCE — </span>Chapter 30",
+    "zh_html": "<span class=\"title-prefix\">规模与性能 — </span>第 30 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why GPU programs actually slow down</span>",
+      "zh_html": "<span class=\"hl-yellow\">为什么 GPU 程序反而会变慢</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": "*从第一性原理出发推导*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Your GPU is rated for a hundred trillion operations a second. You run your code and it delivers five. Is the chip broken? Do you need cleverer math? Almost never. A GPU is a supercar, and a supercar is rarely slow because the engine is weak. It's slow because it's <strong class=\"hl-red\">stuck in traffic or out of fuel</strong>. Beginners respond to a slow kernel by tuning the arithmetic. Experts know the real fight is almost always somewhere else, in how data moves and how work gets scheduled. There are <strong class=\"hl-pink\">six classic ways a GPU ends up starving</strong>, and knowing all six turns a mysterious slowdown into a diagnosis.",
+      "zh_html": "你的 GPU 标称算力高达每秒一百万亿次运算，可程序跑起来却只交出五万亿次。芯片坏了吗？算术写得不够巧吗？几乎从来不是。GPU 就像一辆超级跑车——超跑跑不快，很少是因为引擎没劲，而是因为它<strong class=\"hl-red\">堵在车流里或者没油了</strong>。新手遇到慢 Kernel（核函数）总爱埋头改算术，行家却清楚，真正的战场几乎总在别处：数据怎么搬运、任务怎么调度。导致 GPU 挨饿的<strong class=\"hl-pink\">经典病根一共有六种</strong>，摸透这六种，莫名其妙的减速就会变成一目了然的诊断。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The thing to hold onto first is what unites all six. Every one of them is a different way of failing to keep the compute cores fed with useful work. The cores themselves are almost never the problem. So each bottleneck is really a story about <strong class=\"hl-blue\">data or scheduling failing to deliver</strong>, and the symptom is always the same: <span class=\"hl-yellow\">cores sitting idle while the clock runs</span>.",
+      "zh_html": "<span class=\"arrow\">↳</span> 先抓住贯穿这六种病根的共同点：每一种，本质上都是没能让计算核心持续吃上有效活儿。核心本身几乎从不掉链子。因此每一个瓶颈说到底都是<strong class=\"hl-blue\">数据或调度断供</strong>的故事，而症状永远如出一辙：<span class=\"hl-yellow\">时钟滴答飞转，核心却在干坐空转</span>。"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">1. Transfer Overhead</span>",
+      "zh_html": "<span class=\"hl-red\">1. 数据传输开销</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The first horseman is <strong class=\"hl-red\">transfer overhead</strong>, the worst of all. This is when your program spends nearly all its time shipping data back and forth between the main computer and the GPU across the narrow bridge that connects them, for a sliver of actual math. You copy data over, do one tiny operation, copy it back, and the <span class=\"hl-pink\">round trip dwarfs the work</span>. The cores might be busy eight percent of the time.",
+      "zh_html": "头号元凶是<strong class=\"hl-red\">传输开销（Transfer Overhead）</strong>，也是最致命的一种。你的程序把绝大部分时间花在主计算机与 GPU 之间那座窄桥上来回倒腾数据，真正落到算术上的却只有薄薄一点。把数据拷过去，算一个微不足道的操作，再拷回来，<span class=\"hl-pink\">来回路程彻底淹没了计算本身</span>。计算核心忙碌的时间可能只有 8%。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">The cure:</strong> Stop the ping-pong. Keep the data living on the GPU across many operations, and batch work into big transfers instead of many tiny ones, so the crossing cost is paid rarely and amortized.",
+      "zh_html": "<strong class=\"hl-green\">解法：</strong>停止来回打乒乓。让数据跨越多个操作一直常驻在 GPU 上，并把零碎任务打包成大块传输，让过桥的代价只付很少几次、被充分摊薄。"
+    },
+    {
+      "id": "block_7",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">2. Memory-Bound</span>",
+      "zh_html": "<span class=\"hl-blue\">2. 访存受限</span>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The second is being <strong class=\"hl-blue\">memory-bound</strong>, and this one surprises people who assume the math is the point. The deciding number is how much arithmetic you do per byte you fetch. For something like adding two arrays, you move a dozen bytes to do a single addition. The cores finish that instantly and then sit waiting for the memory system to deliver the next batch, which it simply cannot do fast enough. The cores starve not because they are slow but because the <span class=\"hl-blue\">data pipe is the limit</span>.",
+      "zh_html": "第二种是<strong class=\"hl-blue\">访存受限（Memory-Bound）</strong>，这常让以为“算术才是重点”的人大吃一惊。起决定作用的数字，是你每搬运一个字节究竟做了多少次算术。拿两个数组相加来说，你搬运十几个字节，却只做一次加法。核心瞬间算完，接着只能干等内存系统送来下一批数据——可内存管子根本送不了那么快。核心挨饿不是因为算得慢，而是因为<span class=\"hl-blue\">数据管道撞上了上限</span>。"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">The fix:</strong> Do more math per byte, by pulling a piece of data into fast on-chip memory once and reusing it many times before letting it go, so each expensive fetch pays off across many operations.",
+      "zh_html": "<strong class=\"hl-green\">解法：</strong>提高每字节的算术量——把一块数据一次性拉进高速片上内存，反复复用多次再放手，让每一次昂贵的访存都在大量运算中物尽其用。"
+    },
+    {
+      "id": "block_10",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">3. Low Occupancy</span>",
+      "zh_html": "<span class=\"hl-yellow\">3. 低占用率</span>"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The third is <strong class=\"hl-yellow\">low occupancy</strong>, which attacks the GPU's core survival trick. The way a GPU hides the long wait for memory is by always having other bundles of threads ready to run while some are stalled. Occupancy is how full that reservoir of ready bundles is. When it's low, a bundle stalls on memory and there is no backup to swap in, so the <span class=\"hl-yellow\">cores go idle waiting</span>. And the usual cause is greed: each thread grabbing too many registers or each block hogging too much fast memory, which leaves room for too few bundles to be resident at once.",
+      "zh_html": "第三种是<strong class=\"hl-yellow\">低占用率（Low Occupancy）</strong>，它直接击穿了 GPU 赖以生存的核心绝技。GPU 掩盖漫长访存等待的手段，是在一部分 Warp（线程束）停顿等数据时，手里总有其他就绪的 Warp 可以立刻顶上。占用率衡量的就是这个“就绪后备池”有多满。一旦占用率过低，某个 Warp 遇上访存停顿，调度器环顾四周却找不到替补可换，<span class=\"hl-yellow\">核心只能干等停摆</span>。常见诱因是“贪心”：每个线程霸占了过多寄存器，或者每个线程块吃掉了过多片上高速内存，导致同时能常驻的 Warp 寥寥无几。"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">The fix:</strong> Trim that per-thread appetite so more bundles fit and the scheduler always has a backup ready.",
+      "zh_html": "<strong class=\"hl-green\">解法：</strong>缩减单线程的资源胃口，让更多 Warp 挤进常驻池，确保调度器手里随时有替补可换。"
+    },
+    {
+      "id": "block_13",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">4. Branch Divergence</span>",
+      "zh_html": "<span class=\"hl-pink\">4. 分支发散</span>"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The fourth is <strong class=\"hl-pink\">branch divergence</strong>, which strikes at how a bundle executes. The 32 threads of a bundle move in lockstep, all running the same instruction together. Put a branch in the code where some threads go one way and others go the other, and the hardware cannot run both paths at once. It runs the first path with half the threads active and the rest frozen, then runs the other path with the halves swapped. What should have been one pass becomes two, and the <span class=\"hl-pink\">more tangled the branching, the worse it gets</span>.",
+      "zh_html": "第四种是<strong class=\"hl-pink\">分支发散（Branch Divergence）</strong>，它直击 Warp 的执行方式。一个 Warp 里的 32 个线程步调一致（Lockstep），共同执行同一条指令。如果在代码里塞进一个条件分支，一部分线程走这边、另一部分走那边，硬件就无法同时跑两条路：它只能先冻结一半线程跑完第一条路，再换另一半跑第二条路。原本一趟就能走完的活变成两趟，而且<span class=\"hl-pink\">分支嵌套得越盘根错节，性能跌得越惨</span>。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">The fix:</strong> Arrange things so threads in the same bundle tend to take the same path, for instance by grouping similar data together, or by replacing branches with arithmetic that all threads run identically.",
+      "zh_html": "<strong class=\"hl-green\">解法：</strong>尽量让同一个 Warp 里的线程走上相同路径——比如提前把相似数据归类排在一起，或者用所有线程都能一视同仁执行的算术表达式替代分支判断。"
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">5. Synchronization Cost</span>",
+      "zh_html": "<span class=\"hl-green\">5. 同步代价</span>"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The fifth is <strong class=\"hl-green\">synchronization cost</strong>, the price of making threads wait for each other. A barrier that makes every thread in a block pause until all arrive is necessary sometimes, but it is not free. When you hit one, every thread waits for the slowest straggler, so if one thread is delayed, <span class=\"hl-green\">hundreds sit idle for it</span>. Sprinkle barriers everywhere just to be safe and you turn a smooth parallel flow into stop-and-go traffic.",
+      "zh_html": "第五种是<strong class=\"hl-green\">同步代价（Synchronization Cost）</strong>，也就是让线程彼此干等的成本。让线程块内所有线程停下脚步、等全员到齐的屏障（Barrier）有时必不可少，但它绝不免费。每撞上一道屏障，所有线程都得等最慢的那个掉队者——只要有一个线程慢半拍，<span class=\"hl-green\">几百个线程就得陪它一起空等</span>。如果为了求安心到处乱撒屏障，顺畅的并行洪流就会沦为走走停停的堵车长龙。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">The fix:</strong> Discipline. Sync only exactly where data genuinely crosses between threads, use the lighter bundle-level sync when you only need a bundle to agree, and never scatter barriers as a superstition.",
+      "zh_html": "<strong class=\"hl-green\">解法：</strong>守住纪律。只在数据真正跨线程交接的地方设置同步；只需要单个 Warp 内部达成一致时，就用更轻量的 Warp 级同步；千万别把屏障当护身符到处乱插。"
+    },
+    {
+      "id": "block_19",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">6. Poor Coalescing</span>",
+      "zh_html": "<span class=\"hl-red\">6. 合并访存不佳</span>"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The sixth is <strong class=\"hl-red\">poor coalescing</strong>, the most common and most invisible killer of all. When a bundle reads memory, the hardware delivers it in fixed-size boxes. If the 32 threads read neighboring slots, they all fit in one box, one fetch. If they read scattered slots, each triggers its own full box fetch, most of which is thrown away, and the bundle drowns in <span class=\"hl-red\">wasteful transactions</span>. The cores stall waiting for a flood of nearly-empty deliveries.",
+      "zh_html": "第六种是<strong class=\"hl-red\">合并访存不佳（Poor Coalescing）</strong>，也是最常见、最隐蔽的头号杀手。Warp 读取内存时，硬件按固定大小的货箱整箱投递。如果 32 个线程读取相邻槽位，一个货箱、一次取数就能全部搞定；可如果它们读取离散槽位，每个线程都会触发一次整箱搬运，箱里绝大部分字节被白白丢弃，整个 Warp 瞬间淹没在<span class=\"hl-red\">海量浪费的事务</span>之中。核心被迫停顿，苦等那一连串近乎空载的货车。"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">The fix:</strong> Arrange data so that neighboring threads read neighboring addresses, choosing layouts where the value all threads want at once sits packed together.",
+      "zh_html": "<strong class=\"hl-green\">解法：</strong>重新排布数据，让相邻线程读取相邻地址，选用能让所有线程同一时刻共需字段紧挨存放的布局。"
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Step back and the pattern is unmistakable. Six different points in the journey from data to computation, and each one is a place the flow can choke.",
+      "zh_html": "退后一步看，脉络清晰无比。从数据出发到完成计算的整条链路上有六个关键关卡，每一关都可能卡死流量。"
+    },
+    {
+      "id": "block_24",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">Transfer overhead</strong> means the data isn't even on the GPU yet.",
+      "zh_html": "<strong class=\"hl-red\">传输开销</strong>意味着数据压根还没送到 GPU 上。"
+    },
+    {
+      "id": "block_25",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">Memory-bound</strong> means it's there but can't arrive fast enough.",
+      "zh_html": "<strong class=\"hl-red\">访存受限</strong>意味着数据已在显存里，却来不及送进核心。"
+    },
+    {
+      "id": "block_26",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">Low occupancy</strong> means it arrives but no bundle is ready to use it.",
+      "zh_html": "<strong class=\"hl-red\">低占用率</strong>意味着数据到了，却没有就绪的 Warp 能接手去算。"
+    },
+    {
+      "id": "block_27",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">Divergence</strong> means the bundle is ready but wastes half itself on frozen threads.",
+      "zh_html": "<strong class=\"hl-red\">分支发散</strong>意味着 Warp 就绪了，却把一半算力白白浪费在被冻结的线程上。"
+    },
+    {
+      "id": "block_28",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">Sync cost</strong> means the threads are ready but forced to wait on stragglers.",
+      "zh_html": "<strong class=\"hl-red\">同步代价</strong>意味着线程就绪了，却被迫停下来干等掉队者。"
+    },
+    {
+      "id": "block_29",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">Poor coalescing</strong> means the memory requests are ready but multiply into a flood of wasted fetches.",
+      "zh_html": "<strong class=\"hl-red\">合并访存不佳</strong>意味着访存请求就绪了，却裂变成一场充满浪费的取数洪水。"
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The advertised peak speed of a GPU is a ceiling you approach only when all six of these are handled, never a floor you get for free. So when a kernel runs slow, the useful question is never \"how do I make the math faster?\".",
+      "zh_html": "GPU 纸面上宣传的峰值算力，是你把这六关全部打通之后才能逼近的天花板，绝不是白送的保底速度。所以当一个 Kernel 跑得慢时，真正有用的问题从来不是“怎么把算术写得更快？”。"
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The real question is:<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">\"Which of these six is starving my cores right now?\"</strong></span><br/>\n            Find the one that's choking, fix that, and the supercar finally gets out of traffic.",
+      "zh_html": "真正该问的问题是：<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">“这六个瓶颈里，此刻究竟是哪一个正在饿着我的核心？”</strong></span><br/>\n            揪出卡壳的那一关，把它修好，这辆超跑才能真正冲出车流。"
+    }
+  ],
+  "svg_slots": []
+}

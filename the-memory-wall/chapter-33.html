@@ -1,162 +1,88 @@
 <!DOCTYPE html>
-<html lang="en">
+
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Memory Wall - Chapter 33: Your ALUs are idle. Memory is the real bottleneck.</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>内存墙 - 第 33 章：你的 ALU 正在空转：内存才是真正的瓶颈</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="../scale-and-performance/chapter-32.html" class="nav-sidebar nav-prev">← Chapter 32: When NOT to use a GPU — and the reduction tree</a>
-    <a href="chapter-34.html" class="nav-sidebar nav-next">Chapter 34: What is arithmetic intensity? The currency of GPU optimization. →</a>
-
-    <!-- Notebook Header -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">17 / jul / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">THE MEMORY WALL — </span>Chapter 33</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow">Your ALUs are idle. Memory is the real bottleneck.</span></h1>
-        <span class="annotation">*worked out from first principles*</span>
-        
-        <!-- Section: Introduction -->
-        <p style="margin-top: calc(var(--grid-size) * 1.5);">
-          Your GPU is rated for a staggering number of operations per second. You run a large language model on it to generate text, and the compute units sit almost completely idle, busy maybe a tenth of the time. The expensive part of the chip you paid a fortune for is <strong class="hl-red">dark, unused, starved.</strong> 
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> This is not a bug, not a bad driver, not lazy code. It is the central tension of modern AI hardware, and it is getting worse every single generation. Understanding why is the difference between buying hardware that helps you and buying <strong class="hl-blue">expensive silicon that mostly waits.</strong>
-        </p>
-
-        <!-- Section: The Two Ceilings -->
-        <h2><span class="hl-yellow">The Two Ceilings</span></h2>
-        
-        <p>
-          Start with the two ceilings every piece of GPU work lives under. One ceiling is how fast the chip can do math. The other is how fast it can deliver data from memory to the math units. 
-        </p>
-        <p>
-          Which ceiling you hit depends on a single ratio: <span class="hl-yellow">how much math you do for every byte you fetch.</span> If your work does a lot of math per byte, you bump against the compute ceiling, and the chip is well used. If it does little math per byte, you hit the memory ceiling first, and no amount of extra compute power helps, because the math units finish instantly and then sit waiting for the next byte to arrive. 
-        </p>
-        <p>
-          This is the whole game. Your performance is decided not by how powerful the chip is, but by whether data can reach the cores fast enough to keep them fed.
-        </p>
-
-        <!-- Section: The Widening Gap -->
-        <h2><span class="hl-pink">The Widening Gap</span></h2>
-        
-        <p>
-          Now the trend that makes this urgent, and it is the heart of the matter. Each new generation of GPU grows its compute power dramatically, multiplying the number of math operations it can do. But memory bandwidth, how fast data moves from memory to the cores, <strong class="hl-pink">grows far more slowly.</strong> 
-        </p>
-        <p>
-          So generation over generation, compute races ahead while bandwidth crawls. The gap between them widens. And here is the consequence people miss: that widening gap means each new chip ships with proportionally more compute that a normal workload cannot use, because the memory cannot feed it fast enough. 
-        </p>
-        <p>
-          The advertised operations-per-second number keeps climbing, but for a memory-bound job, more of that number is unreachable than ever before. The rating becomes a measure of <span class="hl-pink">theoretical capacity, not of what you will actually get.</span>
-        </p>
-
-        <!-- Section: Fighting Physics -->
-        <h2><span class="hl-blue">Physics Is Not Negotiating</span></h2>
-        
-        <p>
-          So why does bandwidth refuse to keep up? Why not just build memory as fast as the compute? Because bandwidth runs into <strong class="hl-blue">hard physical walls.</strong> 
-        </p>
-        <p>
-          It is limited by how many physical wires you can pack to carry data, by how fast you can push signals down them without corruption, by the heat and power all that movement generates. Compute grows by clever tricks like packing more math units and using lower-precision numbers, which sidestep those walls. Bandwidth has no such escape. It is fighting physics directly, and physics is not negotiating. So the imbalance is structural, baked into what is physically possible, not a temporary engineering lag.
-        </p>
-
-        <!-- Section: The LLM Penalty -->
-        <h2><span class="hl-red">The LLM Penalty</span></h2>
-        
-        <p>
-          Now the place this bites hardest, and it explains why your language model felt so slow. Generating text with a large model happens one word at a time, and each word requires <span class="hl-red">reading the model's entire set of parameters out of memory</span> to compute that single step. 
-        </p>
-        <p>
-          Picture that. Billions of values, hauled from memory across that limited bandwidth, just to produce one word, then hauled again for the next word, and again. The math done on each value is tiny, a quick multiply. So this is the extreme memory-bound case, almost no math per byte, and the cores spend nearly all their time waiting for the flood of parameters to arrive. You bought a machine that can do enormous math, and you are using it as an <strong class="hl-red">expensive device for reading memory one word at a time.</strong>
-        </p>
-
-        <!-- Section: Batching to the Rescue -->
-        <h2><span class="hl-green">Batching to the Rescue</span></h2>
-        
-        <p>
-          So how do you rescue those idle cores? And this is the key lever. The problem with generating for a single user is that you read all those parameters just to serve that one user's one word. 
-        </p>
-        <p>
-          But if you <strong class="hl-green">batch many users together</strong> and generate a word for all of them at once, you read each parameter from memory a single time and immediately use it for every user in the batch. Suddenly you are doing much more math per byte fetched, because the same expensive data delivery now feeds many computations instead of one. The batch pushes your work up off the memory ceiling toward the compute ceiling, and the cores light up. This is why serving systems fight so hard to batch requests together; it is the main way to turn a memory-starved workload into a compute-rich one.
-        </p>
-
-        <!-- Section: The Trade-Offs -->
-        <h2><span class="hl-yellow">The Free Lunch Illusion</span></h2>
-        
-        <p>
-          But of course the fix is not free, and the objection is real. If batching more is better, why not batch enormously? Two things break. 
-        </p>
-        <p>
-          First, holding many users' work in progress consumes a lot of memory, and pile on enough and you simply run out, crashing. Second, the <span class="hl-yellow">very first response gets slower</span>, because the machine is now busy chewing through a big batch before it can return anyone's first word. So you are trading one scarce resource, bandwidth, for another, memory capacity, and trading raw speed against responsiveness. There is no free lunch, only a balance you tune.
-        </p>
-
-        <!-- Section: The Two Phases -->
-        <h2><span class="hl-pink">The Split Personality of LLMs</span></h2>
-        
-        <p>
-          Worth naming one more subtlety, because it shows the problem is not uniform. The same model has two very different phases. 
-        </p>
-        <p>
-          Digesting a user's initial prompt is <strong class="hl-pink">compute-heavy</strong>, because you process all the prompt's words together in parallel, plenty of math per byte, the cores stay busy. But then generating the reply, word by word, flips to <strong class="hl-pink">memory-bound</strong>, one parameter-sweep per word. So a single request lives on both sides of the divide: compute-rich while reading your question, memory-starved while writing its answer. Advanced systems even split these two phases onto different machines, matching each phase to hardware suited for its bottleneck.
-        </p>
-
-        <!-- Takeaway -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-
-          <p>
-            So the whole picture. Every GPU workload is capped by either compute or memory bandwidth, decided by how much math it does per byte. 
-          </p>
-          
-          <p>
-            <strong class="hl-pink">Compute has been racing ahead of bandwidth for years</strong>, and the gap keeps widening, so each new chip carries more compute that ordinary workloads cannot feed—dark silicon by design. Generating text with a large model is the worst case, sweeping the entire model from memory for every single word, leaving the cores idle. The main escape is batching many requests so each fetched byte does more work, though it costs memory and responsiveness. 
-          </p>
-
-          <p>
-            The deepest truth, and it is the one this whole field keeps circling back to, is that a modern GPU is not really a compute engine you feed data to. 
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            It is a memory system with some compute bolted on.<br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">The scarce resource... is almost never the math.</strong></span><br>
-            It is how fast you can move the bytes.
-          </p>
-        </div>
-
-      </div>
-    </div>
-
-  </div>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="../scale-and-performance/chapter-32.html">← 第 32 章：什么时候不该用 GPU——以及归约树（Reduction Tree）</a>
+<a class="nav-sidebar nav-next" href="chapter-34.html">第 34 章：什么是算术强度？GPU 性能优化的硬通货 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">内存墙 — </span>第 33 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">你的 ALU 正在空转：内存才是真正的瓶颈</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">你的 GPU 标称每秒能完成天文数字般的运算。可一旦在上面跑起大语言模型生成文本，计算单元几乎全程都在发呆，真正干活的时间恐怕还不到十分之一。你花大价钱买来的芯片核心算力部分，正处于<strong class="hl-red">暗淡、闲置、挨饿的状态。</strong></p>
+<p class="text-blue"><span class="arrow">↳</span> 这不是 Bug，不是驱动没装好，也不是代码写得敷衍。这是现代 AI 硬件最核心的结构性矛盾，而且每换一代芯片都在进一步加剧。搞懂背后的原因，就能分清你买回来的究竟是能帮上忙的利器，还是一块<strong class="hl-blue">大部分时间都在干等的昂贵硅片。</strong></p>
+<!-- Section: The Two Ceilings -->
+<h2><span class="hl-yellow">两道天花板</span></h2>
+<p>先从任何 GPU 任务都逃不开的两道天花板说起：一道是芯片做算术的极限速度，另一道是把数据从内存送到算术单元的极限速度。</p>
+<p>你会撞上哪一道天花板，只取决于一个比值：<span class="hl-yellow">每搬运 1 字节数据，你要做多少次算术运算。</span>如果每字节对应的计算量很大，你就会顶到算力天花板，芯片算力得以充分释放；如果每字节对应的计算量很少，你就会先撞上内存天花板——此时再加多少算力都无济于事，因为算术单元眨眼就算完了，接下来只能干等下一个字节送达。</p>
+<p>整场博弈的规则就这么简单：决定你程序跑多快的，不是芯片算力有多强，而是数据能不能足够快地送到核心手里、把它们喂饱。</p>
+<!-- Section: The Widening Gap -->
+<h2><span class="hl-pink">越拉越大的鸿沟</span></h2>
+<p>接下来是让问题愈发紧迫的大趋势，也是整个矛盾的症结所在：每一代新 GPU 的算力都在暴涨，每秒能完成的运算次数成倍翻番；但内存带宽——也就是数据从内存流向核心的速度——<strong class="hl-pink">增长却慢得多。</strong></p>
+<p>于是代复一代，算力一路狂飙，带宽却步履蹒跚，两者之间的差距越拉越大。很多人忽略了由此带来的后果：鸿沟越宽，意味着每一代新芯片出厂时，普通负载根本用不上的算力比例就越高——因为内存根本来不及供料。</p>
+<p>宣传册上的每秒运算次数不断刷新纪录，但对访存受限的任务而言，其中触不可及的部分比以往任何时候都更大。纸面算力渐渐成了一个<span class="hl-pink">衡量理论上限的数字，而不再代表你实际能拿到的性能。</span></p>
+<!-- Section: Fighting Physics -->
+<h2><span class="hl-blue">物理定律不讲情面</span></h2>
+<p>那为什么带宽死活跟不上？干嘛不把内存造得和算力一样快？因为带宽正面撞上了<strong class="hl-blue">坚硬的物理高墙。</strong></p>
+<p>带宽受限于你能塞进多少根物理导线来传数据、信号在不失真的前提下能跑多快，以及海量数据搬运带来的发热与功耗。算力可以靠多塞算术单元、改用低精度数值等巧办法绕过这些壁垒；带宽却无处可逃，它是在和物理定律正面硬刚，而物理定律从不讨价还价。因此，这种失衡是结构性的、刻在物理极限里的，绝非暂时的工程滞后。</p>
+<!-- Section: The LLM Penalty -->
+<h2><span class="hl-red">LLM 的访存代价</span></h2>
+<p>现在来看这道瓶颈咬得最狠的场景——这也正是你的大语言模型感觉很慢的原因。大模型生成文本是一个词接一个词往外吐的，而每吐出一个词，都必须<span class="hl-red">把整套模型参数从内存里完整读出来一遍</span>，只为算出这一步的结果。</p>
+<p>想象那个画面：数十亿个参数，挤过有限的内存带宽从显存里搬出来，仅仅为了吐出一个词；紧接着为了下一个词再搬一遍，周而复始。落到每个参数上的运算轻如鸿毛，不过是一次简单的乘法。这是最极端的访存受限场景——每字节几乎没什么算术，核心绝大部分时间都在干等参数洪流淌过来。你买了一台算力惊人的超级计算机，结果却把它当成了一台<strong class="hl-red">每次只读出一个词的昂贵读卡器。</strong></p>
+<!-- Section: Batching to the Rescue -->
+<h2><span class="hl-green">批处理前来救场</span></h2>
+<p>怎样才能解救这些空转的核心？关键杠杆就在这里。只服务单个用户时，症结在于你辛辛苦苦搬完一整套参数，只换来这一个用户的一个词。</p>
+<p>但如果你把<strong class="hl-green">大量用户的请求打包成批（Batch）</strong>，同时为所有人生成下一个词，那么每个参数只需从内存读出一次，就能立刻复用在批次里的每一位用户身上。瞬间，每搬运 1 字节所能撬动的计算量暴涨，因为同样昂贵的一次数据搬运，现在同时喂饱了许多份计算而非一份。批处理把你的任务从内存天花板推向算力天花板，核心随之被真正点亮。这就是推理服务系统千方百计凑批的根本原因——它是把访存饥渴型负载扭转为算力充沛型负载的核心手段。</p>
+<!-- Section: The Trade-Offs -->
+<h2><span class="hl-yellow">没有免费的午餐</span></h2>
+<p>当然，这招绝非零代价，反问也顺理成章：既然批次越大越好，为什么不把批次拉到极大？因为有两样东西会先撑爆。</p>
+<p>第一，同时维持大量用户的中间状态会吃掉海量显存，堆得太多就会直接爆显存崩溃；第二，<span class="hl-yellow">首字响应时间会变慢</span>，因为机器得先啃完一个庞大的批次，才能把第一个词吐给任何人。说到底，你是在拿一种稀缺资源（显存容量）去换另一种稀缺资源（内存带宽），拿单请求响应速度去换整体吞吐量。世上没有免费的午餐，只有需要反复权衡的平衡点。</p>
+<!-- Section: The Two Phases -->
+<h2><span class="hl-pink">LLM 的双重人格</span></h2>
+<p>还有一个微妙之处值得单独点明，因为它揭示了瓶颈并非铁板一块：同一个大模型，在推理时会展现出截然不同的两个阶段。</p>
+<p>消化用户输入的初始提示词（Prefill）是<strong class="hl-pink">计算密集型</strong>的——整段提示词里的所有词可以一次性并行处理，每字节对应的计算量极高，核心忙得不可开交。可一旦进入逐词生成回复（Decode）阶段，局面立刻翻转为<strong class="hl-pink">访存受限</strong>——每吐一个词就要把整套参数扫一遍。于是同一条请求横跨了分水岭的两端：读你提问时算力拉满，写回答时却被内存卡死。先进的推理系统甚至会把这两个阶段拆到不同的机器上，让每个阶段各自匹配最对口硬件。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把全局拼在一起看：任何 GPU 负载的天花板要么是算力，要么是内存带宽，完全取决于每搬运 1 字节能做多少次运算。</p>
+<p><strong class="hl-pink">多年来算力一直在把带宽远远甩在身后</strong>，而且这道鸿沟还在不断扩大，导致每一代新芯片都自带越来越多普通负载根本喂不饱的算力——这在架构上就注定了暗硅的存在。大模型逐词生成是最极端的反例：每吐一个词就把全套模型从内存扫一遍，把核心晾在一边空转。最主要的突围方式是把多条请求打包批处理，让每搬运 1 字节干更多活，代价则是消耗显存容量与首字响应速度。</p>
+<p>整个领域反复回归的最底层真相其实是：现代 GPU 并不是一台你往里喂数据的计算引擎。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">它本质上是一套顺手焊了点算力上去的内存系统。<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">稀缺资源……几乎从来不是算术本身。</strong></span><br/>
+            而是你能以多快的速度搬运字节。</p>
+</div>
+</div>
+</div>
+</div>
 </body>
 </html>
