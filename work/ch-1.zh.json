@@ -1,0 +1,413 @@
+{
+  "chapter": 1,
+  "rel_path": "architecture/chapter-1.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "The Architecture - Chapter 1: Why CPUs Can't Have 10,000 Cores",
+    "zh": "芯片架构 - 第 1 章：为什么 CPU 不能拥有 10,000 个核心"
+  },
+  "nav_prev": null,
+  "nav_next": {
+    "src": "Chapter 2: Matrix Multiplication →",
+    "zh": "第 2 章：为什么 GPU 做矩阵乘法更快 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE ARCHITECTURE — </span>Chapter 1",
+    "zh_html": "<span class=\"title-prefix\">芯片架构 — </span>第 1 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why CPUs Can't Have 10,000 Cores</span>",
+      "zh_html": "<span class=\"hl-yellow\">为什么 CPU 不能拥有 10,000 个核心</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": ["annotation"],
+      "src_html": "*worked out from first principles*",
+      "zh_html": "*从第一性原理出发推导*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "I used to wonder why a CPU only packs 8 or 12 cores while a GPU easily fits thousands. They use the exact same\n          silicon and obey the same physics. So where does the massive gap come from? Well, it turns out chipmakers can\n          actually put 10,000 tiny compute units on a single chip. They already do it every day. <strong class=\"hl-green\">We just call that chip a GPU.</strong>",
+      "zh_html": "我以前常纳闷：为什么一颗 CPU 往往只塞得下 8 个或 12 个核心，而一颗 GPU 却能轻轻松松装进几千个？它们用的是同一种硅材料，遵循的也是同样的物理定律，这么悬殊的差距到底从何而来？其实，芯片厂商完全有能力在一块芯片上塞进 10,000 个微型计算单元——他们每天都在这么造。<strong class=\"hl-green\">只不过，我们把那块芯片叫作 GPU。</strong>"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": ["text-blue"],
+      "src_html": "<span class=\"arrow\">↳</span> The real question I needed to ask wasn't \"Why can't a CPU have 10,000 cores?\" It\n          was more like... <strong>\"Why is a single CPU core so incredibly expensive to build that we can only squeeze a\n            few dozen onto a die?\"</strong> To figure that out, I had to break it down from first principles.",
+      "zh_html": "<span class=\"arrow\">↳</span> 所以，真正该问的问题并不是“为什么 CPU 不能有 10,000 个核心”，而是：<strong>“为什么造一个 CPU 核心的硅片代价如此高昂，以至于整块裸片（Die）上最多只能挤进几十个？”</strong>为了搞清楚这件事，我决定从第一性原理拆解到底。"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">First, what is a chip actually made of?</span>",
+      "zh_html": "<span class=\"hl-blue\">先从最底层看：芯片究竟是由什么构成的？</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Let's start at the very bottom. The core isn't the smallest unit. The transistor is. Think of a transistor as\n          a microscopic light switch:",
+      "zh_html": "我们从最底层的砖块说起。芯片里最小的单元不是“核心”，而是晶体管。你可以把晶体管想象成一盏微型电灯开关："
+    },
+    {
+      "id": "block_6",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<span class=\"text-green bold\">On means current flows, which the computer reads as a 1.</span>",
+      "zh_html": "<span class=\"text-green bold\">导通代表电流通过，计算机将其读作 1。</span>"
+    },
+    {
+      "id": "block_7",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<span class=\"text-red bold\">Off means current stops, reading as a 0.</span>",
+      "zh_html": "<span class=\"text-red bold\">关断代表电流截止，计算机将其读作 0。</span>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That is literally it. The whole machine only understands those 1s and 0s, and transistors are just the\n          physical things flipping between them.",
+      "zh_html": "仅此而已。整台机器唯一听得懂的语言就是这些 1 和 0，而晶体管就是负责在 1 和 0 之间高速翻转的物理器件。"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "One switch on its own is basically useless. But if you wire billions of them together, they start\n          communicating. One switch tells the next one, \"hey, if I'm on, you turn off.\" This massive web of switches is\n          how a chip calculates math, renders video games, and makes decisions. They are so ridiculously tiny that you\n          could fit thousands of them across the width of a human hair.",
+      "zh_html": "单个开关派不上什么用场，但把数十亿个开关连成网络，它们就能彼此传递信号——一个开关告诉下一个开关：“如果我导通，你就关断。”正是这张庞大的开关网络，让芯片得以完成算术运算、渲染游戏画面并做出逻辑判断。晶体管的尺寸微小到令人难以置信：一根人类头发的宽度里，就能并排塞下几千个。"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the ladder looks like this:",
+      "zh_html": "把这几个层级串起来看，就是这样一把阶梯："
+    },
+    {
+      "id": "block_11",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Transistor = a single brick.</strong> Just an on/off switch.",
+      "zh_html": "<strong>晶体管 = 一块砖。</strong>本质上就是一个开/关器件。"
+    },
+    {
+      "id": "block_12",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Core = a whole room.</strong> Billions of transistors wired together into a brain. Funny enough,\n            this brain mostly guesses things instead of doing actual math.",
+      "zh_html": "<strong>核心（Core）= 一整间房。</strong>数十亿个晶体管连成的精密大脑。有意思的是，这颗大脑花在“猜下一步干什么”上的面积，比真正做算术还要多得多。"
+    },
+    {
+      "id": "block_13",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>CPU = the entire building.</strong> A few dozen of these rooms sitting under one roof.",
+      "zh_html": "<strong>CPU = 整栋大楼。</strong>同一块屋檐下并排坐落着几个到几十个这样的房间。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": ["handwritten-highlight", "text-blue"],
+      "src_html": "↳ The part that blew my mind:",
+      "zh_html": "↳ 最让我震撼的数字："
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Take a modern Apple M-series chip. It packs roughly <strong class=\"hl-yellow\">70 billion transistors</strong> into a square\n            smaller than your thumbnail. And all of that silicon builds maybe <strong class=\"hl-green\">8 to 12 cores</strong>.",
+      "zh_html": "以现代 Apple M 系列芯片为例，它在比大拇指指甲盖还小的方寸硅片里，塞进了大约 <strong class=\"hl-yellow\">700 亿个晶体管</strong>。而这么庞大的硅片资源，换来的也不过是 <strong class=\"hl-green\">8 到 12 个 CPU 核心</strong>。"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That is billions of switches for just one core. That ratio right there is the whole secret.",
+      "zh_html": "单单一个核心，就要吃掉数十亿个开关。整个秘密，就藏在这个惊人的比例里。"
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Why not shrink them and cram thousands onto the board?</span>",
+      "zh_html": "<span class=\"hl-pink\">为什么不把核心缩小，往芯片上塞进几千个？</span>"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It all comes down to what actually goes INSIDE a core to make it fast. This is where the big split happens. A\n          CPU is built for <strong class=\"hl-yellow\">latency</strong>. It wants to finish one specific task as fast as\n          humanly possible. A GPU is built for <strong class=\"hl-green\">throughput</strong>. It wants to finish\n          thousands of slower tasks all at the same time. Hold onto that idea because everything else makes sense once\n          you get that.",
+      "zh_html": "答案藏在核心内部——为了跑得快，里面到底塞了哪些电路？分水岭就在这里。CPU 是为<strong class=\"hl-yellow\">延迟（Latency）</strong>而生的，它的目标是把单个任务在最短时间内做完；GPU 则是为<strong class=\"hl-green\">吞吐量（Throughput）</strong>而生的，它的目标是同时推进成千上万个相对慢一点的任务。牢记这条分界线，后面的一切架构设计都会豁然开朗。"
+    },
+    {
+      "id": "block_19",
+      "tag": "li",
+      "classes": [],
+      "src_html": "A CPU core's entire job is chaotic and unpredictable. One millisecond you are gaming, the next you open\n            Chrome, then a background app updates. The instructions change constantly. So the core has to be \"smart\",\n            and being smart costs a ton of physical silicon.",
+      "zh_html": "CPU 核心面对的工作流极其杂乱且不可预测：上一毫秒你还在打游戏，下一毫秒切去开 Chrome，紧接着后台软件又触发更新，指令流瞬息万变。因此 CPU 核心必须足够“聪明”，而聪明是要拿海量物理硅片面积换的。"
+    },
+    {
+      "id": "block_20",
+      "tag": "li",
+      "classes": [],
+      "src_html": "Most of that silicon is actually spent guessing instead of doing math. <strong class=\"hl-yellow\">Branch prediction</strong>\n            tries to guess your next instruction before it even runs. <strong class=\"hl-pink\">Out-of-order execution</strong> scrambles\n            instructions on the fly to keep the core busy. These are massive guessing engines that take up physical\n            space to keep the math units fed.",
+      "zh_html": "这大片硅片里，真正用来做算术的只占很小一块，大部分都花在了“猜”上。<strong class=\"hl-yellow\">分支预测</strong>会在指令还没执行到之前就提前猜下一条路径；<strong class=\"hl-pink\">乱序执行</strong>会在运行中动态重排指令，想方设法不让核心闲下来。这些庞大的推测与调度引擎吃掉了惊人的面积，只为让算术单元不断粮。"
+    },
+    {
+      "id": "block_21",
+      "tag": "li",
+      "classes": [],
+      "src_html": "Then you have <strong class=\"hl-blue\">cache</strong>. Standard RAM is way too slow to feed a fast core. So CPUs put huge\n            memory pools directly on the chip like L1, L2, and L3 cache. On a real CPU die, cache can take up more than\n            half the total chip area! The actual math units just sit in a tiny corner.",
+      "zh_html": "接着还有<strong class=\"hl-blue\">缓存（Cache）</strong>。普通内存（RAM）的速度远远喂不饱高速核心，于是 CPU 直接在芯片上修建了庞大的片上存储池——L1、L2、L3 缓存。在一块真实的 CPU 裸片上，缓存往往占去一半以上的总面积，真正干算术活的单元只蜷缩在一个不起眼的小角落。"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Because of all this, a CPU core is massive. Billions of transistors get eaten up by predictors and private\n          caches. You physically hit a ceiling at a few dozen cores.",
+      "zh_html": "正因如此，单个 CPU 核心才会如此庞大。预测器和私有缓存吞掉了数十亿个晶体管，物理面积在几十个核心处就撞上了硬顶。"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU core, on the other hand, is just a tiny, dumb math unit. No huge cache. No guessing hardware. If you\n          strip away all that \"smart\" stuff, <strong class=\"hl-green\">a core shrinks by a factor of 100</strong>. That is exactly how you\n          fit thousands of them.",
+      "zh_html": "反观 GPU 核心，它只是一个微小的、只管埋头算数的“傻瓜”计算单元——没有硕大的私有缓存，也没有复杂的推测电路。一旦把那些“聪明”部件统统砍掉，<strong class=\"hl-green\">单个核心的面积就会缩小 100 倍</strong>。这就是 GPU 能在一块芯片上塞进数千个核心的真正原因。"
+    },
+    {
+      "id": "block_24",
+      "tag": "span",
+      "classes": ["annotation"],
+      "src_html": "*cpu: huge manager and cache for one fast worker. gpu: small manager for thousands of dumb workers.*",
+      "zh_html": "*CPU：庞大的管家与缓存伺候一个极速工人；GPU：精简的管家指挥成千上万个专职算数工人。*"
+    },
+    {
+      "id": "block_25",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Latency vs Throughput</span>",
+      "zh_html": "<span class=\"hl-yellow\">延迟 vs. 吞吐量</span>"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The core concept underneath all of this architecture is Latency vs Throughput.",
+      "zh_html": "贯穿上述所有架构取舍的底层核心，就是“延迟”与“吞吐量”的对立。"
+    },
+    {
+      "id": "block_27",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-yellow\">Latency (CPU)</strong> = time to finish one task from start to finish.",
+      "zh_html": "<strong class=\"hl-yellow\">延迟（CPU）</strong> = 从头到尾完成单个任务所需的时间。"
+    },
+    {
+      "id": "block_28",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">Throughput (GPU)</strong> = total work done over a window of time.",
+      "zh_html": "<strong class=\"hl-green\">吞吐量（GPU）</strong> = 在一段时间内总共完成的工作总量。"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A CPU chases zero delay for a single heavy task. A GPU chases thousands of smaller tasks finishing together.\n          It is like comparing one insanely fast sports car dodging traffic versus <span class=\"text-red\">a massive\n            fleet of slow cargo trucks.</span>",
+      "zh_html": "CPU 追求的是单个重任务的极速响应；GPU 追求的是成千上万个小任务齐头并进。这就像拿一辆在车流中灵活穿梭的超级跑车，去对比<span class=\"text-red\">一支速度虽慢、但运力惊人的庞大重卡车队</span>。"
+    },
+    {
+      "id": "block_30",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">So why not run Windows on a GPU?</span>",
+      "zh_html": "<span class=\"hl-blue\">那为什么不直接在 GPU 上跑 Windows？</span>"
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [],
+      "src_html": "You might wonder why we don't just run an operating system on a GPU to make it crazy fast. Well, an OS is\n          exactly the type of workload a GPU is terrible at.",
+      "zh_html": "你可能会想：既然 GPU 核心这么多，直接把操作系统跑在 GPU 上岂不是快到飞起？恰恰相反，操作系统正是 GPU 最不擅长的那类负载。"
+    },
+    {
+      "id": "block_32",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-pink\">Endless branching:</strong> An OS is constantly making if/else decisions based on whatever the\n            user decides to click.",
+      "zh_html": "<strong class=\"hl-pink\">没完没了的分支跳转：</strong>操作系统时刻都在根据用户的随机点击，做着海量的 <code>if/else</code> 条件判断。"
+    },
+    {
+      "id": "block_33",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-blue\">Lockstep requirement:</strong> GPUs demand all their thousands of cores do the exact same step at\n            the exact same instant.",
+      "zh_html": "<strong class=\"hl-blue\">步调一致（Lockstep）的铁律：</strong>GPU 要求成千上万个核心在同一瞬间执行完全相同的指令步骤。"
+    },
+    {
+      "id": "block_34",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-yellow\">Thread divergence:</strong> If those cores hit different branches in the code, they experience\n            divergence. They can't run together anymore and have to take turns. All that amazing parallel speed\n            collapses into a slow serial crawl.",
+      "zh_html": "<strong class=\"hl-yellow\">线程发散（Thread Divergence）：</strong>一旦同一组核心在代码里走上了不同分支，就会发生发散——它们无法再齐步前进，只能被迫轮流排队执行。原本惊人的并行速度瞬间塌缩成缓慢的串行爬行。"
+    },
+    {
+      "id": "block_35",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">Hardware interrupts:</strong> An OS has to react instantly to random hardware events like a mouse\n            movement. CPUs handle those seamlessly. GPUs hate stopping their huge workflows for sudden interruptions.",
+      "zh_html": "<strong class=\"hl-green\">硬件中断：</strong>操作系统必须对鼠标移动、键盘敲击这类随机硬件事件做出瞬时响应。CPU 处理这类中断游刃有余，而 GPU 最怕庞大的批处理流水线被突发事件硬生生打断。"
+    },
+    {
+      "id": "block_36",
+      "tag": "p",
+      "classes": ["text-blue"],
+      "src_html": "<span class=\"arrow\">↳</span> The chaotic code that a CPU eats for breakfast is the exact thing that breaks a\n          GPU's lockstep model.",
+      "zh_html": "<span class=\"arrow\">↳</span> CPU 拿手好戏般轻松消化的杂乱控制流代码，恰恰是击碎 GPU 步调一致执行模型的致命毒药。"
+    },
+    {
+      "id": "block_37",
+      "tag": "h2",
+      "classes": ["text-red"],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_38",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The core count on your laptop isn't a manufacturing limit. It is a very <strong class=\"hl-yellow\">deliberate optimization choice</strong>.",
+      "zh_html": "笔记本电脑 CPU 上那屈指可数的核心数量，绝不是制造工艺的局限，而是一次极其<strong class=\"hl-yellow\">清醒的架构权衡与优化选择</strong>。"
+    },
+    {
+      "id": "block_39",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Every single feature that makes a CPU core snappy and responsive also makes it physically gigantic. You\n            could absolutely strip those features out to fit 10,000 cores on the board.",
+      "zh_html": "所有让 CPU 核心反应迅捷、能扛住复杂逻辑的特性，都会在物理上把它撑得无比巨大。你当然可以把这些特性全剥离掉，好在芯片上塞满 10,000 个核心。"
+    },
+    {
+      "id": "block_40",
+      "tag": "p",
+      "classes": ["text-red", "bold"],
+      "src_html": "But the moment you do that, you stop building a CPU. <br/>\n<span class=\"hl-yellow\">You just built a GPU.</span>",
+      "zh_html": "但当你这么做的那一刻，你造出来的就已经不再是 CPU 了。<br/>\n<span class=\"hl-yellow\">你刚刚造出了一颗 GPU。</span>"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": { "x": "160", "y": "25", "font-size": "16", "text-anchor": "middle" },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU CORE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "CPU 核心"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": { "x": "160", "y": "80", "font-size": "14", "text-anchor": "middle" },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Control (Manager)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "控制单元（管家）"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": { "x": "160", "y": "148", "font-size": "14", "text-anchor": "middle" },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Cache (Local Memory)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "缓存（片上存储）"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": { "x": "160", "y": "198", "font-size": "14", "text-anchor": "middle" },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ALU (Worker)",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "ALU（工人）"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": { "x": "440", "y": "25", "font-size": "16", "text-anchor": "middle" },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU CORE BLOCK (SM)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "GPU 核心组（SM）"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": { "x": "440", "y": "62", "font-size": "12", "text-anchor": "middle" },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Control",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "控制单元"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": { "x": "440", "y": "91", "font-size": "11", "text-anchor": "middle" },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Cache",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "缓存"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": { "x": "440", "y": "205", "font-size": "13", "text-anchor": "middle" },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ALUs (Hundreds of tiny workers)",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "ALU 阵列（数百个微型工人）"
+    }
+  ]
+}

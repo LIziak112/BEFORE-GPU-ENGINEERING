@@ -23,6 +23,12 @@
   --hl-pink: #fecdd3;
   --hl-blue: #bfdbfe;
   --hl-green: #a7f3d0;
+  --hl-red: #fecaca;
+
+  /* CJK-Aware Notebook Font Stacks */
+  --font-body: 'Comic Neue', 'LXGW WenKai', 'STKaiti', 'KaiTi', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-hand: 'Patrick Hand', 'LXGW WenKai', 'STKaiti', 'KaiTi', cursive, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, 'LXGW WenKai', monospace;
 }
 
 /* * STRICT CSS RESET 
@@ -37,12 +43,18 @@
 body {
   background-color: var(--paper-bg);
   color: var(--ink-black);
-  font-family: 'Comic Neue', cursive, sans-serif;
-  font-size: 18px;
+  font-family: var(--font-body);
+  font-size: 17.5px;
   line-height: var(--grid-size);
   padding: 40px 20px 80px 20px;
   display: flex;
   justify-content: center;
+}
+
+/* Ensure inline SVG text labels inherit CJK handwriting fallback without mutating SVG bytes */
+svg text,
+svg tspan {
+  font-family: var(--font-hand);
 }
 
 /* NOTEBOOK LAYOUT (Replicating the uploaded image) */
@@ -54,7 +66,7 @@ body {
 
 /* The Date & Days Header (Outside the box) */
 .notebook-header {
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   color: var(--ink-navy);
   font-size: 14px;
   margin-bottom: 12px;
@@ -115,19 +127,20 @@ body {
 .notebook-title-row {
   border-bottom: 1px solid var(--ink-navy);
   padding: 6px 12px;
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   color: var(--ink-navy);
-  font-size: 16px;
-  letter-spacing: 1px;
+  font-size: 15px;
+  letter-spacing: 0.5px;
   /* Ensures this row doesn't break the grid math for the content below */
   height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
 .index-link {
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   color: var(--ink-navy);
   text-decoration: none;
   font-size: 13px;
@@ -135,9 +148,9 @@ body {
   border: 1px solid var(--ink-navy);
   padding: 3px 8px;
   border-radius: 4px;
-  text-transform: lowercase;
   transition: background-color 0.2s, color 0.2s;
   letter-spacing: normal;
+  white-space: nowrap;
 }
 
 .index-link:hover {
@@ -173,27 +186,42 @@ div {
 }
 
 p {
+  line-height: var(--grid-size);
   margin-bottom: var(--grid-size);
   /* 1 blank line below paragraphs */
 }
 
 h1 {
-  font-family: 'Patrick Hand', cursive;
-  font-size: 42px;
+  font-family: var(--font-hand);
+  font-size: 36px;
   color: var(--ink-black);
   line-height: calc(var(--grid-size) * 2);
-  /* Takes exactly 2 lines */
+  /* Takes an exact multiple of 2 grid lines (64px) even when wrapping */
   margin-bottom: var(--grid-size);
   text-align: center;
 }
 
 h2 {
-  font-family: 'Patrick Hand', cursive;
-  font-size: 28px;
+  font-family: var(--font-hand);
+  font-size: 24px;
   color: var(--ink-blue);
   line-height: var(--grid-size);
-  /* Takes exactly 1 line */
+  /* Takes an exact multiple of 1 grid line (32px) even when wrapping */
   margin-bottom: var(--grid-size);
+}
+
+h3 {
+  font-family: var(--font-hand);
+  font-size: 20px;
+  color: var(--ink-navy);
+  line-height: var(--grid-size);
+  margin-bottom: var(--grid-size);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  line-height: var(--grid-size);
 }
 
 /* Lists */
@@ -202,10 +230,12 @@ ol {
   margin-bottom: var(--grid-size);
   padding-left: 32px;
   list-style-type: none;
+  line-height: var(--grid-size);
 }
 
 li {
   position: relative;
+  line-height: var(--grid-size);
   margin-bottom: 0;
 }
 
@@ -227,7 +257,7 @@ ol li::before {
   position: absolute;
   left: -24px;
   color: var(--ink-red);
-  font-family: 'Patrick Hand', cursive;
+  font-family: var(--font-hand);
   font-weight: bold;
 }
 
@@ -235,8 +265,10 @@ ol li::before {
 .hl-yellow,
 .hl-pink,
 .hl-blue,
-.hl-green {
+.hl-green,
+.hl-red {
   border-radius: 2px;
+  padding: 0 2px;
 }
 
 .hl-yellow {
@@ -255,6 +287,10 @@ ol li::before {
   background-color: var(--hl-green);
 }
 
+.hl-red {
+  background-color: var(--hl-red);
+}
+
 /* Boxes & Callouts */
 .callout-box {
   box-shadow: inset 0 0 0 2px var(--ink-blue);
@@ -262,6 +298,7 @@ ol li::before {
   border-radius: 8px;
   padding: var(--grid-size) 32px var(--grid-size) 32px;
   margin-bottom: var(--grid-size);
+  line-height: var(--grid-size);
 }
 
 .callout-box.red-ink {
@@ -289,7 +326,7 @@ ol li::before {
 /* Arrows */
 .arrow {
   color: var(--ink-red);
-  font-family: 'Patrick Hand', cursive;
+  font-family: var(--font-hand);
   font-weight: bold;
   margin-right: 8px;
 }
@@ -298,23 +335,24 @@ ol li::before {
 .annotation {
   display: block;
   color: var(--ink-red);
-  font-family: 'Patrick Hand', cursive;
+  font-family: var(--font-hand);
+  line-height: var(--grid-size);
   text-align: center;
   margin-bottom: var(--grid-size);
 }
 
 /* Handwritten Utilities */
 .formula-text {
-  font-family: 'Patrick Hand', cursive;
-  font-size: 26px;
+  font-family: var(--font-hand);
+  font-size: 24px;
   text-align: center;
   margin-bottom: var(--grid-size);
   line-height: calc(var(--grid-size) * 2);
 }
 
 .handwritten-highlight {
-  font-family: 'Patrick Hand', cursive;
-  font-size: 26px;
+  font-family: var(--font-hand);
+  font-size: 22px;
   font-weight: bold;
   line-height: var(--grid-size);
 }
@@ -355,13 +393,12 @@ ol li::before {
   right: 0;
   top: 50%;
   transform: translate(50%, -50%);
-  font-family: 'Patrick Hand', cursive;
-  font-size: 22px;
+  font-family: var(--font-hand);
+  font-size: 20px;
   color: var(--ink-red);
   background-color: var(--hl-yellow);
   padding: 4px 10px;
   border-radius: 4px;
-  text-transform: lowercase;
   white-space: nowrap;
   letter-spacing: 1px;
   z-index: 2;
@@ -371,13 +408,13 @@ ol li::before {
 .nav-sidebar {
   position: absolute;
   top: 140px;
-  font-family: 'Space Mono', monospace;
-  font-size: 14px;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
   text-decoration: none;
   color: var(--ink-navy);
   font-weight: normal;
-  width: 180px;
-  line-height: 1.5;
+  width: 200px;
+  line-height: 1.55;
 }
 .nav-sidebar:hover {
   text-decoration: underline;
@@ -441,7 +478,12 @@ ol li::before {
   }
 
   h1 {
-    font-size: 28px;
+    font-size: 26px;
+    line-height: var(--grid-size);
+  }
+
+  h2 {
+    font-size: 20px;
     line-height: var(--grid-size);
   }
 
@@ -454,7 +496,6 @@ ol li::before {
     display: none;
   }
 
-
   .formula-text {
     font-size: 20px;
     line-height: var(--grid-size);
@@ -462,6 +503,7 @@ ol li::before {
 
   .handwritten-highlight {
     font-size: 20px;
+    line-height: var(--grid-size);
   }
 
   .phase-container {
@@ -474,8 +516,7 @@ ol li::before {
 
   .phase-label {
     right: 0;
-    font-size: 16px;
+    font-size: 15px;
     padding: 2px 6px;
   }
 }
-

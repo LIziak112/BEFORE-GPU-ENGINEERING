@@ -1,0 +1,571 @@
+{
+  "chapter": 2,
+  "rel_path": "architecture/chapter-2.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "The Architecture - Chapter 2: Why a GPU Multiplies Matrices Faster",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 1: CPU limits",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 3: Parallelizable →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE ARCHITECTURE — </span>Chapter 2",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why a GPU Multiplies Matrices Faster</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Last chapter, we broke down why a CPU can't have 10,000 cores. This is the other half: why a GPU can, and why it only wins at one very specific shape of work.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here's the thing almost everyone repeats: <strong class=\"hl-pink\"><em>\"A GPU is faster because it has more cores.\"</em></strong> I believed it too for years. But it bugged me, because more of something slow doesn't automatically beat fewer of something fast. A bus has more wheels than a Ferrari. That doesn't make it quicker to the airport.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> So the claim is incomplete. The real question isn't \"does the GPU have more cores.\" It's <strong class=\"hl-green\">\"what kind of work lets thousands of weak cores beat a handful of strong ones?\"</strong> And the answer isn't in the chip. It's in the math.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">First, what matrix multiplication actually is.</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It's rows times columns, multiply and add. Take one row from the first matrix, line it up against one column from the second, multiply them pair by pair, add the results. That single number is one cell of the answer grid.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [
+        "formula-text",
+        "text-blue"
+      ],
+      "src_html": "↳ Answer[slot 1] = (A × X) + (B × Y) + (C × Z)",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now sit with the part that changes everything. Every cell of the answer is <strong class=\"hl-yellow\">independent</strong>. For a 3x3 times a 3x3 you get 9 output cells, and not one of them needs another one to be done first. Cell 1 doesn't read Cell 5. Cell 9 doesn't wait on Cell 2.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> There is no order. They're 9 separate little math problems that happen to share input, and they could all be solved at the exact same instant without anyone noticing. That independence is the whole secret. Now watch why the same work splits two completely different ways.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*each output cell C[i,j] is computed independently from Row i and Col j by its own thread, with zero cross-dependencies.*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">A CPU goes serial</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A CPU has a few big, fast, expensive cores. So it does the only thing it can: it goes serial. Cell 1, then Cell 2, then Cell 3, one clock cycle after another.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "For 9 cells that's nothing. But real AI is not 3x3. A single transformer layer inside a model like ChatGPT multiplies matrices around 10,000 × 10,000. That's <strong class=\"hl-yellow\">100 million independent cells</strong> in one operation. A CPU marching through 100 million cells one at a time, however fast each step is, is going to drown.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">A GPU splits the work</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU looks at those same 100 million independent cells and asks the obvious question: <em>why are we standing in a line at all?</em>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So it hands each output cell to its own tiny core. One worker per slot. Millions of slots, millions of workers, all firing together. But to really get why a CPU can't just copy that trick, you have to go one level down...",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Inside the core: ALU vs. Control Unit</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Most people blur the inside of a core into one thing, but it's really two main parts:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-pink\">The ALU (Arithmetic Logic Unit) is the worker.</strong> And here's the surprise: the worker is dumb. It's just a circuit of transistors. It cannot think. It has no memory of its own. It sits there and waits to be told what to do.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-blue\">The Control Unit is the manager.</strong> It reads the code and drives the ALU. It fetches the numbers, sends an electrical signal (like 001 for add, 010 for subtract), which flips the right transistors inside the ALU to drop the answer out.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Every \"smart\" thing a CPU does (guessing your next instruction through branch prediction, or reshuffling work to stay busy via out-of-order execution) lives inside this Control Unit manager.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [
+        "formula-text",
+        "text-blue"
+      ],
+      "src_html": "↳ Core = Manager (Control Unit) + Worker (ALU) + Pocket Memory (Registers)",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The exact fork: CPU vs. GPU</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This is where a CPU and a GPU stop being the same chip.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-blue\">A CPU core</strong> gives one big, smart manager to just a few workers. Every single core makes its own complicated independent decisions. That manager is enormous (billions of transistors), so only a few cores physically fit.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">A GPU core</strong> does the exact opposite. It takes one manager and puts it in charge of <em>thousands</em> of workers. One manager shouts \"001\" a single time, and thousands of workers all add at the exact same instant. No worker thinks for itself. That's <strong class=\"hl-yellow\">SIMT (Single Instruction, Multiple Threads)</strong>. One command, a whole army moving in lockstep.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> So the trade is clean. A CPU core is one genius working alone, fast and independent. A GPU replaces the genius with thousands of obedient workers who only know how to follow the same order together. On an A100 or H100, that's roughly 5,000 to 10,000 of these tiny cores on one chip.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Feeding the army</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Thousands of cores are useless if data trickles in. Two things prevent the army from starving:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_30",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">Bandwidth:</strong> A GPU skips ordinary RAM and uses wide memory like HBM. An NVIDIA A100 moves around 1.5 to 2 TB/s of memory. Think of it as a 10-lane highway built only to keep workers fed.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_31",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-blue\">Arithmetic Intensity:</strong> This is the deepest point. Matrix math pulls a number in once and reuses it across many rows and columns. So much math happens per byte that the cores are buried in computation. The memory delay hides behind the massive workload (on an A100, that's the gap between ~2 TB/s memory and 300+ TFLOPS of compute).",
+      "zh_html": ""
+    },
+    {
+      "id": "block_32",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Put all of it together and you can feel it in something you use every day. Every time you type into ChatGPT, billions of these matrix multiplications run behind your answer. On a CPU, line by line, that takes minutes and the chat hangs. On a GPU, split across thousands of cores, the same work comes back in milliseconds.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_33",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "↳ The full chain, bottom to top:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_34",
+      "tag": "p",
+      "classes": [
+        "hl-yellow"
+      ],
+      "src_html": "Independent math slots → one dumb ALU per slot → wide HBM highway → one command for the army",
+      "zh_html": ""
+    },
+    {
+      "id": "block_35",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Why not run your OS on it?</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_36",
+      "tag": "p",
+      "classes": [],
+      "src_html": "If the GPU is such a monster, why don't we run Windows or Linux on it? Because the moment work stops being independent, the entire model collapses.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_37",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Sequential code:</strong> You can't pour the milk before the tea has boiled. On a sequential task, exactly 1 of the 10,000 cores does anything, and the other 9,999 sit swatting flies.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_38",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Low arithmetic intensity:</strong> Normal apps mostly just move data around without heavy math. Cores spend time waiting on memory, and that beautiful bandwidth advantage disappears.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_39",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Amdahl's Law:</strong> A program runs only as fast as its slowest sequential part. One stubborn serial section puts a ceiling on the entire chip.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_40",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Slow single core:</strong> One GPU core, on its own, has a low clock speed. In a one-on-one fight on a sequential task, a single CPU core wins easily.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_41",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_42",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Don't count cores.\n            Is the job unpredictable, step-by-step, and full of dependencies? Call the CPU, the Ferrari that dodges\n            traffic alone. Is the job uniform, independent, and thousands wide on a grid? Unleash the GPU, the fleet of\n            buses moving everyone at once.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_43",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "And the reason all of AI runs on GPUs instead of CPUs comes down to one quiet property of matrix math... <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">its pieces don't depend on each other.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "102.5",
+        "y": "125",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Matrix A",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "15",
+        "y": "157",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Row i",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "252.5",
+        "y": "-5",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Matrix B",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "217.5",
+        "y": "10",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Col j",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "252.5",
+        "y": "253",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Result Matrix C",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "217.5",
+        "y": "157",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C[i,j]",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "462.5",
+        "y": "60",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Parallel Thread Mapping",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "355",
+        "y": "88",
+        "font-size": "12"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• Core #1 ➔ computes C[0,0] (Yellow)",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "355",
+        "y": "108",
+        "font-size": "12"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• Core #2 ➔ computes C[0,1]",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "355",
+        "y": "128",
+        "font-size": "12"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• Core #3 ➔ computes C[0,2]",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "355",
+        "y": "148",
+        "font-size": "12"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• Core #9 ➔ computes C[2,2]",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "462.5",
+        "y": "185",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "No core waits on another!",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "phases": {
+    "phase 1": "第一阶段",
+    "phase 2": "第二阶段",
+    "phase 3": "第三阶段",
+    "phase 4": "第四阶段",
+    "phase 5": "第五阶段"
+  },
+  "parts": {
+    "architecture": {
+      "en": "Part 1: The Architecture",
+      "zh": "第一部分：芯片架构",
+      "prefix_zh": "芯片架构 — "
+    },
+    "feeding-the-beast": {
+      "en": "Part 2: Feeding the Beast",
+      "zh": "第二部分：喂饱算力巨兽",
+      "prefix_zh": "喂饱算力巨兽 — "
+    },
+    "inside-the-silicon": {
+      "en": "Part 3: Inside the Silicon",
+      "zh": "第三部分：深入硅片内部",
+      "prefix_zh": "深入硅片内部 — "
+    },
+    "putting-it-together": {
+      "en": "Part 4: Putting it Together",
+      "zh": "第四部分：融会贯通",
+      "prefix_zh": "融会贯通 — "
+    },
+    "the-translation-barrier": {
+      "en": "The Translation Barrier",
+      "zh": "代码转译的鸿沟",
+      "prefix_zh": "代码转译的鸿沟 — "
+    },
+    "the-hardware-hierarchy": {
+      "en": "The Hardware Hierarchy",
+      "zh": "硬件层次结构",
+      "prefix_zh": "硬件层次结构 — "
+    },
+    "synchronization-hazards": {
+      "en": "Synchronization & Hazards",
+      "zh": "同步与并发冒险",
+      "prefix_zh": "同步与并发冒险 — "
+    },
+    "scale-and-performance": {
+      "en": "Scale & Performance",
+      "zh": "规模与性能",
+      "prefix_zh": "规模与性能 — "
+    },
+    "the-memory-wall": {
+      "en": "The Memory Wall",
+      "zh": "内存墙",
+      "prefix_zh": "内存墙 — "
+    },
+    "the-register-physics": {
+      "en": "The Register Physics",
+      "zh": "寄存器的物理约束",
+      "prefix_zh": "寄存器的物理约束 — "
+    },
+    "register-spilling": {
+      "en": "Register Spilling",
+      "zh": "寄存器溢出",
+      "prefix_zh": "寄存器溢出 — "
+    },
+    "global-memory-and-coalescing": {
+      "en": "Global Memory & Coalescing",
+      "zh": "全局内存与合并访存",
+      "prefix_zh": "全局内存与合并访存 — "
+    },
+    "shared-memory-and-tiling": {
+      "en": "Shared Memory & Tiling",
+      "zh": "共享内存与分块（Tiling）",
+      "prefix_zh": "共享内存与分块 — "
+    },
+    "gemm-and-the-synthesis": {
+      "en": "GEMM & The Synthesis",
+      "zh": "GEMM 与综合融会",
+      "prefix_zh": "GEMM 与综合融会 — "
+    },
+    "the-measurement-mandate": {
+      "en": "The Measurement Mandate",
+      "zh": "测量铁律",
+      "prefix_zh": "测量铁律 — "
+    }
+  },
+  "chapters": {
+    "1": { "path": "architecture/chapter-1.html", "part": "architecture", "en": "Why CPUs Can't Have 10,000 Cores", "zh": "为什么 CPU 不能拥有 10,000 个核心" },
+    "2": { "path": "architecture/chapter-2.html", "part": "architecture", "en": "Why a GPU multiplies matrices faster", "zh": "为什么 GPU 做矩阵乘法更快" },
+    "3": { "path": "architecture/chapter-3.html", "part": "architecture", "en": "What \"parallelizable\" actually means", "zh": "“可并行化”究竟意味着什么" },
+    "4": { "path": "feeding-the-beast/chapter-4.html", "part": "feeding-the-beast", "en": "Why GPUs care so much about memory bandwidth", "zh": "为什么 GPU 如此看重内存带宽" },
+    "5": { "path": "feeding-the-beast/chapter-5.html", "part": "feeding-the-beast", "en": "Compute-bound vs. memory-bound", "zh": "算力受限 vs. 访存受限" },
+    "6": { "path": "feeding-the-beast/chapter-6.html", "part": "feeding-the-beast", "en": "The GPU memory hierarchy", "zh": "GPU 的内存层次结构" },
+    "7": { "path": "inside-the-silicon/chapter-7.html", "part": "inside-the-silicon", "en": "What problem do warps solve?", "zh": "Warp 究竟解决了什么问题？" },
+    "8": { "path": "inside-the-silicon/chapter-8.html", "part": "inside-the-silicon", "en": "Why branching is bad on GPUs", "zh": "为什么分支语句对 GPU 不友好" },
+    "9": { "path": "inside-the-silicon/chapter-9.html", "part": "inside-the-silicon", "en": "What is SIMT? (and how it differs from SIMD)", "zh": "什么是 SIMT？（以及它与 SIMD 的区别）" },
+    "10": { "path": "inside-the-silicon/chapter-10.html", "part": "inside-the-silicon", "en": "Why occupancy matters", "zh": "为什么占用率如此重要" },
+    "11": { "path": "putting-it-together/chapter-11.html", "part": "putting-it-together", "en": "Why AI runs on GPUs but databases don't", "zh": "为什么 AI 跑在 GPU 上，而数据库却不行" },
+    "12": { "path": "putting-it-together/chapter-12.html", "part": "putting-it-together", "en": "What is latency hiding", "zh": "什么是延迟隐藏" },
+    "13": { "path": "putting-it-together/chapter-13.html", "part": "putting-it-together", "en": "What if a GPU had CPU-style caches", "zh": "如果 GPU 装上 CPU 风格的大缓存会怎样" },
+    "14": { "path": "putting-it-together/chapter-14.html", "part": "putting-it-together", "en": "The memory wall & HBM", "zh": "内存墙与 HBM" },
+    "15": { "path": "putting-it-together/chapter-15.html", "part": "putting-it-together", "en": "Designing an LLM training processor", "zh": "设计一颗大模型（LLM）训练处理器" },
+    "16": { "path": "the-translation-barrier/chapter-16.html", "part": "the-translation-barrier", "en": "Why C++ won't auto-compile to GPU", "zh": "为什么 C++ 代码无法自动编译到 GPU 上运行" },
+    "17": { "path": "the-translation-barrier/chapter-17.html", "part": "the-translation-barrier", "en": "A kernel is not a function", "zh": "Kernel 不是普通函数" },
+    "18": { "path": "the-translation-barrier/chapter-18.html", "part": "the-translation-barrier", "en": "Why thread indexing exists", "zh": "为什么需要线程索引" },
+    "19": { "path": "the-hardware-hierarchy/chapter-19.html", "part": "the-hardware-hierarchy", "en": "Why threads group into blocks", "zh": "为什么线程要分组为线程块（Block）" },
+    "20": { "path": "the-hardware-hierarchy/chapter-20.html", "part": "the-hardware-hierarchy", "en": "Why shared memory is fast", "zh": "为什么共享内存如此之快" },
+    "21": { "path": "the-hardware-hierarchy/chapter-21.html", "part": "the-hardware-hierarchy", "en": "Why RAM isn't visible to the GPU", "zh": "为什么主机内存（RAM）对 GPU 不可见" },
+    "22": { "path": "the-hardware-hierarchy/chapter-22.html", "part": "the-hardware-hierarchy", "en": "Kernel launch overhead", "zh": "Kernel 启动开销" },
+    "23": { "path": "synchronization-hazards/chapter-23.html", "part": "synchronization-hazards", "en": "What syncthreads protects", "zh": "__syncthreads 究竟在保护什么" },
+    "24": { "path": "synchronization-hazards/chapter-24.html", "part": "synchronization-hazards", "en": "Why race conditions happen", "zh": "为什么会发生竞态条件" },
+    "25": { "path": "synchronization-hazards/chapter-25.html", "part": "synchronization-hazards", "en": "What makes CUDA code \"correct\"", "zh": "什么才算“正确”的 CUDA 代码" },
+    "26": { "path": "scale-and-performance/chapter-26.html", "part": "scale-and-performance", "en": "Why the GPU context switch is free but CPU's is slow", "zh": "为什么 GPU 上下文切换几乎零开销，而 CPU 却很慢" },
+    "27": { "path": "scale-and-performance/chapter-27.html", "part": "scale-and-performance", "en": "The step-by-step anatomy of a kernel launch", "zh": "一步步解剖一次 Kernel 启动全流程" },
+    "28": { "path": "scale-and-performance/chapter-28.html", "part": "scale-and-performance", "en": "Why NVIDIA made CUDA asynchronous", "zh": "为什么 NVIDIA 要把 CUDA 设计成异步的" },
+    "29": { "path": "scale-and-performance/chapter-29.html", "part": "scale-and-performance", "en": "Coalesced vs strided memory access", "zh": "合并访存 vs. 跨步访存" },
+    "30": { "path": "scale-and-performance/chapter-30.html", "part": "scale-and-performance", "en": "Why GPU programs actually slow down", "zh": "为什么 GPU 程序反而会变慢" },
+    "31": { "path": "scale-and-performance/chapter-31.html", "part": "scale-and-performance", "en": "Why matrix add scales but a linked list dies", "zh": "为什么矩阵加法能线性扩展，链表却寸步难行" },
+    "32": { "path": "scale-and-performance/chapter-32.html", "part": "scale-and-performance", "en": "When NOT to use a GPU — and the reduction tree", "zh": "什么时候不该用 GPU——以及归约树（Reduction Tree）" },
+    "33": { "path": "the-memory-wall/chapter-33.html", "part": "the-memory-wall", "en": "Your ALUs are idle. Memory is the real bottleneck.", "zh": "你的 ALU 正在空转：内存才是真正的瓶颈" },
+    "34": { "path": "the-memory-wall/chapter-34.html", "part": "the-memory-wall", "en": "What is arithmetic intensity? The currency of GPU optimization.", "zh": "什么是算术强度？GPU 性能优化的硬通货" },
+    "35": { "path": "the-memory-wall/chapter-35.html", "part": "the-memory-wall", "en": "Two hard ceilings. One tells you to fix your math. The other says: fix your memory.", "zh": "两道硬天花板：一道让你优化算力，另一道让你优化访存" },
+    "36": { "path": "the-register-physics/chapter-36.html", "part": "the-register-physics", "en": "Why not build a GPU entirely from registers?", "zh": "为什么不用寄存器造出一整颗 GPU？" },
+    "37": { "path": "the-register-physics/chapter-37.html", "part": "the-register-physics", "en": "Where should data live? The register-occupancy tradeoff.", "zh": "数据该放在哪里？寄存器与占用率的权衡" },
+    "38": { "path": "the-register-physics/chapter-38.html", "part": "the-register-physics", "en": "What is occupancy, really? It's a ratio, not a count — and 100% is not the goal.", "zh": "占用率究竟是什么？它是比值而非绝对数量，100% 并非目标" },
+    "39": { "path": "the-register-physics/chapter-39.html", "part": "the-register-physics", "en": "Why higher occupancy can make performance worse.", "zh": "为什么更高的占用率反而会让性能变差" },
+    "40": { "path": "register-spilling/chapter-40.html", "part": "register-spilling", "en": "What is register spilling? The cliff between 1 ms and 50 ms.", "zh": "什么是寄存器溢出？从 1 ms 跌到 50 ms 的性能悬崖" },
+    "41": { "path": "register-spilling/chapter-41.html", "part": "register-spilling", "en": "Splitting the giant", "zh": "拆分庞然大物" },
+    "42": { "path": "register-spilling/chapter-42.html", "part": "register-spilling", "en": "When spilling is acceptable: and when it destroys performance.", "zh": "寄存器溢出何时可以接受，何时又是性能杀手" },
+    "43": { "path": "global-memory-and-coalescing/chapter-43.html", "part": "global-memory-and-coalescing", "en": "Why global memory latency is 350 to 1,000 cycles: the physics of distance.", "zh": "为什么全局内存延迟高达 350 到 1,000 个周期：距离的物理学" },
+    "44": { "path": "global-memory-and-coalescing/chapter-44.html", "part": "global-memory-and-coalescing", "en": "What is memory coalescing? 32 threads, 1 transaction vs 32 transactions.", "zh": "什么是内存合并访问？32 个线程：1 次事务 vs. 32 次事务" },
+    "45": { "path": "global-memory-and-coalescing/chapter-45.html", "part": "global-memory-and-coalescing", "en": "DRAM row-buffer thrashing: why scattered access is structurally broken.", "zh": "DRAM 行缓冲颠簸：为什么离散访存在结构上就注定崩溃" },
+    "46": { "path": "shared-memory-and-tiling/chapter-46.html", "part": "shared-memory-and-tiling", "en": "What is predication? Why GPUs refuse to branch.", "zh": "什么是谓词执行（Predication）？为什么 GPU 拒绝跳转分支" },
+    "47": { "path": "shared-memory-and-tiling/chapter-47.html", "part": "shared-memory-and-tiling", "en": "Compare-and-swap: The universal atomic primitive.", "zh": "比较并交换（CAS）：通用的原子操作原语" },
+    "48": { "path": "shared-memory-and-tiling/chapter-48.html", "part": "shared-memory-and-tiling", "en": "Register tiling: The tile inside the tile.", "zh": "寄存器分块（Register Tiling）：块中之块" },
+    "49": { "path": "gemm-and-the-synthesis/chapter-49.html", "part": "gemm-and-the-synthesis", "en": "Wave quantization: the hidden cost of the last wave", "zh": "波次量化效应（Wave Quantization）：最后一波的隐性代价" },
+    "50": { "path": "gemm-and-the-synthesis/chapter-50.html", "part": "gemm-and-the-synthesis", "en": "The traffic equation: throughput, latency, and concurrency", "zh": "流量方程：吞吐量、延迟与并发" },
+    "51": { "path": "gemm-and-the-synthesis/chapter-51.html", "part": "gemm-and-the-synthesis", "en": "The second lever: hiding latency within a single thread", "zh": "第二根杠杆：在单个线程内部隐藏延迟" },
+    "52": { "path": "gemm-and-the-synthesis/chapter-52.html", "part": "gemm-and-the-synthesis", "en": "Measure, don't guess: the top-down profiling discipline", "zh": "去测量，别瞎猜：自顶向下的性能剖析纪律" },
+    "53": { "path": "the-measurement-mandate/chapter-53.html", "part": "the-measurement-mandate", "en": "The 91 missing TFLOPS", "zh": "消失的 91 TFLOPS" },
+    "54": { "path": "the-measurement-mandate/chapter-54.html", "part": "the-measurement-mandate", "en": "Observe, don't assume", "zh": "去观测，别假设" },
+    "55": { "path": "the-measurement-mandate/chapter-55.html", "part": "the-measurement-mandate", "en": "Nsight Systems vs Compute", "zh": "Nsight Systems vs. Nsight Compute" },
+    "56": { "path": "the-measurement-mandate/chapter-56.html", "part": "the-measurement-mandate", "en": "What kernel time measures", "zh": "Kernel 耗时究竟在测量什么" }
+  }
+}

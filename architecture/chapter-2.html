@@ -1,91 +1,57 @@
 <!DOCTYPE html>
-<html lang="en">
 
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Architecture - Chapter 2: Why a GPU Multiplies Matrices Faster</title>
-
-  <!-- Handwriting and casual fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>芯片架构 - 第 2 章：为什么 GPU 做矩阵乘法更快</title>
+<!-- Handwriting and casual fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
-
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-1.html" class="nav-sidebar nav-prev">← Chapter 1: CPU limits</a>
-    <a href="chapter-3.html" class="nav-sidebar nav-next">Chapter 3: Parallelizable →</a>
-
-    <!-- Notebook Header (Date and Days) -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">16 / jun / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span class="active">t</span><span>w</span><span>t</span><span>f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">THE ARCHITECTURE — </span>Chapter 2</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow">Why a GPU Multiplies Matrices Faster</span></h1>
-        <span class="annotation">*worked out from first principles*</span>
-
-        <!-- Introduction -->
-        <p>
-          Last chapter, we broke down why a CPU can't have 10,000 cores. This is the other half: why a GPU can, and why it only wins at one very specific shape of work.
-        </p>
-        
-        <p>
-          Here's the thing almost everyone repeats: <strong class="hl-pink"><em>"A GPU is faster because it has more cores."</em></strong> I believed it too for years. But it bugged me, because more of something slow doesn't automatically beat fewer of something fast. A bus has more wheels than a Ferrari. That doesn't make it quicker to the airport.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> So the claim is incomplete. The real question isn't "does the GPU have more cores." It's <strong class="hl-green">"what kind of work lets thousands of weak cores beat a handful of strong ones?"</strong> And the answer isn't in the chip. It's in the math.
-        </p>
-
-        <!-- Section 1 -->
-        <h2><span class="hl-blue">First, what matrix multiplication actually is.</span></h2>
-
-        <p>
-          It's rows times columns, multiply and add. Take one row from the first matrix, line it up against one column from the second, multiply them pair by pair, add the results. That single number is one cell of the answer grid.
-        </p>
-
-        <p class="formula-text text-blue">
-          ↳ Answer[slot 1] = (A × X) + (B × Y) + (C × Z)
-        </p>
-
-        <p>
-          Now sit with the part that changes everything. Every cell of the answer is <strong class="hl-yellow">independent</strong>. For a 3x3 times a 3x3 you get 9 output cells, and not one of them needs another one to be done first. Cell 1 doesn't read Cell 5. Cell 9 doesn't wait on Cell 2.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> There is no order. They're 9 separate little math problems that happen to share input, and they could all be solved at the exact same instant without anyone noticing. That independence is the whole secret. Now watch why the same work splits two completely different ways.
-        </p>
-
-        <!-- Hand-drawn Parallel Matrix Mult Diagram -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 600 260" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-1.html">← 第 1 章：为什么 CPU 不能拥有 10,000 个核心</a>
+<a class="nav-sidebar nav-next" href="chapter-3.html">第 3 章：“可并行化”究竟意味着什么 →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">16 / jun / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span class="active">t</span><span>w</span><span>t</span><span>f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">芯片架构 — </span>第 2 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">为什么 GPU 做矩阵乘法更快</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Introduction -->
+<p>上一章我们拆解了为什么 CPU 塞不下 10,000 个核心。这一章来看硬币的另一面：为什么 GPU 能做到，以及为什么它只在一种特定形态的任务上大获全胜。</p>
+<p>几乎所有人都在复读一句话：<strong class="hl-pink"><em>“GPU 更快，是因为它的核心更多。”</em></strong>我以前也信了很多年，但心里一直觉得不对劲——数量多而单个慢的东西，并不会自动赢过数量少而单个快的东西。大巴车的轮子比法拉利多，但这并不会让它比法拉利更快飙到机场。</p>
+<p class="text-blue"><span class="arrow">↳</span> 所以这句话只说了一半。真正的问题不是“GPU 的核心是不是更多”，而是<strong class="hl-green">“究竟什么形态的任务，能让几千个弱核心碾压寥寥几个强核心？”</strong>答案并不在芯片里，而在数学结构本身。</p>
+<!-- Section 1 -->
+<h2><span class="hl-blue">先看清矩阵乘法到底在算什么</span></h2>
+<p>本质就是“行乘以列，先乘后加”：从第一个矩阵取出一行，与第二个矩阵的一列对齐，两两相乘后再把乘积全部相加。算出来的这个数，就是结果矩阵里的一个格子。</p>
+<p class="formula-text text-blue">↳ 结果[第 1 格] = (A × X) + (B × Y) + (C × Z)</p>
+<p>请停下来体会真正改变一切的那个性质：结果矩阵里的每一个格子都是<strong class="hl-yellow">彼此独立</strong>的。一个 3×3 矩阵乘以另一个 3×3 矩阵会得到 9 个输出格子，其中没有任何一个格子需要等别的格子算完才能开工——第 1 格不读取第 5 格，第 9 格也不等第 2 格。</p>
+<p class="text-blue"><span class="arrow">↳</span> 它们之间不存在先后顺序。它们只是 9 道恰好共用同一批输入数据的独立小算术题，完全可以在同一瞬间全部算完而互不干扰。这种独立性就是全部秘密。接下来看同一份工作如何在两种芯片上走向截然不同的命运。</p>
+<!-- Hand-drawn Parallel Matrix Mult Diagram -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 600 260" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
             <defs>
               <filter id="handdrawn" filterUnits="userSpaceOnUse" x="0" y="0" width="600" height="260">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
@@ -144,154 +110,83 @@
             <path d="M 346,34 L 579,34 L 579,214 L 346,214 Z" fill="var(--hl-green)" opacity="0.1" stroke="none" />
             
             <!-- Labels (crisp, no filter) -->
-            <text x="102.5" y="125" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">Matrix A</text>
-            <text x="15" y="157" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">Row i</text>
+            <text x="102.5" y="125" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">矩阵 A</text>
+            <text x="15" y="157" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">第 i 行</text>
             <path d="M 34,152.5 L 45,152.5" fill="none" stroke="var(--ink-blue)" stroke-width="1.2" filter="url(#handdrawn)" />
             <path d="M 40,149.5 L 47,152.5 L 40,155.5 Z" fill="var(--ink-blue)" filter="url(#handdrawn)" />
             
-            <text x="252.5" y="-5" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Matrix B</text>
-            <text x="217.5" y="10" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">Col j</text>
+            <text x="252.5" y="-5" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">矩阵 B</text>
+            <text x="217.5" y="10" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">第 j 列</text>
             <path d="M 217.5,14 L 217.5,19" fill="none" stroke="var(--ink-red)" stroke-width="1.2" filter="url(#handdrawn)" />
             <path d="M 214.5,17 L 217.5,20 L 220.5,17 Z" fill="var(--ink-red)" filter="url(#handdrawn)" />
             
-            <text x="252.5" y="253" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">Result Matrix C</text>
+            <text x="252.5" y="253" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">结果矩阵 C</text>
             <text x="217.5" y="157" fill="var(--ink-green)" font-size="13" font-weight="bold" text-anchor="middle">C[i,j]</text>
             
             <!-- Panel Texts -->
-            <text x="462.5" y="60" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Parallel Thread Mapping</text>
-            <text x="355" y="88" fill="var(--ink-black)" font-size="12">• Core #1 ➔ computes C[0,0] (Yellow)</text>
-            <text x="355" y="108" fill="var(--ink-black)" font-size="12">• Core #2 ➔ computes C[0,1]</text>
-            <text x="355" y="128" fill="var(--ink-black)" font-size="12">• Core #3 ➔ computes C[0,2]</text>
-            <text x="355" y="148" fill="var(--ink-black)" font-size="12">• Core #9 ➔ computes C[2,2]</text>
+            <text x="462.5" y="60" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">并行线程映射</text>
+            <text x="355" y="88" fill="var(--ink-black)" font-size="12">• 核心 #1 ➔ 计算 C[0,0]（黄）</text>
+            <text x="355" y="108" fill="var(--ink-black)" font-size="12">• 核心 #2 ➔ 计算 C[0,1]</text>
+            <text x="355" y="128" fill="var(--ink-black)" font-size="12">• 核心 #3 ➔ 计算 C[0,2]</text>
+            <text x="355" y="148" fill="var(--ink-black)" font-size="12">• 核心 #9 ➔ 计算 C[2,2]</text>
             
-            <text x="462.5" y="185" fill="var(--ink-green)" font-size="13" font-weight="bold" text-anchor="middle">No core waits on another!</text>
+            <text x="462.5" y="185" fill="var(--ink-green)" font-size="13" font-weight="bold" text-anchor="middle">核心之间互不等待！</text>
           </svg>
-          <span class="annotation" style="margin-top: 8px; display: block; font-size: 13px;">*each output cell C[i,j] is computed independently from Row i and Col j by its own thread, with zero cross-dependencies.*</span>
-        </div>
-
-        <!-- Section 2 -->
-        <h2><span class="hl-pink">A CPU goes serial</span></h2>
-
-        <p>
-          A CPU has a few big, fast, expensive cores. So it does the only thing it can: it goes serial. Cell 1, then Cell 2, then Cell 3, one clock cycle after another.
-        </p>
-
-        <p>
-          For 9 cells that's nothing. But real AI is not 3x3. A single transformer layer inside a model like ChatGPT multiplies matrices around 10,000 × 10,000. That's <strong class="hl-yellow">100 million independent cells</strong> in one operation. A CPU marching through 100 million cells one at a time, however fast each step is, is going to drown.
-        </p>
-
-        <!-- Section 3 -->
-        <h2><span class="hl-yellow">A GPU splits the work</span></h2>
-
-        <p>
-          A GPU looks at those same 100 million independent cells and asks the obvious question: <em>why are we standing in a line at all?</em>
-        </p>
-
-        <p>
-          So it hands each output cell to its own tiny core. One worker per slot. Millions of slots, millions of workers, all firing together. But to really get why a CPU can't just copy that trick, you have to go one level down...
-        </p>
-
-        <!-- Section 4 -->
-        <h2><span class="hl-blue">Inside the core: ALU vs. Control Unit</span></h2>
-
-        <p>
-          Most people blur the inside of a core into one thing, but it's really two main parts:
-        </p>
-
-        <ol>
-          <li><strong class="hl-pink">The ALU (Arithmetic Logic Unit) is the worker.</strong> And here's the surprise: the worker is dumb. It's just a circuit of transistors. It cannot think. It has no memory of its own. It sits there and waits to be told what to do.</li>
-          <li><strong class="hl-blue">The Control Unit is the manager.</strong> It reads the code and drives the ALU. It fetches the numbers, sends an electrical signal (like 001 for add, 010 for subtract), which flips the right transistors inside the ALU to drop the answer out.</li>
-        </ol>
-
-        <p>
-          Every "smart" thing a CPU does (guessing your next instruction through branch prediction, or reshuffling work to stay busy via out-of-order execution) lives inside this Control Unit manager.
-        </p>
-
-        <p class="formula-text text-blue">
-          ↳ Core = Manager (Control Unit) + Worker (ALU) + Pocket Memory (Registers)
-        </p>
-
-        <!-- Section 5 -->
-        <h2><span class="hl-pink">The exact fork: CPU vs. GPU</span></h2>
-
-        <p>
-          This is where a CPU and a GPU stop being the same chip.
-        </p>
-        
-        <p>
-          <strong class="hl-blue">A CPU core</strong> gives one big, smart manager to just a few workers. Every single core makes its own complicated independent decisions. That manager is enormous (billions of transistors), so only a few cores physically fit.
-        </p>
-
-        <p>
-          <strong class="hl-green">A GPU core</strong> does the exact opposite. It takes one manager and puts it in charge of <em>thousands</em> of workers. One manager shouts "001" a single time, and thousands of workers all add at the exact same instant. No worker thinks for itself. That's <strong class="hl-yellow">SIMT (Single Instruction, Multiple Threads)</strong>. One command, a whole army moving in lockstep.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> So the trade is clean. A CPU core is one genius working alone, fast and independent. A GPU replaces the genius with thousands of obedient workers who only know how to follow the same order together. On an A100 or H100, that's roughly 5,000 to 10,000 of these tiny cores on one chip.
-        </p>
-
-        <!-- Section 6 -->
-        <h2><span class="hl-yellow">Feeding the army</span></h2>
-
-        <p>
-          Thousands of cores are useless if data trickles in. Two things prevent the army from starving:
-        </p>
-
-        <ul>
-          <li><strong class="hl-green">Bandwidth:</strong> A GPU skips ordinary RAM and uses wide memory like HBM. An NVIDIA A100 moves around 1.5 to 2 TB/s of memory. Think of it as a 10-lane highway built only to keep workers fed.</li>
-          <li><strong class="hl-blue">Arithmetic Intensity:</strong> This is the deepest point. Matrix math pulls a number in once and reuses it across many rows and columns. So much math happens per byte that the cores are buried in computation. The memory delay hides behind the massive workload (on an A100, that's the gap between ~2 TB/s memory and 300+ TFLOPS of compute).</li>
-        </ul>
-
-        <p>
-          Put all of it together and you can feel it in something you use every day. Every time you type into ChatGPT, billions of these matrix multiplications run behind your answer. On a CPU, line by line, that takes minutes and the chat hangs. On a GPU, split across thousands of cores, the same work comes back in milliseconds.
-        </p>
-
-        <div style="margin-bottom: var(--grid-size); text-align: center;">
-          <p class="handwritten-highlight text-blue" style="margin-bottom: 0; text-align: center;">
-            ↳ The full chain, bottom to top:
-          </p>
-          <p class="hl-yellow" style="font-family: 'Space Mono', monospace; font-size: 15px; display: inline-block; padding: 0 10px; margin-top: 0; margin-bottom: 0; line-height: var(--grid-size); height: var(--grid-size); border-radius: 4px; letter-spacing: normal;">
-            Independent math slots → one dumb ALU per slot → wide HBM highway → one command for the army
-          </p>
-        </div>
-
-        <!-- Section 7 -->
-        <h2><span class="hl-pink">Why not run your OS on it?</span></h2>
-
-        <p>
-          If the GPU is such a monster, why don't we run Windows or Linux on it? Because the moment work stops being independent, the entire model collapses.
-        </p>
-
-        <ul>
-          <li><strong>Sequential code:</strong> You can't pour the milk before the tea has boiled. On a sequential task, exactly 1 of the 10,000 cores does anything, and the other 9,999 sit swatting flies.</li>
-          <li><strong>Low arithmetic intensity:</strong> Normal apps mostly just move data around without heavy math. Cores spend time waiting on memory, and that beautiful bandwidth advantage disappears.</li>
-          <li><strong>Amdahl's Law:</strong> A program runs only as fast as its slowest sequential part. One stubborn serial section puts a ceiling on the entire chip.</li>
-          <li><strong>Slow single core:</strong> One GPU core, on its own, has a low clock speed. In a one-on-one fight on a sequential task, a single CPU core wins easily.</li>
-        </ul>
-
-        <!-- Conclusion -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-
-          <p>
-            Don't count cores.
-            Is the job unpredictable, step-by-step, and full of dependencies? Call the CPU, the Ferrari that dodges
-            traffic alone. Is the job uniform, independent, and thousands wide on a grid? Unleash the GPU, the fleet of
-            buses moving everyone at once.
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            And the reason all of AI runs on GPUs instead of CPUs comes down to one quiet property of matrix math... <br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;">its pieces don't depend on each other.</span>
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
+<span class="annotation" style="margin-top: 8px; display: block; font-size: 13px;">*每个输出格 C[i,j] 都由独立线程根据第 i 行与第 j 列单独算得，彼此之间零依赖。*</span>
+</div>
+<!-- Section 2 -->
+<h2><span class="hl-pink">CPU 只能串行推进</span></h2>
+<p>CPU 只有寥寥几个硕大、昂贵、极速的核心，因此它只能顺着走：算完第 1 格，再算第 2 格，再算第 3 格，一个时钟周期接一个时钟周期地啃。</p>
+<p>区区 9 个格子自然不在话下，但真实的 AI 计算可不是 3×3。像 ChatGPT 这类模型里的单个 Transformer 层，动辄在做 10,000 × 10,000 规模的矩阵乘法——单次运算就要算出 <strong class="hl-yellow">1 亿个彼此独立的格子</strong>。不管单个核心每步跑得多快，让 CPU 排着队去啃这 1 亿个格子，也必然会被淹没。</p>
+<!-- Section 3 -->
+<h2><span class="hl-yellow">GPU 把任务拆散并发</span></h2>
+<p>面对同样的 1 亿个独立格子，GPU 只问了一个直截了当的问题：<em>既然互不依赖，干嘛还要排队？</em></p>
+<p>于是它把每个输出格子分配给各自的微型核心——一个坑位配一个工人，百万级任务齐发。不过，要真正理解为什么 CPU 没法照搬这招，我们得再往下钻一层……</p>
+<!-- Section 4 -->
+<h2><span class="hl-blue">拆开核心内部：ALU vs. 控制单元</span></h2>
+<p>多数人把核心内部当成一个整体，其实它主要由两部分组成：</p>
+<ol>
+<li><strong class="hl-pink">ALU（算术逻辑单元）是干活的工人。</strong>令人意外的是，这个工人其实很“蠢”：它只是一组晶体管电路，不会思考，没有自己的记忆，只管待在原地等指令。</li>
+<li><strong class="hl-blue">控制单元（Control Unit）是管家。</strong>它负责读取代码并驱使 ALU 干活：取来数据，发出电信号（比如 001 代表加法，010 代表减法），触发 ALU 里对应的晶体管翻转，把结果算出来。</li>
+</ol>
+<p>CPU 干的所有“聪明活”——通过分支预测猜下一条指令、通过乱序执行动态重排任务以压榨空隙——全都塞在这个叫控制单元的管家肚子里。</p>
+<p class="formula-text text-blue">↳ 核心 = 管家（控制单元）+ 工人（ALU）+ 随身口袋（寄存器）</p>
+<!-- Section 5 -->
+<h2><span class="hl-pink">真正的分叉路口：CPU vs. GPU</span></h2>
+<p>CPU 和 GPU 正是在这里彻底分道扬镳。</p>
+<p><strong class="hl-blue">CPU 核心</strong>是把一位极其庞大、精明的管家，配给寥寥几个工人。每个核心都能独立做复杂决策。正因这位管家体积庞大（吃掉数十亿晶体管），物理上整块芯片只能装下几个核心。</p>
+<p><strong class="hl-green">GPU 核心</strong>的做法正好相反：它让一位精简的管家统一指挥<em>成百上千</em>个工人。管家只需喊一声“001”，成千上万个工人就在同一瞬间齐刷刷做加法，谁也不用自己动脑。这就是 <strong class="hl-yellow">SIMT（单指令多线程）</strong>——一道号令，整支大军步调一致地推进。</p>
+<p class="text-blue"><span class="arrow">↳</span> 这笔交易非常清晰：CPU 核心是一位独行天才，反应快、能独立决断；GPU 则把天才换成成千上万名只懂齐步执行同一道命令的听话工人。在一块 A100 或 H100 上，单芯片里就密密麻麻排布着大约 5,000 到 10,000 个这样的微型核心。</p>
+<!-- Section 6 -->
+<h2><span class="hl-yellow">喂饱这支算力大军</span></h2>
+<p>如果数据像水滴一样慢吞吞流进来，核心再多也只能干瞪眼。靠以下两点，这支大军才不至于挨饿：</p>
+<ul>
+<li><strong class="hl-green">高内存带宽：</strong>GPU 不走普通内存，而是采用 HBM 这类超宽位宽显存。一块 NVIDIA A100 的显存带宽高达约 1.5 到 2 TB/s，好比专门为工人修了一条十车道高速公路运送原料。</li>
+<li><strong class="hl-blue">高算术强度：</strong>这是最核心的一点。矩阵乘法把一个数读进来后，会在大量行和列的计算中反复复用。每搬运 1 字节数据就能支撑海量算术运算，让核心忙得不可开交，访存延迟顺势就被庞大的计算量遮盖住了（在 A100 上，这对应着约 2 TB/s 带宽与 300+ TFLOPS 算力之间的巨大配比）。</li>
+</ul>
+<p>把这些拼在一起，你每天都在亲身感受它的威力。每当你向 ChatGPT 发出一句话，背后都在跑着数十亿次矩阵乘法。放在 CPU 上逐格算，要等上好几分钟，对话早就卡死了；放到 GPU 上拆给数千个核心齐算，同样的工作量几毫秒就能吐出结果。</p>
+<div style="margin-bottom: var(--grid-size); text-align: center;">
+<p class="handwritten-highlight text-blue" style="margin-bottom: 0; text-align: center;">↳ 自底向上的完整因果链：</p>
+<p class="hl-yellow" style="font-family: 'Space Mono', monospace; font-size: 15px; display: inline-block; padding: 0 10px; margin-top: 0; margin-bottom: 0; line-height: var(--grid-size); height: var(--grid-size); border-radius: 4px; letter-spacing: normal;">彼此独立的计算格 → 每格配一个精简 ALU → 超宽 HBM 供数高速路 → 一道指令驱动全军齐发</p>
+</div>
+<!-- Section 7 -->
+<h2><span class="hl-pink">既然这么强，为什么不把操作系统跑在上面？</span></h2>
+<p>GPU 既然如此强悍，为什么不拿它跑 Windows 或 Linux？因为一旦任务不再彼此独立，整套并行模型就会瞬间崩塌。</p>
+<ul>
+<li><strong>串行代码：</strong>茶还没煮开，你就没法倒牛奶。遇到严格按顺序执行的任务，10,000 个核心里只有 1 个能干活，剩下 9,999 个全在原地拍苍蝇。</li>
+<li><strong>低算术强度：</strong>日常软件大部分时间都在搬运和倒腾数据，几乎没什么密集计算。核心一直在空等内存，算力优势荡然无存。</li>
+<li><strong>阿姆达尔定律（Amdahl's Law）：</strong>一个程序的极限速度受限于它无法并行的串行部分。只要有一段顽固的串行逻辑，整颗芯片的加速上限就被死死锁住。</li>
+<li><strong>单核偏慢：</strong>单拎出一个 GPU 核心来看，它的时钟频率和单线程能力并不高。在串行任务上单挑，一颗 CPU 核心能轻轻松松完胜它。</li>
+</ul>
+<!-- Conclusion -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>别光数核心数量。任务是否充满变数、步步相扣、前后依赖？交给 CPU——那是独自穿行车流的法拉利。任务是否整齐划一、彼此独立、能在网格上铺开成千上万份？放手交给 GPU——那是把所有人一口气拉走的大巴车队。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">整个 AI 时代之所以运行在 GPU 而非 CPU 之上，归根结底只因为矩阵运算的一个安静特性……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;">它的每一个子块，彼此互不依赖。</span></p>
+</div>
+</div>
+</div>
+</div>
 </body>
-
 </html>

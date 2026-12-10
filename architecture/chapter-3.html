@@ -1,123 +1,72 @@
 <!DOCTYPE html>
-<html lang="en">
 
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Architecture - Chapter 3: What "parallelizable" actually means</title>
-
-  <!-- Handwriting and casual fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>芯片架构 - 第 3 章：“可并行化”究竟意味着什么</title>
+<!-- Handwriting and casual fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
-
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-2.html" class="nav-sidebar nav-prev">← Chapter 2: Matrix Multiplication</a>
-    <a href="../feeding-the-beast/chapter-4.html" class="nav-sidebar nav-next">Chapter 4: Memory Bandwidth →</a>
-
-    <!-- Notebook Header (Date and Days) -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">17 / jun / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span class="active">w</span><span>t</span><span>f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">THE ARCHITECTURE — </span>Chapter 3</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow">What "parallelizable" actually means</span></h1>
-        <span class="annotation">*worked out from first principles*</span>
-
-        <!-- Introduction -->
-        <p>
-          Last two chapters, we broke down why a CPU can't have 10,000 cores, and why a GPU crushes matrix math. This is the missing piece underneath both: when does throwing more cores at a problem actually help? 
-        </p>
-
-        <p>
-          Because the honest answer is: usually, it doesn't.
-        </p>
-        
-        <p>
-          Here's the belief almost everyone walks around with: <em>"I have 10,000 cores, so any job gets 10,000 times faster."</em> It's a comforting idea, and it's mostly wrong. More cores only help if the work can be <strong class="hl-green">cut into pieces that don't need each other</strong>. The second one piece needs another piece's answer first, all those extra cores go quiet.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> The enemy of parallelism has a name: <strong class="hl-yellow">dependency</strong>. If step B needs the output of step A before it can even start, there is nothing to parallelize. Step B simply has to wait. No chip, no budget, no number of cores fixes that. It's baked into the shape of the problem.
-        </p>
-
-        <!-- Section 1 -->
-        <h2><span class="hl-blue">Three shapes of work</span></h2>
-
-        <p>
-          The right question is never "how many cores do I have?" It's: <strong>"Do the pieces of this work depend on each other?"</strong> 
-        </p>
-        
-        <p>
-          Let's look at the same hardware across three tasks that sit at completely different points on the dependency scale.
-        </p>
-
-        <h2><span class="hl-green">1. Matrix multiplication: perfectly parallel</span></h2>
-        <p>
-          Every cell of the output has its own formula and reads only the original inputs. The cell at row 1, column 1 does not care what the cell at row 5, column 2 is doing. There is <strong class="hl-yellow">no sharing of results, no order, and no waiting</strong>. 
-        </p>
-        <p>
-          A GPU looks at this, sees that everything is independent, shatters the task into millions of pieces, and hands each to its own tiny core. They all run at once. The cores never have to talk to each other. <strong class="hl-green">Zero communication</strong>. This is the dream case: and it's exactly why AI, which is mostly matrix math, lives on GPUs.
-        </p>
-
-        <h2><span class="hl-yellow">2. Sorting: half parallel, then a wall</span></h2>
-        <p>
-          Take merge sort. The start is genuinely parallel. You have 10,000 numbers, you split them into four chunks, you hand each chunk to its own core, and all four sort their piece at the same time. Great, free speedup.
-        </p>
-        <p>
-          But then comes the merge. To fuse those four sorted chunks into one final sorted list, the cores have to compare elements across the chunks. This means they have to look at each other's data and coordinate. That final merge cannot be done by everyone at once. Cores slow down, they wait, they take turns. Sorting <strong class="hl-pink">starts as a sprint and ends in a traffic jam</strong>: partly parallel, partly serial, and the serial tail caps how fast it can ever go.
-        </p>
-
-        <h2><span class="hl-pink">3. Linked-list traversal: strictly serial, no escape</span></h2>
-        <p>
-          A linked list is a treasure hunt. Each block holds its own data plus the address of the next block, and nothing else. You do not know where item 2 lives until you have read item 1. You cannot reach item 5 without walking through 1, 2, 3, and 4 first. There is no shortcut, and no way to guess ahead.
-        </p>
-        <p>
-          Here, you can own 10,000 cores and exactly one of them will ever do work. The other 9,999 sit there swatting flies, because not one of them knows where to go next until the one working core tells them. Some problems are <strong class="hl-blue">serial in their soul</strong>, and no hardware on earth can parallelize them.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> <strong>So the three shapes line up like this:</strong>
-        </p>
-        <ul>
-          <li><strong class="text-green">Matrix math:</strong> fully independent, runs everywhere at once.</li>
-          <li><strong class="text-blue">Sorting:</strong> independent at first, then forced to coordinate.</li>
-          <li><strong class="text-red">Linked list:</strong> every step chained to the one before it.</li>
-        </ul>
-        <p>
-          Same machine, three completely different ceilings. And the only thing that changed was how much the pieces depend on each other.
-        </p>
-
-        <!-- Hand-drawn Amdahl's Law Timeline Diagram -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 600 270" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-2.html">← 第 2 章：为什么 GPU 做矩阵乘法更快</a>
+<a class="nav-sidebar nav-next" href="../feeding-the-beast/chapter-4.html">第 4 章：为什么 GPU 如此看重内存带宽 →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jun / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span class="active">w</span><span>t</span><span>f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">芯片架构 — </span>第 3 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">“可并行化”究竟意味着什么</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Introduction -->
+<p>前两章我们拆解了为什么 CPU 塞不下 10,000 个核心，以及为什么 GPU 在矩阵运算上所向披靡。这一章补上藏在两者底下的那块拼图：给一个问题堆更多核心，究竟在什么时候才真的管用？</p>
+<p>说句实话：大多数时候，不管用。</p>
+<p>几乎所有人都曾抱着一种直觉：<em>“我有 10,000 个核心，所以任何任务都能快 10,000 倍。”</em>这听起来很美，但在绝大多数场景下都是错的。增加核心只有在任务能被<strong class="hl-green">切成彼此互不依赖的小块</strong>时才起作用。一旦某一块必须先等另一块算出结果，多余的核心就会立刻陷入沉寂。</p>
+<p class="text-blue"><span class="arrow">↳</span> 并行计算的天敌有一个确切的名字：<strong class="hl-yellow">依赖（Dependency）</strong>。如果步骤 B 必须拿到步骤 A 的输出才能开工，那它就根本无从并行，步骤 B 只能老老实实等着。无论芯片多强、预算多高、核心再多，都改变不了这一点——这是问题本身的数学结构决定的。</p>
+<!-- Section 1 -->
+<h2><span class="hl-blue">任务的三种典型形态</span></h2>
+<p>真正该问的从来不是“我手里有多少核心”，而是：<strong>“这项任务的各个子块之间，是否存在依赖？”</strong></p>
+<p>让我们把同一块硬件，放到依赖程度截然不同的三类任务中去检验。</p>
+<h2><span class="hl-green">1. 矩阵乘法：近乎完美的并行</span></h2>
+<p>输出矩阵的每一个格子都有自己独立的公式，而且只读取原始输入。第 1 行第 1 列根本不管第 5 行第 2 列算到哪一步了——<strong class="hl-yellow">无需共享中间结果，没有先后顺序，也没有任何等待</strong>。</p>
+<p>GPU 扫一眼就知道所有格子彼此独立，直接把任务打散成数百万份，逐一分给各自的微型核心齐头并进。核心之间全程无需互通消息——<strong class="hl-green">零通信开销</strong>。这是并行计算的理想国，也正是为什么以矩阵运算为主体的 AI 牢牢扎根在 GPU 之上。</p>
+<h2><span class="hl-yellow">2. 排序：前半程并行，后半程撞墙</span></h2>
+<p>以归并排序为例。起步阶段确实可以并行：把 10,000 个数切成 4 份，交给 4 个核心各自排好自己的那一段，四路齐发，轻轻松松拿到加速。</p>
+<p>但紧接着就到了归并阶段。要把这 4 段有序序列融合成最终的一条有序列表，核心必须跨段比较元素，意味着彼此得读取对方的数据并协同配合。最后的汇总没法让所有核心一拥而上，大家不得不减速、等待、轮流接力。排序就像<strong class="hl-pink">以百米冲刺开场，却以大堵车收尾</strong>——一半并行、一半串行，而那段串行尾巴死死封住了它的极限速度。</p>
+<h2><span class="hl-pink">3. 链表遍历：彻底串行，无路可逃</span></h2>
+<p>链表就像一场接力寻宝：每个节点里只存着自己的数据和下一个节点的地址，再无其他线索。不读完第 1 个节点，你根本不知道第 2 个节点藏在哪里；不按顺序走过 1、2、3、4，你绝无可能跳到第 5 个节点。没有捷径，也无法提前预判。</p>
+<p>面对链表，就算你手握 10,000 个核心，真正能干活的也永远只有 1 个；其余 9,999 个只能原地干等，因为在唯一干活的核心读出下一个地址之前，没人知道该往哪走。有些问题<strong class="hl-blue">从骨子里就是串行的</strong>，地球上没有任何硬件能强行把它并行化。</p>
+<p class="text-blue"><span class="arrow">↳</span> <strong>三种形态排成一列，高下立判：</strong></p>
+<ul>
+<li><strong class="text-green">矩阵运算：</strong>完全独立，全员同时开工。</li>
+<li><strong class="text-blue">排序算法：</strong>起初独立，随后被迫同步协调。</li>
+<li><strong class="text-red">链表遍历：</strong>步步相扣，每一步都被前一步锁死。</li>
+</ul>
+<p>同一台机器，却跑出了三条截然不同的性能天花板。唯一发生变化的，只是任务子块之间的依赖程度。</p>
+<!-- Hand-drawn Amdahl's Law Timeline Diagram -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 600 270" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
             <defs>
               <filter id="handdrawn" filterUnits="userSpaceOnUse" x="0" y="0" width="600" height="270">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
@@ -155,61 +104,38 @@
             <path d="M 266,152 L 261,155 L 266,158 Z" fill="var(--ink-blue)" filter="url(#handdrawn)" />
             
             <!-- Labels (crisp, no filter) -->
-            <text x="120" y="35" fill="var(--ink-navy)" font-size="14" font-weight="bold">Single Core (Serial Execution)</text>
-            <text x="180" y="64" fill="var(--ink-black)" font-size="11" font-weight="bold" text-anchor="middle">Serial (30%)</text>
-            <text x="380" y="64" fill="var(--ink-black)" font-size="12" font-weight="bold" text-anchor="middle">Parallelizable Part (70%)</text>
+            <text x="120" y="35" fill="var(--ink-navy)" font-size="14" font-weight="bold">单核（串行执行）</text>
+            <text x="180" y="64" fill="var(--ink-black)" font-size="11" font-weight="bold" text-anchor="middle">串行 (30%)</text>
+            <text x="380" y="64" fill="var(--ink-black)" font-size="12" font-weight="bold" text-anchor="middle">可并行部分 (70%)</text>
             
-            <text x="120" y="130" fill="var(--ink-navy)" font-size="14" font-weight="bold">Multi-Core / GPU (Parallelized)</text>
-            <text x="180" y="159" fill="var(--ink-black)" font-size="11" font-weight="bold" text-anchor="middle">Serial Part (unchanged)</text>
-            <text x="278" y="159" fill="var(--ink-blue)" font-size="12" font-weight="bold">shrunk!</text>
+            <text x="120" y="130" fill="var(--ink-navy)" font-size="14" font-weight="bold">多核 / GPU（并行化后）</text>
+            <text x="180" y="159" fill="var(--ink-black)" font-size="11" font-weight="bold" text-anchor="middle">串行部分（不变）</text>
+            <text x="278" y="159" fill="var(--ink-blue)" font-size="12" font-weight="bold">大幅缩短！</text>
             
             <!-- Amdahl's Law Explanatory Caption -->
-            <text x="300" y="215" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">Amdahl's Law: The serial portion (pink) limits the maximum possible speedup.</text>
-            <text x="300" y="238" fill="var(--ink-red)" font-size="12" text-anchor="middle" font-style="italic">*no matter how many cores are added, the serial part (30% time) cannot be split, setting a hard ceiling.*</text>
+            <text x="300" y="215" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">阿姆达尔定律：串行部分（粉色）决定了最大加速上限。</text>
+            <text x="300" y="238" fill="var(--ink-red)" font-size="12" text-anchor="middle" font-style="italic">*无论增加多少核心，占 30% 耗时的串行部分无法拆分，从而设下硬天花板。*</text>
           </svg>
-        </div>
-
-        <!-- Section 2 -->
-        <h2><span class="hl-pink">Cross-question: Is every algorithm parallelizable if you just try hard enough?</span></h2>
-
-        <p>
-          No. It's worth seeing why some problems are permanently serial:
-        </p>
-
-        <ol>
-          <li><strong>Inherent serial nature:</strong> Take Fibonacci numbers (0, 1, 1, 2, 3, 5, 8). The rule is literally <code>F(n) = F(n-1) + F(n-2)</code>. You cannot compute 8 until you already have 3 and 5. The definition itself <strong class="hl-yellow">forces an order</strong>. No clever scheduling escapes a problem that is defined in terms of its own previous answers.</li>
-          
-          <li><strong>Data dependency:</strong> If every step's input is the previous step's output, the steps form a chain by construction. Step 2 cannot begin until step 1 has handed it something. Parallelism here isn't just slow: it's <strong class="hl-pink">impossible</strong>.</li>
-          
-          <li><strong>The baby rule:</strong> This is the most honest line in all of computer science: <strong class="hl-green">nine women cannot make a baby in one month</strong>. Some things take linear time because of physical or logical limits, and dividing the work among more workers does nothing. Adding people to a late project, or cores to a serial task, just adds coordination confusion.</li>
-          
-          <li><strong>Communication can cost more than the work:</strong> This is the trap. If you force a stubborn serial algorithm onto thousands of cores anyway, the cores spend more time shouting at each other (asking <em>"did you finish? what's your answer? wait for me"</em>) than they would have spent just doing the math on one core. The <span class="text-red bold">coordination overhead grows faster</span> than the speedup, and the whole thing gets slower than where you started. More cores actively made it worse.</li>
-        </ol>
-
-        <!-- Conclusion -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-
-          <p>
-            Don't count cores: read the dependencies. 
-          </p>
-
-          <p>
-            If the pieces of the work are independent of each other, send it to a GPU and watch thousands of cores eat it alive, like matrix math. If each piece depends on the last, forget the core count entirely and put it on a single fast CPU core, like a linked list. 
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            The core count was never the answer. <br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;">The shape of the dependencies always was.</span>
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
+</div>
+<!-- Section 2 -->
+<h2><span class="hl-pink">反问一句：只要足够用心改写，任何算法都能并行化吗？</span></h2>
+<p>不能。搞清楚为什么某些问题天生只能串行，非常有价值：</p>
+<ol>
+<li><strong>固有的串行本质：</strong>以斐波那契数列（0, 1, 1, 2, 3, 5, 8）为例，递推式写得明明白白：<code>F(n) = F(n-1) + F(n-2)</code>。在算出 3 和 5 之前，你不可能直接得到 8。定义本身就<strong class="hl-yellow">强制规定了先后顺序</strong>——面对用前序结果定义当前项的问题，再精妙的调度器也无力回天。</li>
+<li><strong>数据依赖：</strong>如果每一步的输入都来自上一步的输出，这些步骤在结构上就拴成了一条铁链。第 1 步还没交出结果，第 2 步就根本无法启动。在这里，并行不是“偏慢”，而是<strong class="hl-pink">根本不可能</strong>。</li>
+<li><strong>“十月怀胎”定律：</strong>计算机科学里有一句最直白的大实话：<strong class="hl-green">九个妈妈没法在一个月内生出一个宝宝</strong>。受限于物理或逻辑约束，有些过程注定需要线性时间，多派人手毫无意义。给已经延期的项目硬塞人手，或者给串行任务硬堆核心，只会平白增加协调混乱。</li>
+<li><strong>通信代价超过计算本身：</strong>这是最常见的陷阱。如果你硬把一个顽固的串行算法塞到几千个核心上跑，核心花在互相喊话上的时间（<em>“你算完了吗？结果是多少？等等我”</em>）会远远超过单核直接埋头算完的时间。<span class="text-red bold">协调开销的增长速度超过并行收益</span>，最终反而比单核还慢——堆核心不仅没提速，反而拖了后腿。</li>
+</ol>
+<!-- Conclusion -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>别光数核心数量，先看清任务依赖。</p>
+<p>如果任务的各个子块彼此独立（如矩阵运算），直接丢给 GPU，看数千个核心一口气将它吞噬；如果每一步都死死依赖上一步（如链表遍历），就彻底忘掉核心数，老老实实交给一颗高速 CPU 核心去跑。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">核心数量从来不是答案。<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;">依赖关系的形状才是。</span></p>
+</div>
+</div>
+</div>
+</div>
 </body>
-
 </html>
