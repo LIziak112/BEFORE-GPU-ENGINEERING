@@ -1,0 +1,3230 @@
+{
+  "chapter": 17,
+  "rel_path": "the-translation-barrier/chapter-17.html",
+  "svg_count": 6,
+  "head_title": {
+    "src": "The Translation Barrier - Chapter 17: A kernel is not a function",
+    "zh": "代码转译的鸿沟 - 第 17 章：Kernel 不是普通函数"
+  },
+  "nav_prev": {
+    "src": "← Chapter 16: Why C++ won't auto-compile to GPU",
+    "zh": "← 第 16 章：为什么 C++ 代码无法自动编译到 GPU 上运行"
+  },
+  "nav_next": {
+    "src": "Chapter 18: Why thread indexing exists →",
+    "zh": "第 18 章：为什么需要线程索引 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE TRANSLATION BARRIER — </span>Chapter 17",
+    "zh_html": "<span class=\"title-prefix\">代码转译的鸿沟 — </span>第 17 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">A kernel is not a function</span>",
+      "zh_html": "<span class=\"hl-yellow\">Kernel 不是普通函数</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*stamping the mold*",
+      "zh_html": "*用模具批量冲压*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The line <code>add&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;()</code> looks like a function call with some weird symbols bolted on. It isn't. Understanding that one difference is the gap between thinking you write GPU code and actually writing it.",
+      "zh_html": "<code>add&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;()</code> 这行代码乍一看像是一次普通的函数调用，只是硬生生拧上了几个怪符号。其实根本不是。能否看透这层本质区别，正是“以为自己在写 GPU 代码”和“真正会写 GPU 代码”之间的分水岭。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "When you call a normal function, you wake up one path of logic and your processor walks down it, top to bottom, alone. When you launch a kernel, you are not calling anything. You are <strong class=\"hl-yellow\">stamping out thousands of copies</strong> of the same instructions and handing one to every worker at once.",
+      "zh_html": "调用普通函数时，你只是唤醒了一条执行路径，处理器独自一人从头走到尾。而启动一个核函数（Kernel）时，你并不是在“调用”什么——你是在把同一份指令<strong class=\"hl-yellow\">批量冲压出成千上万份副本</strong>，一次性塞进每个工人的手里。"
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> So the right way to picture a kernel is not as a function but as a <strong class=\"hl-pink\">mold</strong>. Let's look at how this changes the code.",
+      "zh_html": "<span class=\"arrow\">↳</span> 所以，理解 Kernel 的正确心智模型不是“函数”，而是一副<strong class=\"hl-pink\">模具</strong>。下面看看这会如何改写代码的写法。"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The code inside the mold is the instruction manual for a <em>single thread</em>. Nowhere in that body do you say how many times it runs. The count is decided entirely by the strange syntax outside, the triple angle brackets.",
+      "zh_html": "模具内部写的代码，仅仅是给<em>单个线程</em>看的操作说明书。函数体里只字未提它总共要执行多少次——执行次数完全由外头那对古怪的三尖括号语法决定，是一份网格启动契约。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Write <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code> and it runs once. Write <code>add&lt;&lt;&lt;2, 64&gt;&gt;&gt;()</code> and the exact same code runs <strong class=\"hl-blue\">128 times</strong>. Write <code>add&lt;&lt;&lt;4096, 512&gt;&gt;&gt;()</code> and it runs <strong class=\"hl-green\">two million times</strong>, virtually all at once. One line, one mold, and the hardware pours millions of threads into it.",
+      "zh_html": "写 <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code>，它只跑 1 次；写 <code>add&lt;&lt;&lt;2, 64&gt;&gt;&gt;()</code>，一模一样的代码会跑 <strong class=\"hl-blue\">128 次</strong>；写 <code>add&lt;&lt;&lt;4096, 512&gt;&gt;&gt;()</code>，它会一口气跑上<strong class=\"hl-green\">两百多万次</strong>，几乎同时铺开。一行启动语句，一副模具，硬件便把数百万个线程浇筑进去。"
+    },
+    {
+      "id": "block_7",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Identity Math: Avoiding Redundancy</span>",
+      "zh_html": "<span class=\"hl-blue\">身份算术：消除重复劳动</span>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the objection that should immediately bother you. If all those millions of threads run the identical code, isn't that pointless? Wouldn't every thread read the same data, do the same math, and write the same answer—a giant pile of <strong class=\"hl-red\">redundant work</strong>?",
+      "zh_html": "看到这里，你脑子里应该立刻冒出一个反问：既然这几百万个线程跑的全是同一份代码，那岂不是毫无意义？所有线程岂不是都在读同一份数据、算同一道题、写同一个结果——白白干出一大堆<strong class=\"hl-red\">重复劳动</strong>？"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It would, if the body were empty. But it isn't, because <strong class=\"hl-yellow\">every thread knows who it is</strong>. You never write a fixed data address in the code. Instead you write a formula, and each thread plugs its own identity into that formula to land on its own slice of data.",
+      "zh_html": "如果函数体里什么定位逻辑都不写，确实如此。但现实不是这样，因为<strong class=\"hl-yellow\">每个线程都知道自己是谁</strong>。你在代码里永远不会写死某个数据地址，而是写下一条公式，让每个线程把自己的身份编号代进去，各自精准落到属于自己的那一份数据上。"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Its position is its thread number inside its block, plus its block number times the size of a block. So the same single line of code sends every thread to a different address.",
+      "zh_html": "<span class=\"arrow\">↳</span> 它的全局位置等于块内线程编号，加上所在线程块编号乘以线程块大小。于是同一行代码，能把每一个线程送往截然不同的内存地址。"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Walk it through concretely. You launch two blocks of 64 threads, so 128 threads total covering a 128-element array:",
+      "zh_html": "拿具体数字走一遍。假设你启动了 2 个线程块、每块 64 个线程，共 128 个线程，用来处理一个 128 元素的数组："
+    },
+    {
+      "id": "block_12",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<span class=\"text-blue bold\">Thread 5 in Block 1:</span> It computes its index as <code>5 + (1 * 64) = 69</code>, so it works on element 69.",
+      "zh_html": "<span class=\"text-blue bold\">1 号线程块中的 5 号线程：</span>代入公式算出 <code>5 + (1 * 64) = 69</code>，于是它负责处理第 69 号元素。"
+    },
+    {
+      "id": "block_13",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<span class=\"text-red bold\">Thread 5 in Block 0:</span> It computes its index as <code>5 + (0 * 64) = 5</code>, so it works on element 5.",
+      "zh_html": "<span class=\"text-red bold\">0 号线程块中的 5 号线程：</span>代入公式算出 <code>5 + (0 * 64) = 5</code>，于是它负责处理第 5 号元素。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Same code, same formula, completely different targets. No overlap, no redundancy. The <strong class=\"hl-green\">identity math</strong> is what turns one blueprint into millions of non-colliding workers.",
+      "zh_html": "代码相同，公式相同，目标地址却完全错开——零重叠，零冗余。正是这套<strong class=\"hl-green\">身份算术</strong>，把一张蓝图变成了数百万个互不撞车的工人。"
+    },
+    {
+      "id": "block_15",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Booking Ticket: Free Scaling</span>",
+      "zh_html": "<span class=\"hl-pink\">资源预订票：零成本自动扩展</span>"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the question that reveals the real engineering. Your hardware is a fixed size. Say you have an old chip with only two of those processing units. And you launch four thousand blocks. A normal program would need a loop to grind through that many. How does the GPU run four thousand blocks on two units without a loop and without crashing?",
+      "zh_html": "接下来这个问题才真正显出工程功力。你的硬件规模是固定死的——比如手头只有一块老芯片，上面仅仅 2 个处理单元（SM），可你一口气启动了 4,000 个线程块。换成普通程序，你得自己写个循环慢慢啃完。GPU 是怎么在不写循环、也不崩溃的前提下，把 4,000 个线程块塞进 2 个单元里跑完的？"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The answer is that the GPU never looks at the whole grid at once. It only ever looks at <strong class=\"hl-yellow\">one block at a time</strong>.",
+      "zh_html": "<span class=\"arrow\">↳</span> 答案在于：GPU 从不试图一口吞下整张线程网格，它每次只盯着<strong class=\"hl-yellow\">单个线程块</strong>看。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "You launch four thousand blocks and they all go into a queue. The two processing units each grab one block, run all its threads to completion, and the instant a unit finishes its block, it reaches into the queue and pulls the next waiting one. Block 0 and block 1 run first, then block 2 and block 3, and so on, the hardware chewing through the queue at its own pace. You never wrote a loop. The hardware serialized the work itself, according to how many units it physically has.",
+      "zh_html": "你启动的 4,000 个线程块会全部进入等待队列。2 个处理单元各自抓起一个块，把它里面的所有线程跑完；哪一个单元刚腾出手，立刻伸手从队列里拉出下一个排队中的块。先跑 0 号块和 1 号块，接着跑 2 号块和 3 号块，以此类推，硬件按照自身物理吞吐节奏把队列消化干净。你压根没写循环，硬件自己按物理单元数量把任务排成了队。"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And this is the quiet genius of the block. It is a <strong class=\"hl-yellow\">booking ticket</strong>. The hardware looks at a block, checks if it has room, admits it if so, queues it if not. Which means the same code you wrote runs on that two-unit chip slowly but correctly, and five years later runs on a hundred-unit chip blazingly fast, grabbing a hundred blocks at once, without you changing a single line. The block is what decouples your code from the size of the machine.",
+      "zh_html": "这正是线程块不动声色的精妙之处——它就是一张<strong class=\"hl-yellow\">资源预订票</strong>。硬件核对这张票，有空位就放行，没空位就排队。这意味着同一份代码，在这块 2 单元的老芯片上能慢但稳地跑通；五年后搬到 100 单元的新芯片上，一口气抓起 100 个块飞速狂飙，代码连一个字都不用改。线程块把你的代码与机器的物理规模彻底解耦了。"
+    },
+    {
+      "id": "block_20",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Cost of Tiny Blocks</span>",
+      "zh_html": "<span class=\"hl-yellow\">微小线程块的隐性代价</span>"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the cost that almost everyone trips on, and it ties straight back to how the hardware actually executes. Remember that the real unit of execution is the warp, a fixed bundle of 32 threads that move together. The hardware cannot mix threads from different blocks into one warp, and it always reserves resources for a full warp of 32 even if you use fewer.",
+      "zh_html": "再看一个几乎人人都会踩的坑，它直接连着硬件底层的执行机制。别忘了，硬件真正的执行单位是 Warp（线程束）——固定由 32 个线程捆绑同行的队伍。硬件绝不会把不同线程块里的线程拼凑进同一个 Warp，而且哪怕你只用了一丁点，它也照样按整整 32 个线程的满编 Warp 扣留资源。"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Watch what happens when you launch tiny blocks. Say two threads per block. The hardware still reserves a whole warp of 32 lanes for them, runs the fetch and decode for all 32, burns the power for all 32, and then only 2 lanes do any useful work while the other 30 sit switched off.",
+      "zh_html": "看看启动极小线程块会发生什么：假设每个块只配 2 个线程。硬件依然得为它们预留一整个 32 通道的 Warp，照旧为 32 条通道取指、译码、烧电，结果只有 2 条通道在干正事，剩下 30 条通道全程关停干瞪眼。"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> That is roughly <strong class=\"hl-red\">6 percent efficiency</strong>. You paid for a full warp and used a sixteenth of it.",
+      "zh_html": "<span class=\"arrow\">↳</span> 算下来效率只有大约 <strong class=\"hl-red\">6%</strong>。你掏了整组 Warp 的钱，却只用上了十六分之一。"
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code>, a single thread, is the worst case of all. One slow GPU lane running alone, no neighbors to hide memory delay, every other unit idle, plus the cost of shipping data across to the GPU and back. You took a machine built to run a million things at once and asked it to run one. It loses badly to a single CPU core, which runs at a much higher clock and is actually built for solo work.",
+      "zh_html": "而 <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code>（单线程启动）更是最糟糕的极端情况：一条低频 GPU 通道孤军奋战，身边没有其他线程帮忙隐藏访存延迟，芯片上其余所有单元全部闲置，还得白挨一笔把数据搬进 GPU 再搬回来的传输开销。你把一台为百万并发而造的机器拿来跑单线程任务，自然会被主频高得多、专为单打独斗设计的 CPU 核心按在地上摩擦。"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This is exactly why real GPU code never uses block sizes like 2 or 37. A block of 37 fills one warp of 32 and then spills 5 threads into a second warp, wasting most of that second warp's 32 lanes.",
+      "zh_html": "这正是为什么真正的 GPU 代码里绝不会出现 2 或 37 这种线程块大小。一个 37 线程的块会先填满 1 个 32 线程的 Warp，剩下多出的 5 个线程会被挤进第 2 个 Warp，导致第 2 个 Warp 里绝大部分通道白白浪费。"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Block sizes are always multiples of 32, and usually 128, 256, or 512, so the warps pack full and no lanes go idle. The magic number 32 from the hardware reaches all the way up into how you choose to launch your code.",
+      "zh_html": "<span class=\"arrow\">↳</span> 线程块大小必须永远取 32 的整数倍——通常是 128、256 或 512——这样每个 Warp 都能塞得严严实实，不留空跑的通道。硬件底层那个“32”的魔法数字，一路向上穿透，直接决定了你在代码顶层该如何配置启动参数。"
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "↳ The cleanest way to remember the warp penalty:",
+      "zh_html": "↳ 记住 Warp 浪费惩罚最干净的一句话："
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [
+        "hl-yellow"
+      ],
+      "src_html": "Blocks must pack in 32s. 37 threads = 64 slots paid for.",
+      "zh_html": "线程块必须按 32 凑整打包。启动 37 个线程 = 按 64 个槽位买单。"
+    },
+    {
+      "id": "block_29",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. A kernel is a mold, not a function. The angle brackets decide how many workers pour into it, and the body is just one worker's instructions. Redundancy is avoided because every worker computes its own identity and lands on its own data.",
+      "zh_html": "整幅图景一目了然：Kernel 是一副模具，不是普通函数。三尖括号决定了往模具里灌多少个工人，函数体只是单个工人的操作指南。每个工人通过公式算出自己的身份、直奔各自的数据槽位，从而彻底避免重复劳动。"
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The work scales across any size of chip because blocks queue up and get pulled as units finish, no loop, no recompile. And the price of all this is that you must respect the warp, launching threads in full bundles of 32 or watching the hardware idle on your behalf.",
+      "zh_html": "代码之所以能跨任意规模的芯片无缝扩展，是因为线程块进入队列、随硬件单元空闲动态领走——无需手写循环，也无需重新编译。享受这一切的代价，是你必须尊重 Warp 的物理边界：按 32 的整数倍打包线程，否则只能眼睁睁看着硬件为你空转买单。"
+    },
+    {
+      "id": "block_32",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Write a kernel thinking it's a function and the hardware confuses you.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">Write it knowing it's a blueprint stamped across an army, and it finally makes sense.</span>",
+      "zh_html": "把 Kernel 当普通函数去写，硬件会让你处处碰壁；<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">把它当成印向百万大军的蓝图去写，一切瞬间豁然开朗。</span>"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "117",
+        "y": "84",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU FUNCTION CALL",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "CPU 函数调用"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "117",
+        "y": "122",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "main()",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "main()"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "117",
+        "y": "180",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "add()",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "add()"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "117",
+        "y": "236",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "single execution",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "单条执行"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "117",
+        "y": "254",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "path",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "路径"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "84",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU KERNEL LAUNCH",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "GPU Kernel 启动"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "123",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "add<<<blocks, threads>>>()",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "add<<<blocks, threads>>>()"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "379",
+        "y": "176",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "226",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "thousands of",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "成千上万"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "244",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "executions",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "并发执行"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "84",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "MOLD ANALOGY",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "模具类比"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "122",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Kernel Blueprint",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "Kernel 蓝图"
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "622",
+        "y": "256",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "300",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Th 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Th 0"
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565",
+        "y": "300",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Th 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Th 1"
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "600",
+        "y": "300",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Th 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Th 2"
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "645",
+        "y": "300",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Th N",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Th N"
+    },
+    {
+      "id": "svg_0_t_17_s_0",
+      "svg_idx": 0,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "320",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "same instructions,",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "相同指令，"
+    },
+    {
+      "id": "svg_0_t_18_s_0",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "336",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "different identities",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "各自独立身份"
+    },
+    {
+      "id": "svg_0_t_19_s_0",
+      "svg_idx": 0,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "404",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A kernel is not a function call.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "Kernel 不是普通函数调用，"
+    },
+    {
+      "id": "svg_0_t_20_s_0",
+      "svg_idx": 0,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "426",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "It is a thread blueprint.",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "而是一份线程蓝图。"
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "95",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "add<<<1, 1>>>()",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "add<<<1, 1>>>()"
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "405",
+        "y": "88",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 thread",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "1 线程"
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "170",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "add<<<2, 64>>>()",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "add<<<2, 64>>>()"
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "405",
+        "y": "159",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "128 threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "128 线程"
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "405",
+        "y": "177",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(2 blocks of 64)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "(2 块 × 64)"
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "245",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "add<<<4096, 512>>>()",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "add<<<4096, 512>>>()"
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "234",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2,000,000+ threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "200 万+ 线程"
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "252",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(4096 blocks of 512)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "(4096 块 × 512)"
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "665",
+        "y": "242",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "309.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Kernel code never changes — the thread count lives outside the body.",
+      "keep_as_is": false,
+      "max_cjk_chars": 39,
+      "zh": "Kernel 代码一行不改 — 线程总数写在函数体外部。"
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "78",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "EVERY THREAD COMPUTES ITS OWN INDEX",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "每个线程各自算出专属索引"
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "116",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "global_id =",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "global_id ="
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "140",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blockIdx.x",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "blockIdx.x"
+    },
+    {
+      "id": "svg_2_t_2_s_1",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "350",
+        "y": "140",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "×"
+    },
+    {
+      "id": "svg_2_t_2_s_2",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "350",
+        "y": "140",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blockDim.x",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "blockDim.x"
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "162",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "+",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "+"
+    },
+    {
+      "id": "svg_2_t_3_s_1",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "350",
+        "y": "162",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "threadIdx.x",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "threadIdx.x"
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "214",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 0"
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "106.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "154.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "178.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "202.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "226.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_2_t_12_s_0",
+      "svg_idx": 2,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "274.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "63",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "63"
+    },
+    {
+      "id": "svg_2_t_13_s_0",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "296",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "thread 5",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 5"
+    },
+    {
+      "id": "svg_2_t_13_s_1",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "190",
+        "y": "296",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": ",",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": ","
+    },
+    {
+      "id": "svg_2_t_13_s_2",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "190",
+        "y": "296",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 0"
+    },
+    {
+      "id": "svg_2_t_14_s_0",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "5 + (",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5 + ("
+    },
+    {
+      "id": "svg_2_t_14_s_1",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "190",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_14_s_2",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "190",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "×"
+    },
+    {
+      "id": "svg_2_t_14_s_3",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "190",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "64",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "64"
+    },
+    {
+      "id": "svg_2_t_14_s_4",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "190",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": ") =",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": ") ="
+    },
+    {
+      "id": "svg_2_t_14_s_5",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 5,
+      "attrs": {
+        "x": "190",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_2_t_15_s_0",
+      "svg_idx": 2,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "338",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "→ works on element 5",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "→ 处理元素 5"
+    },
+    {
+      "id": "svg_2_t_16_s_0",
+      "svg_idx": 2,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "214",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 1"
+    },
+    {
+      "id": "svg_2_t_17_s_0",
+      "svg_idx": 2,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "426.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_18_s_0",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_19_s_0",
+      "svg_idx": 2,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "474.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_2_t_20_s_0",
+      "svg_idx": 2,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "498.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_2_t_21_s_0",
+      "svg_idx": 2,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "522.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_2_t_22_s_0",
+      "svg_idx": 2,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "546.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_2_t_23_s_0",
+      "svg_idx": 2,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "570.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_2_t_24_s_0",
+      "svg_idx": 2,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "594.0",
+        "y": "241.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "63",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "63"
+    },
+    {
+      "id": "svg_2_t_25_s_0",
+      "svg_idx": 2,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "296",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "thread 5",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 5"
+    },
+    {
+      "id": "svg_2_t_25_s_1",
+      "svg_idx": 2,
+      "text_idx": 25,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "510",
+        "y": "296",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": ",",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": ","
+    },
+    {
+      "id": "svg_2_t_25_s_2",
+      "svg_idx": 2,
+      "text_idx": 25,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "510",
+        "y": "296",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 1"
+    },
+    {
+      "id": "svg_2_t_26_s_0",
+      "svg_idx": 2,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "5 + (",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5 + ("
+    },
+    {
+      "id": "svg_2_t_26_s_1",
+      "svg_idx": 2,
+      "text_idx": 26,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "510",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_26_s_2",
+      "svg_idx": 2,
+      "text_idx": 26,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "510",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "×"
+    },
+    {
+      "id": "svg_2_t_26_s_3",
+      "svg_idx": 2,
+      "text_idx": 26,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "510",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "64",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "64"
+    },
+    {
+      "id": "svg_2_t_26_s_4",
+      "svg_idx": 2,
+      "text_idx": 26,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "510",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": ") =",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": ") ="
+    },
+    {
+      "id": "svg_2_t_26_s_5",
+      "svg_idx": 2,
+      "text_idx": 26,
+      "seg_idx": 5,
+      "attrs": {
+        "x": "510",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "69",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "69"
+    },
+    {
+      "id": "svg_2_t_27_s_0",
+      "svg_idx": 2,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "338",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "→ works on element 69",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "→ 处理元素 69"
+    },
+    {
+      "id": "svg_2_t_28_s_0",
+      "svg_idx": 2,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "374",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ONE ARRAY OF 128 ELEMENTS",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "128 元素全局数组"
+    },
+    {
+      "id": "svg_2_t_29_s_0",
+      "svg_idx": 2,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "396",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block 0 → elem 5",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "块 0 → 元素 5"
+    },
+    {
+      "id": "svg_2_t_30_s_0",
+      "svg_idx": 2,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "545",
+        "y": "396",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block 1 → elem 69",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "块 1 → 元素 69"
+    },
+    {
+      "id": "svg_2_t_31_s_0",
+      "svg_idx": 2,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "62.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_32_s_0",
+      "svg_idx": 2,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "103.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_33_s_0",
+      "svg_idx": 2,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "144.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_2_t_34_s_0",
+      "svg_idx": 2,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_2_t_35_s_0",
+      "svg_idx": 2,
+      "text_idx": 35,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "226.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_2_t_36_s_0",
+      "svg_idx": 2,
+      "text_idx": 36,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "267.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_2_t_37_s_0",
+      "svg_idx": 2,
+      "text_idx": 37,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "308.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "6"
+    },
+    {
+      "id": "svg_2_t_38_s_0",
+      "svg_idx": 2,
+      "text_idx": 38,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "349.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "7",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "7"
+    },
+    {
+      "id": "svg_2_t_39_s_0",
+      "svg_idx": 2,
+      "text_idx": 39,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_2_t_40_s_0",
+      "svg_idx": 2,
+      "text_idx": 40,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "431.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "68",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "68"
+    },
+    {
+      "id": "svg_2_t_41_s_0",
+      "svg_idx": 2,
+      "text_idx": 41,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "472.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "69",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "69"
+    },
+    {
+      "id": "svg_2_t_42_s_0",
+      "svg_idx": 2,
+      "text_idx": 42,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "513.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "70",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "70"
+    },
+    {
+      "id": "svg_2_t_43_s_0",
+      "svg_idx": 2,
+      "text_idx": 43,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "554.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_2_t_44_s_0",
+      "svg_idx": 2,
+      "text_idx": 44,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "595.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "126",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "126"
+    },
+    {
+      "id": "svg_2_t_45_s_0",
+      "svg_idx": 2,
+      "text_idx": 45,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "636.5",
+        "y": "433.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "127",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "127"
+    },
+    {
+      "id": "svg_2_t_46_s_0",
+      "svg_idx": 2,
+      "text_idx": 46,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "497.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Identity math turns one blueprint into millions of unique workers.",
+      "keep_as_is": false,
+      "max_cjk_chars": 38,
+      "zh": "身份算术把一张蓝图变成百万互不撞车的工人。"
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "72",
+        "font-size": "14",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Launch 4000 blocks → they all wait in a queue.",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": "启动 4000 个线程块 → 全部进入等待队列。"
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "280",
+        "y": "100",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK QUEUE",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "线程块队列"
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "75",
+        "y": "130",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B0"
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "117",
+        "y": "130",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B1"
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "159",
+        "y": "130",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B2"
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "201",
+        "y": "130",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B3"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "243",
+        "y": "130",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B4"
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "285",
+        "y": "130",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B5"
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "327",
+        "y": "130",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B6"
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "130",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "411",
+        "y": "130",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B3998",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "B3998"
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "473",
+        "y": "130",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B3999",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "B3999"
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "172",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU with 2 SMs (processing units):",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "配备 2 个 SM 的 GPU："
+    },
+    {
+      "id": "svg_3_t_13_s_0",
+      "svg_idx": 3,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "204",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 0"
+    },
+    {
+      "id": "svg_3_t_14_s_0",
+      "svg_idx": 3,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "204",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 1"
+    },
+    {
+      "id": "svg_3_t_15_s_0",
+      "svg_idx": 3,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "244",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "each SM grabs a block, runs it, then pulls the next:",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "每个 SM 领一块跑完，再领下一块："
+    },
+    {
+      "id": "svg_3_t_16_s_0",
+      "svg_idx": 3,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "270",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "time",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "时间"
+    },
+    {
+      "id": "svg_3_t_17_s_0",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "270",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 0"
+    },
+    {
+      "id": "svg_3_t_18_s_0",
+      "svg_idx": 3,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "270",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 1"
+    },
+    {
+      "id": "svg_3_t_19_s_0",
+      "svg_idx": 3,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "300",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "t₀",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "t₀"
+    },
+    {
+      "id": "svg_3_t_20_s_0",
+      "svg_idx": 3,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "300",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B0"
+    },
+    {
+      "id": "svg_3_t_21_s_0",
+      "svg_idx": 3,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "300",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B1"
+    },
+    {
+      "id": "svg_3_t_22_s_0",
+      "svg_idx": 3,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "332",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "t₁",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "t₁"
+    },
+    {
+      "id": "svg_3_t_23_s_0",
+      "svg_idx": 3,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "332",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B2"
+    },
+    {
+      "id": "svg_3_t_24_s_0",
+      "svg_idx": 3,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "332",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B3"
+    },
+    {
+      "id": "svg_3_t_25_s_0",
+      "svg_idx": 3,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "364",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "t₂",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "t₂"
+    },
+    {
+      "id": "svg_3_t_26_s_0",
+      "svg_idx": 3,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "364",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B4"
+    },
+    {
+      "id": "svg_3_t_27_s_0",
+      "svg_idx": 3,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "364",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B5"
+    },
+    {
+      "id": "svg_3_t_28_s_0",
+      "svg_idx": 3,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "386",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋮",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "⋮"
+    },
+    {
+      "id": "svg_3_t_29_s_0",
+      "svg_idx": 3,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "386",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋮",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "⋮"
+    },
+    {
+      "id": "svg_3_t_30_s_0",
+      "svg_idx": 3,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "280",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "No software loop.",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "无需软件循环。"
+    },
+    {
+      "id": "svg_3_t_31_s_0",
+      "svg_idx": 3,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "304",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "No recompile.",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "无需重编译。"
+    },
+    {
+      "id": "svg_3_t_32_s_0",
+      "svg_idx": 3,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "328",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Hardware serializes",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "硬件自动为你"
+    },
+    {
+      "id": "svg_3_t_33_s_0",
+      "svg_idx": 3,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "346",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the work for you.",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "排队串行消化。"
+    },
+    {
+      "id": "svg_3_t_34_s_0",
+      "svg_idx": 3,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "426",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Blocks are booking tickets — the GPU runs what it can,",
+      "keep_as_is": false,
+      "max_cjk_chars": 31,
+      "zh": "线程块即预订票 — GPU 能跑多少就领多少，"
+    },
+    {
+      "id": "svg_3_t_35_s_0",
+      "svg_idx": 3,
+      "text_idx": 35,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "448",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "queues the rest, and scales to any size of chip.",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": "其余排队，自动适配任意规模芯片。"
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "70",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The GPU reserves a FULL warp of 32 lanes — even if you use fewer.",
+      "keep_as_is": false,
+      "max_cjk_chars": 38,
+      "zh": "GPU 每次必按完整 32 通道 Warp 预留资源 — 即使你用不满。"
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "106",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block size = 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "块大小 = 2"
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "124",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 warp reserved",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "占 1 个 Warp"
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "250",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "active 2 / 32",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "活跃 2 / 32"
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "270",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "efficiency 6.25%",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "效率 6.25%"
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "290",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "terrible!",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "极差!"
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "106",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block size = 32",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "块大小 = 32"
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "124",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 warp, full",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "1 Warp 满编"
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "250",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "active 32 / 32",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "活跃 32 / 32"
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "270",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "efficiency 100%",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "效率 100%"
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "290",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "perfect!",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "完美!"
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "570",
+        "y": "106",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block size = 37",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "块大小 = 37"
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "570",
+        "y": "124",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2 warps reserved",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "占 2 个 Warp"
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "498",
+        "y": "140",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "warp 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "warp 0"
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "498",
+        "y": "196",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "warp 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "warp 1"
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "570",
+        "y": "250",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "active 37 / 64",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "活跃 37 / 64"
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "570",
+        "y": "270",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "efficiency 57.8%",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "效率 57.8%"
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "570",
+        "y": "290",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "wasteful!",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "浪费!"
+    },
+    {
+      "id": "svg_4_t_18_s_0",
+      "svg_idx": 4,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "344",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "good block sizes — always multiples of 32",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": "合理块大小 — 永远取 32 的倍数"
+    },
+    {
+      "id": "svg_4_t_19_s_0",
+      "svg_idx": 4,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "262",
+        "y": "382",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "128",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "128"
+    },
+    {
+      "id": "svg_4_t_20_s_0",
+      "svg_idx": 4,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "344",
+        "y": "382",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "256",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "256"
+    },
+    {
+      "id": "svg_4_t_21_s_0",
+      "svg_idx": 4,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "426",
+        "y": "382",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "512",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "512"
+    },
+    {
+      "id": "svg_4_t_22_s_0",
+      "svg_idx": 4,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "441.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Launch threads in multiples of 32 — typically 128, 256, or 512.",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": "按 32 的倍数启动线程 — 通常选 128、256 或 512。"
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "74",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE WHOLE PICTURE",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "全局架构图景"
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "118",
+        "font-size": "15",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "KERNEL  =  a mold (blueprint)",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "KERNEL = 模具（蓝图）"
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "140",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the instructions for one single thread",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "写给单个线程的执行指令"
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "194",
+        "font-size": "15",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THREAD  =  an index + a program counter",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": "THREAD = 索引 + 程序计数器"
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "216",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "knows who it is, computes its own data",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "知道自己是谁，自算数据地址"
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "270",
+        "font-size": "15",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK  =  a booking ticket",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "BLOCK = 资源预订票"
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "292",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "admitted now, or queued for resources",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "有空位即进场，否则排队等候"
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "346",
+        "font-size": "15",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WARP  =  the real execution unit",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "WARP = 真正执行单位"
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "368",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32 lanes locked in lockstep",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "32 通道步调一致锁死同行"
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "415.0",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write a kernel as a blueprint stamped across an army — and it clicks.",
+      "keep_as_is": false,
+      "max_cjk_chars": 40,
+      "zh": "把 Kernel 当作印向百万大军的蓝图去写，一切瞬间贯通。"
+    }
+  ]
+}

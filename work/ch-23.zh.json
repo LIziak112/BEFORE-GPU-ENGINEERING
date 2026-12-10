@@ -1,0 +1,2876 @@
+{
+  "chapter": 23,
+  "rel_path": "synchronization-hazards/chapter-23.html",
+  "svg_count": 7,
+  "head_title": {
+    "src": "Synchronization & Hazards - Chapter 23: What __syncthreads() actually protects",
+    "zh": "同步与并发冒险 - 第 23 章：__syncthreads 究竟在保护什么"
+  },
+  "nav_prev": {
+    "src": "← Chapter 22: Kernel launch overhead",
+    "zh": "← 第 22 章：Kernel 启动开销"
+  },
+  "nav_next": {
+    "src": "Chapter 24: Why race conditions happen →",
+    "zh": "第 24 章：为什么会发生竞态条件 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">SYNCHRONIZATION &amp; HAZARDS — </span>Chapter 23",
+    "zh_html": "<span class=\"title-prefix\">同步与并发冒险 — </span>第 23 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">What <code>__syncthreads()</code> actually protects</span>",
+      "zh_html": "<span class=\"hl-pink\"><code>__syncthreads()</code> 究竟在保护什么</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the seam that holds cooperative GPU code together*",
+      "zh_html": "*将协作式 GPU 代码缝合在一起的关键接缝*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "On a GPU, thousands of threads in a block run together. So if one thread writes a value into shared memory and another thread reads that same spot, the read should just get the right value. It doesn't, not reliably. And the reason why is one of the most counterintuitive truths in parallel programming: <strong class=\"hl-red\">time is fluid across threads</strong>. Understanding this, and the single instruction that fixes it, is the difference between code that works and code that silently produces garbage.",
+      "zh_html": "在 GPU 上，一个线程块（Block）里的成千上万个线程是并发运行的。按直觉想，如果一个线程往共享内存里写了个值，另一个线程再去读同一个位置，理应直接读到正确的结果。但它并不会——至少无法可靠地做到。背后的原因，是并行编程里最反直觉的真相之一：<strong class=\"hl-red\">线程之间的“时间”是流动的</strong>。真正吃透这一点，以及用来修补它的那条指令，往往就是“代码稳定跑通”与“悄无声息吐出垃圾数据”之间的分水岭。"
+    },
+    {
+      "id": "block_3",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Illusion That Breaks Everything</span>",
+      "zh_html": "<span class=\"hl-blue\">击碎一切的错觉</span>"
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with the illusion. We say threads run together, and loosely they do. But <strong class=\"hl-yellow\">together is not the same as in perfect step with instant shared results</strong>. When one thread writes a value into shared memory, that write does not appear in the memory the same instant the instruction runs. The value has to travel through a pipeline of buffers before it physically lands in the memory cells and becomes visible to everyone else.",
+      "zh_html": "先从这个错觉说起。我们常说线程在“一起跑”，粗略讲确实如此。但<strong class=\"hl-yellow\">“一起跑”绝不等于“严丝合缝地齐步走，且写入结果瞬间对所有人可见”</strong>。当某个线程把一个值写入共享内存时，这个值并不会在指令执行的同一瞬间就出现在存储单元里。它必须穿过一整条由缓冲区和队列组成的流水线，才能真正落盘到物理存储单元中，并对其他线程可见。"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So if a second thread reads that spot a hair too early, while the write is still somewhere in the pipeline, it grabs the old value: a stale number, or plain garbage. This is called a <strong class=\"hl-red\">read-after-write hazard</strong>. The reader arriving before the writer has truly finished.",
+      "zh_html": "因此，如果第二个线程抢早了哪怕一丁点去读那个位置——此时写入还卡在流水线半路上——它抓到的就会是旧值：一个过期的数字，或者干脆是一堆未初始化的垃圾数据。这在体系结构里叫作<strong class=\"hl-red\">读后写冒险（Read-After-Write Hazard）</strong>：读者在写者真正落笔之前就抢先抵达了。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> And here is the part that surprises even people who know GPUs. You might think that threads inside the same 32-wide warp, which genuinely do march instruction by instruction together, would be safe. They are not. Because the memory system is separate from the execution unit and runs on its own pipeline. Even as the warp steps forward in lockstep, a store instruction and a following load can both be in flight at once, and the load can reach the memory before the store has fully retired. <strong class=\"hl-pink\">Lockstep execution does not guarantee memory visibility.</strong>",
+      "zh_html": "<span class=\"arrow\">↳</span> 下面这一点，甚至会让不少懂 GPU 的人感到意外。你可能会以为，同一个 32 线程 Warp（线程束）里的线程既然真正在逐条指令步调一致（Lockstep）地推进，那它们之间总该安全了吧？并不是。因为内存子系统独立于执行单元，跑在自己单独的流水线上。即便整个 Warp 齐步向前，一条存储（store）指令和紧随其后的加载（load）指令依然可以同时在途，而且加载请求完全可能比存储请求更早抵达内存，抢在写操作彻底提交之前把旧值读走。<strong class=\"hl-pink\">步调一致的执行，并不保证内存可见性。</strong>"
+    },
+    {
+      "id": "block_7",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Barrier: Two Jobs, Not One</span>",
+      "zh_html": "<span class=\"hl-green\">栅栏：干两件事，而不是一件</span>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So you need a way to force everyone to stop and let the writes settle. That is the barrier. And the crucial thing is that it does <strong class=\"hl-yellow\">two jobs, not one</strong>. It is easy to think of it as just a pause, everyone wait here. It is more than that.",
+      "zh_html": "所以我们需要一种机制，强迫所有线程停下来，等所有写操作尘埃落定。这就是栅栏（Barrier，即 <code>__syncthreads()</code>）。最关键的一点在于：它同时干了<strong class=\"hl-yellow\">两件事，而不是一件</strong>。人们很容易把它当成简单的暂停键——“大家在这儿等齐”。但它远不止如此。"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>First, it is a stop.</strong> When a thread hits the barrier, it freezes and waits until every single thread in the block has also reached that same line. The hardware keeps a count, and nobody moves past until the last straggler arrives.",
+      "zh_html": "<strong>第一，它是执行停顿点。</strong>当一个线程撞上栅栏时，它会立刻冻结，一直等到同一个线程块里的每一个线程都抵达同一行代码。硬件内部维护着一个计数器，在最后一个掉队的线程赶到之前，谁也别想越雷池一步。"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>Second, and this is the part people miss, it is a <strong class=\"hl-blue\">memory fence</strong>.</strong> Reaching the barrier forces all the pending writes still stuck in the pipeline to be flushed out and physically committed to memory. So the guarantee is not just \"everyone arrived here.\" It is: <strong class=\"hl-green\">everything everyone wrote before this line is now truly visible to everyone after this line</strong>.",
+      "zh_html": "<strong>第二，也是大家最容易漏掉的一点，它还是一道<strong class=\"hl-blue\">内存栅栏（Memory Fence）</strong>。</strong>抵达栅栏会强制把所有仍滞留在流水线里的挂起写操作全部刷出，物理提交到内存中。因此它给出的保证绝不仅仅是“人到齐了”，而是：<strong class=\"hl-green\">所有人在这行代码之前写下的每一个数据，现在都真真切切地对这行代码之后的所有人可见</strong>。"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> That combination, the stop plus the flush, is what makes the read safe. Everyone writes, everyone hits the barrier, the writes are guaranteed committed, and only then does anyone read.",
+      "zh_html": "<span class=\"arrow\">↳</span> 正是“全员停顿 + 刷新提交”这两记组合拳，才让后续读取彻底安全：所有人先写，所有人撞上栅栏，所有写入确保落盘可见，然后才轮到任何人去读。"
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The Trap That Hangs the Whole GPU</span>",
+      "zh_html": "<span class=\"hl-red\">让整颗 GPU 彻底卡死的陷阱</span>"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the trap that catches people constantly. It seems reasonable to think: if only some threads need to sync, let me guard the barrier inside an if. Say only the first half of the block wrote something, so you put the barrier inside the branch that only they take.",
+      "zh_html": "接着来看那个无数人踩过的致命陷阱。听起来似乎很合理：既然只有一部分线程需要同步，那我把栅栏放进一个 <code>if</code> 分支里不就行了？比如只有线程块的前半部分线程写了数据，于是你顺手把 <code>__syncthreads()</code> 塞进了只有它们才会进入的那个分支。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">The GPU freezes. Dead.</strong> Because the barrier has one absolute rule: either every thread in the block reaches it, or none do.",
+      "zh_html": "<strong class=\"hl-red\">GPU 直接锁死，彻底僵住。</strong>因为线程块栅栏只有一条铁律：要么块内所有线程全部抵达它，要么一个都别去。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Walk through why it hangs. The threads inside the branch arrive at the barrier and stop, waiting for the whole block to show up. But the threads that skipped the branch never reach that barrier at all. They moved on. So the waiting threads wait for teammates who are never coming. They wait forever. The barrier is counting for the entire block, and the count can never complete.",
+      "zh_html": "顺着硬件逻辑走一遍，就能看清它为什么会死锁。进入分支的那批线程到达栅栏后停下来，死等整个线程块的其他同伴到齐。但跳过了分支的那批线程压根不会经过这个栅栏，它们早就往下跑了。于是等在栅栏里的线程，在苦等永远不会现身的队友——等到地老天荒。硬件栅栏按整个线程块的线程数计数，这个计数永远凑不满。"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Even splitting a barrier across both sides of an if-else doesn't save you, because a data-dependent branch means you can't guarantee the same threads take the same path. The only safe way is to put the barrier <strong class=\"hl-yellow\">outside the branch entirely</strong>, on a line every thread is guaranteed to reach, whether it did the work or not. Everyone participates in the sync, even the ones who had nothing to write.",
+      "zh_html": "<span class=\"arrow\">↳</span> 哪怕你在 <code>if</code> 和 <code>else</code> 两条分支里各放一个栅栏也救不了你：对于数据依赖的条件分支，你无法保证同一组线程走入同一条路径，两条分支里的栅栏在硬件上是彼此独立的停顿点。唯一安全的做法，是把栅栏<strong class=\"hl-yellow\">完全移到分支外面</strong>，放在每个线程无论干没干活都必定会抵达的那一行。哪怕某些线程什么也没写，也必须全员参与同步。"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [
+        "hl-red"
+      ],
+      "src_html": "barrier inside an if + divergent threads = deadlock, forever.",
+      "zh_html": "分支内的栅栏 + 线程发散 = 永久死锁。"
+    },
+    {
+      "id": "block_18",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Why the Barrier Is Scoped to a Block</span>",
+      "zh_html": "<span class=\"hl-blue\">为什么栅栏的作用域只限单个线程块</span>"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This points at a deeper principle about why the barrier is scoped to a block and nothing larger. A block is the smallest unit of <strong class=\"hl-green\">truly cooperative execution</strong>. The hardware gives you fast shared memory and this barrier within a block. But it gives you no barrier at all across different blocks in the same launch.",
+      "zh_html": "这引出了一个更底层的架构原则：为什么 <code>__syncthreads()</code> 的作用域只覆盖单个线程块（Block），而不能再大一点？因为线程块正是硬件层面上<strong class=\"hl-green\">真正协作执行的最小单位</strong>。硬件在单个线程块内部为你提供了高速共享内存和低开销栅栏，但在同一次 Kernel 启动的不同线程块之间，压根不提供这样的栅栏。"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That is deliberate. If blocks could all wait on each other, the GPU would lose its freedom to run blocks in any order on whatever processing units happen to be free. That freedom is exactly what lets it scale. Barriers require tracking global state, and that gets expensive fast. So the hardware draws a hard line: <strong class=\"hl-pink\">cheap synchronization inside a block, none across blocks</strong>.",
+      "zh_html": "这是刻意为之的设计。如果不同线程块之间可以互相等待，GPU 就会丧失把线程块按任意顺序派发到任意空闲 SM 上的调度自由——而这份自由恰恰是 GPU 得以横向扩展算力的根基。跨块栅栏需要维护全局状态，代价会急剧膨胀。因此硬件画下了一条死线：<strong class=\"hl-pink\">块内提供廉价同步，块间彻底不提供</strong>。"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> And if you genuinely need to synchronize across the whole grid, the answer is to end the kernel and start a new one. The first kernel fully finishing before the second begins is itself the synchronization, with the results passed through memory in between.",
+      "zh_html": "<span class=\"arrow\">↳</span> 如果你的算法确实需要跨整个线程网格（Grid）做全局同步，标准答案是结束当前 Kernel，再启动下一个 Kernel。前一个 Kernel 彻底执行完毕、后一个 Kernel 才开始启动，这个边界本身就是最干净的全局同步，中间结果通过全局内存交接。"
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Three Hazards, One Root</span>",
+      "zh_html": "<span class=\"hl-yellow\">三种冒险，同一病根</span>"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Worth naming that the barrier guards more than just read-after-write. There are three sibling hazards whenever threads touch the same shared spot:",
+      "zh_html": "值得一提的是，栅栏防范的远不止读后写这一种问题。只要多个线程读写同一块共享内存，就有三种同根同源的并发冒险："
+    },
+    {
+      "id": "block_24",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">Read-after-write:</strong> A reader jumps the gun on a writer and grabs a stale value before the write has landed.",
+      "zh_html": "<strong class=\"hl-red\">读后写冒险（RAW）：</strong>读者抢在写者落笔之前动手，在写入真正提交前抓走了过期旧值。"
+    },
+    {
+      "id": "block_25",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-blue\">Write-after-read:</strong> A writer overwrites a value before another thread has finished reading the old one.",
+      "zh_html": "<strong class=\"hl-blue\">写后读冒险（WAR）：</strong>写者抢在另一条线程把旧值读完之前，就把该位置的新值覆盖了进去。"
+    },
+    {
+      "id": "block_26",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-pink\">Write-after-write:</strong> Two writes to the same spot land in an unpredictable order, leaving whichever value the hardware chose, not whichever the programmer intended.",
+      "zh_html": "<strong class=\"hl-pink\">写后写冒险（WAW）：</strong>两条写入争先恐后砸向同一个地址，最终留下的值是硬件随机调度决定的，而非程序员原本想要的顺序。"
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [],
+      "src_html": "All three come from the same root: without a forced ordering, the hardware and compiler assume memory operations are independent and are free to reorder them. <strong class=\"hl-yellow\">The barrier is what imposes the order.</strong>",
+      "zh_html": "这三种冒险出自同一个病根：如果没有显式的顺序约束，硬件和编译器就会默认这些访存操作彼此独立，从而放手对它们进行重排。<strong class=\"hl-yellow\">栅栏的作用，就是把确定的先后秩序钉死在时间线上。</strong>"
+    },
+    {
+      "id": "block_28",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Threads on a GPU do not share a perfectly synchronized sense of time, and memory writes take a moment to become visible even within a single warp. So a naive read can grab stale data. The barrier fixes this by doing two things at once: halting every thread in the block until all arrive, and flushing all pending writes to memory so they are visible afterward.",
+      "zh_html": "GPU 上的线程并不共享一套绝对同步的时钟，即便在同一个 Warp 内部，内存写入也需要时间才能对其他线程可见，因此贸然读取随时可能抓到过期数据。<code>__syncthreads()</code> 靠同时完成两件事来兜底：让块内所有线程停步等齐，同时把所有挂起的写入刷入内存，确保此后人人可见。"
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But it comes with an iron rule. Every thread in the block must reach it, or the whole thing deadlocks forever. Which means it can never live inside a divergent branch. And it only works within a block, because cheap local synchronization is the price the GPU pays to keep blocks independent and scalable.",
+      "zh_html": "但它附带一条不可违背的铁律：线程块内的每一个线程都必须抵达该栅栏，否则整块就会永久死锁——这意味着它绝不能放进发散分支。同时，它只保单个线程块内部，无法跨块同步；这种“只做局部廉价同步”的克制，正是 GPU 换取线程块独立调度与线性扩展能力的代价。"
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The barrier is a small thing to write...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">but it is the seam that holds cooperative GPU code together.</span>",
+      "zh_html": "栅栏写起来只有短短一行……<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">但它正是把协作式 GPU 代码缝合在一起的关键接缝。</span>"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "TIME IS FLUID: A WRITE DOESN'T LAND INSTANTLY",
+      "keep_as_is": false,
+      "max_cjk_chars": 26,
+      "zh": "时间是流动的：写入不会瞬间落盘"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "52",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A write does not appear in memory the instant the instruction runs.",
+      "keep_as_is": false,
+      "max_cjk_chars": 39,
+      "zh": "写入指令执行完的瞬间，数据并不会立刻出现在内存中。"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "112",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread A",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 A"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "128",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(writer)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "(写者)"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "120",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "store 42 → SMEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "存 42 → SMEM"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "363",
+        "y": "92",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "write pipeline (buffers, queues, bus)",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "写入流水线（缓冲、队列、总线）"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "121",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "42",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "42"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "92",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Shared Mem",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "共享内存"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "146",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(visible to all)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "(全员可见)"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "628",
+        "y": "164",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "time",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "时间"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "214",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread B",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 B"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "230",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(reader)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "(读者)"
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "210",
+        "y": "222",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "load SMEM[x]",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "读 SMEM[x]"
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "223",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "??",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "??"
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "628",
+        "y": "262",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "time",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "时间"
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "340",
+        "y": "299",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reads too early → gets OLD / GARBAGE",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "读得太早 → 拿到旧值 / 垃圾"
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "353.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read-after-write hazard: the reader arrives before the writer has finished.",
+      "keep_as_is": false,
+      "max_cjk_chars": 44,
+      "zh": "读后写冒险：读者抢在写者真正落笔前抵达。"
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "EVEN WITHIN A WARP (32 THREADS)",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "即便在单个 Warp 内（32 线程）"
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "52",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lockstep execution does NOT guarantee memory visibility.",
+      "keep_as_is": false,
+      "max_cjk_chars": 32,
+      "zh": "步调一致执行，并不保证内存可见性。"
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "84",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Execution is lockstep, but the memory pipeline is separate and independent.",
+      "keep_as_is": false,
+      "max_cjk_chars": 44,
+      "zh": "指令执行虽步调一致，但内存流水线彼此独立。"
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "104",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A load can reach memory before an earlier store has retired.",
+      "keep_as_is": false,
+      "max_cjk_chars": 35,
+      "zh": "加载可能抢在更早的存储退休前抵达内存。"
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "148",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WARP (32 threads)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "Warp（32 线程）"
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "146",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Inst 0:  store → SMEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "指令 0: 存 → SMEM"
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "170",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Inst 1:  load (own pipeline)",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "指令 1: 读（独立流水线）"
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "194",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The load can overtake the store!",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "加载可能反超存储！"
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "226",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SMEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SMEM"
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "48",
+        "y": "252",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "store path:",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "存储路径："
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "238",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(still in flight)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "（仍在途中）"
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "48",
+        "y": "292",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "load path:",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "加载路径："
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "306",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(arrives first - reads stale)",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "（先到——读到旧值）"
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "353.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lockstep marches the threads together - it does NOT sync their memory.",
+      "keep_as_is": false,
+      "max_cjk_chars": 41,
+      "zh": "步调一致只对齐执行步频——不会同步内存可见性。"
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHAT __syncthreads() REALLY DOES",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "__syncthreads() 究竟做了什么"
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "65",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "__syncthreads();"
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "96",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Two jobs, not one.",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "两件事，而非一件。"
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. STOP",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1. 停顿"
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "115",
+        "y": "132",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Synchronization)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "（执行同步）"
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "156",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Every thread in the block must",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "块内每个线程都必须"
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "172",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "reach this line. Hardware counts.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "抵达此行。硬件负责计数。"
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "206",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Threads arrive...",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "线程陆续抵达…"
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "282",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...and wait",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "…原地等待"
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "206",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Last thread arrives",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "最后线程到达"
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "222",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "→ everyone released",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "→ 全员放行"
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "132",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. MEMORY FENCE (Visibility)",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "2. 内存栅栏（可见性）"
+    },
+    {
+      "id": "svg_2_t_12_s_0",
+      "svg_idx": 2,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "156",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Forces all pending writes before",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "强制将栅栏前所有挂起写入"
+    },
+    {
+      "id": "svg_2_t_13_s_0",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "172",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the barrier to commit to memory.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "全部刷出并提交至内存。"
+    },
+    {
+      "id": "svg_2_t_14_s_0",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "202",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Before barrier: in flight",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "栅栏前：仍在途中"
+    },
+    {
+      "id": "svg_2_t_15_s_0",
+      "svg_idx": 2,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "414.0",
+        "y": "229.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_16_s_0",
+      "svg_idx": 2,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450.0",
+        "y": "229.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_17_s_0",
+      "svg_idx": 2,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "486.0",
+        "y": "229.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_18_s_0",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "478",
+        "y": "274",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "flush",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "刷新"
+    },
+    {
+      "id": "svg_2_t_19_s_0",
+      "svg_idx": 2,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "292",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "After barrier: committed & visible",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "栅栏后：已提交且可见"
+    },
+    {
+      "id": "svg_2_t_20_s_0",
+      "svg_idx": 2,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "414.0",
+        "y": "319.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_21_s_0",
+      "svg_idx": 2,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450.0",
+        "y": "319.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_22_s_0",
+      "svg_idx": 2,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "486.0",
+        "y": "319.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_23_s_0",
+      "svg_idx": 2,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "431",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Guarantee after the barrier:",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "栅栏之后的承诺："
+    },
+    {
+      "id": "svg_2_t_24_s_0",
+      "svg_idx": 2,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "449",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "all threads have arrived AND all prior writes are visible to everyone.",
+      "keep_as_is": false,
+      "max_cjk_chars": 41,
+      "zh": "全员皆已到齐，且此前的全部写入对所有人可见。"
+    },
+    {
+      "id": "svg_2_t_25_s_0",
+      "svg_idx": 2,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "493.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "It's a STOP + a FLUSH - that is what makes the shared read safe.",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": "“停顿 + 刷新”双保险，才让共享读取真正安全。"
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE DEADLY TRAP: A BARRIER IN A BRANCH",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "致命陷阱：把栅栏放进分支"
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "60",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BAD: a barrier inside an if (divergent)",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": "错误：发散 if 分支内的栅栏"
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "98",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "if (threadIdx.x < blockDim.x/2) {",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "if (threadIdx.x < blockDim.x/2) {"
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66",
+        "y": "120",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "// do some writes",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "// 执行写入"
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66",
+        "y": "142",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();   // BAD!",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "__syncthreads();  // 危险!"
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "164",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "}",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "}"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "392",
+        "y": "92",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Threads in the if",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "进入 if 的线程"
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "392",
+        "y": "108",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "arrive and wait:",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "到达并等待："
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "392",
+        "y": "176",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Threads NOT in it",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "未进 if 的线程"
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "392",
+        "y": "192",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "never arrive:",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "永不到达："
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "232",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The waiting threads wait forever for",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "等待中的线程无限苦等"
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "230",
+        "y": "252",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "teammates who never arrive.   →   DEADLOCK",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": "永不现身的队友。  →  死锁"
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "323.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A barrier in a divergent branch waits on threads that never arrive - forever.",
+      "keep_as_is": false,
+      "max_cjk_chars": 45,
+      "zh": "发散分支中的栅栏在苦等永不到的线程——永久僵死。"
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE FIX: PUT THE BARRIER OUTSIDE THE BRANCH",
+      "keep_as_is": false,
+      "max_cjk_chars": 25,
+      "zh": "正确解法：把栅栏移到分支之外"
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "60",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Even this fails:",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "这样也会失败："
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "96",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "if (cond) {",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "if (cond) {"
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66",
+        "y": "118",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "__syncthreads();"
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "140",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "} else {",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "} else {"
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66",
+        "y": "162",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "__syncthreads();"
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "184",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "}",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "}"
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "218",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "cond can differ per thread -",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "各线程 cond 可能不同——"
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "234",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "you can't guarantee the same set",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "无法保证同一批线程"
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "250",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "of threads hits the same barrier.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "抵达同一个栅栏。"
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "60",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GOOD: barrier outside the branch",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "正确：栅栏置于分支之外"
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "96",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "if (threadIdx.x < blockDim.x/2) {",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "if (threadIdx.x < blockDim.x/2) {"
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "394",
+        "y": "118",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "// do some writes",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "// 执行写入"
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "140",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "}",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "}"
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "164",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();   // SAFE",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "__syncthreads();  // 安全"
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "188",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "// now every thread can read",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "// 此时所有线程均可安全读取"
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "322",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "KEY RULE: every thread must hit every __syncthreads() in the same order,",
+      "keep_as_is": false,
+      "max_cjk_chars": 42,
+      "zh": "铁律：所有线程必须按相同顺序抵达每个 __syncthreads()，"
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "344",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "or the whole block hangs forever.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "否则整个线程块永久死锁。"
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHY THE BARRIER IS BLOCK-SCOPED ONLY",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "为何栅栏仅限单个线程块内"
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block (cooperative unit)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "线程块（协作单元）"
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "108",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "One block on one SM",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "单块驻留单 SM"
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "177",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Shared Memory (fast)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "共享内存（高速）"
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "216",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Fast local wires + hardware",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "片上短连线 + 硬件原生支持"
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "232",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "support for __syncthreads().",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "__syncthreads()。"
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Across blocks?",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "跨线程块？"
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "74",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "NO",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "NO"
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "96",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Hardware runs blocks independently,",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "硬件彼此独立地运行各线程块，"
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "111",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "on any SM, in any order:",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "任意 SM、任意顺序："
+    },
+    {
+      "id": "svg_5_t_10_s_0",
+      "svg_idx": 5,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "421",
+        "y": "139",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Block 0"
+    },
+    {
+      "id": "svg_5_t_11_s_0",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "421",
+        "y": "187",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 0"
+    },
+    {
+      "id": "svg_5_t_12_s_0",
+      "svg_idx": 5,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "501",
+        "y": "139",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Block 1"
+    },
+    {
+      "id": "svg_5_t_13_s_0",
+      "svg_idx": 5,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "501",
+        "y": "187",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 1"
+    },
+    {
+      "id": "svg_5_t_14_s_0",
+      "svg_idx": 5,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "556",
+        "y": "139",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": ". . .",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": ". . ."
+    },
+    {
+      "id": "svg_5_t_15_s_0",
+      "svg_idx": 5,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "139",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block N",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Block N"
+    },
+    {
+      "id": "svg_5_t_16_s_0",
+      "svg_idx": 5,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "187",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM M",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM M"
+    },
+    {
+      "id": "svg_5_t_17_s_0",
+      "svg_idx": 5,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "222",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "If blocks could wait on each other, the",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": "若允许块间互等，GPU 将丧失"
+    },
+    {
+      "id": "svg_5_t_18_s_0",
+      "svg_idx": 5,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "237",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU loses its freedom to schedule & scale.",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": "自由调度与横向扩展的能力。"
+    },
+    {
+      "id": "svg_5_t_19_s_0",
+      "svg_idx": 5,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "288",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Need global sync?",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "需要全局同步？"
+    },
+    {
+      "id": "svg_5_t_20_s_0",
+      "svg_idx": 5,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "219",
+        "y": "293",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Kernel A",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "Kernel A"
+    },
+    {
+      "id": "svg_5_t_21_s_0",
+      "svg_idx": 5,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "341",
+        "y": "293",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "全局内存"
+    },
+    {
+      "id": "svg_5_t_22_s_0",
+      "svg_idx": 5,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "463",
+        "y": "293",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Kernel B",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "Kernel B"
+    },
+    {
+      "id": "svg_5_t_23_s_0",
+      "svg_idx": 5,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "326",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "End one kernel, start the next - completion itself is the synchronization.",
+      "keep_as_is": false,
+      "max_cjk_chars": 43,
+      "zh": "结束前一个 Kernel 再启下一个——结束本身即同步。"
+    },
+    {
+      "id": "svg_5_t_24_s_0",
+      "svg_idx": 5,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "376",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Cheap sync inside a block, none across blocks.",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": "块内廉价同步，块间零同步。"
+    },
+    {
+      "id": "svg_5_t_25_s_0",
+      "svg_idx": 5,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "398",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "For sync across the whole grid, use kernel boundaries.",
+      "keep_as_is": false,
+      "max_cjk_chars": 31,
+      "zh": "跨网格全局同步，请用 Kernel 边界。"
+    },
+    {
+      "id": "svg_6_t_0_s_0",
+      "svg_idx": 6,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE THREE HAZARDS THE BARRIER PREVENTS",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "栅栏所防范的三种并发冒险"
+    },
+    {
+      "id": "svg_6_t_1_s_0",
+      "svg_idx": 6,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "74",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. RAW",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1. RAW"
+    },
+    {
+      "id": "svg_6_t_2_s_0",
+      "svg_idx": 6,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "90",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read-After-Write",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "读后写冒险"
+    },
+    {
+      "id": "svg_6_t_3_s_0",
+      "svg_idx": 6,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "116",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reader jumps the gun",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "读者抢跑在"
+    },
+    {
+      "id": "svg_6_t_4_s_0",
+      "svg_idx": 6,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "131",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "on the writer.",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "写者之前。"
+    },
+    {
+      "id": "svg_6_t_5_s_0",
+      "svg_idx": 6,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "169",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T0 (write)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "T0 (写)"
+    },
+    {
+      "id": "svg_6_t_6_s_0",
+      "svg_idx": 6,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132.0",
+        "y": "172.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_6_t_7_s_0",
+      "svg_idx": 6,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "204",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1 (read)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "T1 (读)"
+    },
+    {
+      "id": "svg_6_t_8_s_0",
+      "svg_idx": 6,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132.0",
+        "y": "207.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_6_t_9_s_0",
+      "svg_idx": 6,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "242",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "reads old",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "读到旧值"
+    },
+    {
+      "id": "svg_6_t_10_s_0",
+      "svg_idx": 6,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "74",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. WAR",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "2. WAR"
+    },
+    {
+      "id": "svg_6_t_11_s_0",
+      "svg_idx": 6,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "90",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write-After-Read",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "写后读冒险"
+    },
+    {
+      "id": "svg_6_t_12_s_0",
+      "svg_idx": 6,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "116",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Writer overwrites",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "读者未读完，"
+    },
+    {
+      "id": "svg_6_t_13_s_0",
+      "svg_idx": 6,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "131",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "before reader finishes.",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "写者便覆盖旧值。"
+    },
+    {
+      "id": "svg_6_t_14_s_0",
+      "svg_idx": 6,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "266",
+        "y": "169",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T0 (read)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "T0 (读)"
+    },
+    {
+      "id": "svg_6_t_15_s_0",
+      "svg_idx": 6,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "358.0",
+        "y": "172.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_6_t_16_s_0",
+      "svg_idx": 6,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "266",
+        "y": "204",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1 (write)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "T1 (写)"
+    },
+    {
+      "id": "svg_6_t_17_s_0",
+      "svg_idx": 6,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "358.0",
+        "y": "207.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_6_t_18_s_0",
+      "svg_idx": 6,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "240",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "overwrites",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "过早覆盖"
+    },
+    {
+      "id": "svg_6_t_19_s_0",
+      "svg_idx": 6,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "253",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "too early",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "破坏旧值"
+    },
+    {
+      "id": "svg_6_t_20_s_0",
+      "svg_idx": 6,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "74",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3. WAW",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "3. WAW"
+    },
+    {
+      "id": "svg_6_t_21_s_0",
+      "svg_idx": 6,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "90",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write-After-Write",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "写后写冒险"
+    },
+    {
+      "id": "svg_6_t_22_s_0",
+      "svg_idx": 6,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "116",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Two writes race;",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "双写竞速；"
+    },
+    {
+      "id": "svg_6_t_23_s_0",
+      "svg_idx": 6,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "131",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "order unpredictable.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "顺序不可预测。"
+    },
+    {
+      "id": "svg_6_t_24_s_0",
+      "svg_idx": 6,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "484",
+        "y": "169",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T0 (write)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "T0 (写)"
+    },
+    {
+      "id": "svg_6_t_25_s_0",
+      "svg_idx": 6,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "576.0",
+        "y": "172.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W1"
+    },
+    {
+      "id": "svg_6_t_26_s_0",
+      "svg_idx": 6,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "484",
+        "y": "204",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1 (write)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "T1 (写)"
+    },
+    {
+      "id": "svg_6_t_27_s_0",
+      "svg_idx": 6,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "576.0",
+        "y": "207.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W2"
+    },
+    {
+      "id": "svg_6_t_28_s_0",
+      "svg_idx": 6,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "600",
+        "y": "238",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "who wins?",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "谁会赢？"
+    },
+    {
+      "id": "svg_6_t_29_s_0",
+      "svg_idx": 6,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "350",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Without a forced order, hardware and compiler are free to reorder memory ops.",
+      "keep_as_is": false,
+      "max_cjk_chars": 45,
+      "zh": "缺少强制次序时，硬件与编译器可自由重排访存。"
+    },
+    {
+      "id": "svg_6_t_30_s_0",
+      "svg_idx": 6,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "372",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The barrier is what imposes the order.",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "正是栅栏钉死了执行秩序。"
+    }
+  ]
+}

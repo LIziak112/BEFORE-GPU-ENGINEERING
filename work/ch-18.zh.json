@@ -1,0 +1,4284 @@
+{
+  "chapter": 18,
+  "rel_path": "the-translation-barrier/chapter-18.html",
+  "svg_count": 7,
+  "head_title": {
+    "src": "The Translation Barrier - Chapter 18: Why thread indexing exists",
+    "zh": "代码转译的鸿沟 - 第 18 章：为什么需要线程索引"
+  },
+  "nav_prev": {
+    "src": "← Chapter 17: A kernel is not a function",
+    "zh": "← 第 17 章：Kernel 不是普通函数"
+  },
+  "nav_next": {
+    "src": "Chapter 19: Why threads group into blocks →",
+    "zh": "第 19 章：为什么线程要分组为线程块（Block） →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE TRANSLATION BARRIER — </span>Chapter 18",
+    "zh_html": "<span class=\"title-prefix\">代码转译的鸿沟 — </span>第 18 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why thread indexing exists</span>",
+      "zh_html": "<span class=\"hl-yellow\">为什么需要线程索引</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the gps formula*",
+      "zh_html": "*线程定位的 GPS 公式*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Mass production is useless without organization. Hire ten thousand workers, hand every one of them the same blueprint and the same tool, and they all build the exact same front door. A GPU has the same problem. It runs one piece of code across millions of threads, so unless each thread knows which piece of the data is its own, they all pile onto the same spot and do the same <strong class=\"hl-red\">redundant work</strong>.",
+      "zh_html": "没有组织纪律，大规模生产就毫无意义。雇一万个工人，每人发一份一模一样的蓝图和同一把工具，结果所有人都会扎堆去造同一扇前门。GPU 面对的正是同样的难题：它在数百万个线程上运行同一份代码，如果不告诉每个线程哪一块数据归它管，所有人就会一股脑撞向同一个内存位置，干出铺天盖地的<strong class=\"hl-red\">重复劳动</strong>。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Thread indexing is the small formula that fixes this, the GPS that gives every thread a unique address and turns a chaotic mob into an orderly assembly line.",
+      "zh_html": "线程索引就是解决这个问题的精炼公式——它像一套 GPS，为每个线程分配独一无二的地址，把一盘散沙变成井然有序的流水线。"
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The formula itself is short. A thread's index is its position inside its block, plus its block number times the size of a block. The hardware hands every thread three values for free, baked into special registers it can read instantly: which seat it holds inside its block, which block it belongs to, and how many threads a block contains. From those three numbers, each thread computes its own slot with <strong class=\"hl-yellow\">pure arithmetic</strong>, no searching, no sorting, no operating system involved.",
+      "zh_html": "公式本身非常简短：一个线程的全局索引，等于它在块内的位置，加上所在线程块编号乘以线程块大小。硬件免费把三个数值塞进了每个线程随时可读的专用寄存器里：你在块内坐第几号位（<code>threadIdx</code>）、你属于第几个块（<code>blockIdx</code>），以及每个块里有多少个线程（<code>blockDim</code>）。拿到这三个数，每个线程只需用<strong class=\"hl-yellow\">纯算术</strong>就能直接算出自己的数据槽位——无需查找，无需排序，也无需操作系统插手。"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Now the two questions that actually make this click, because the formula looks arbitrary until you try to break it.",
+      "zh_html": "<span class=\"arrow\">↳</span> 接下来用两个直击本质的问题把它彻底讲透——在亲手试着把这条公式弄坏之前，它看起来总像是凭空规定的。"
+    },
+    {
+      "id": "block_6",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">First Question: Why not just use the seat number?</span>",
+      "zh_html": "<span class=\"hl-pink\">第一个问题：为什么不直接用块内座位号？</span>"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The hardware already gives each thread a seat number inside its block. Why not just use that seat number as the memory address? Why all the extra math?",
+      "zh_html": "硬件明明已经给每个线程发了块内座位号（<code>threadIdx</code>），为什么不直接拿它当内存地址？干嘛多此一举做乘法和加法？"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Because <strong class=\"hl-yellow\">seat numbers repeat across blocks</strong>. Inside block 0 the threads are numbered 0, 1, 2, 3. But inside block 1 they are also numbered 0, 1, 2, 3. And block 2, again 0, 1, 2, 3. So if you used the seat number alone, the first thread of every block would all target slot 0 at the same time. Block 0's first thread, block 1's first thread, block 2's first thread, all crashing onto the same element.",
+      "zh_html": "因为<strong class=\"hl-yellow\">座位号会在不同线程块之间重复出现</strong>。0 号块里的线程编号是 0、1、2、3；1 号块里依然是 0、1、2、3；2 号块里还是 0、1、2、3。如果单凭座位号去寻址，每个块的 0 号线程都会在同一时刻冲向第 0 号数据槽——0 号块的头号线程、1 号块的头号线程、2 号块的头号线程，全撞死在同一个元素上。"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> That is a data race, pure chaos. The seat number is only unique inside a block, never across the whole grid.",
+      "zh_html": "<span class=\"arrow\">↳</span> 这会直接酿成数据竞争，彻底乱套。座位号只在单个线程块内部唯一，放眼整张网格绝不唯一。"
+    },
+    {
+      "id": "block_10",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Second Question: Why multiply by block size?</span>",
+      "zh_html": "<span class=\"hl-blue\">第二个问题：为什么要乘以线程块大小？</span>"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Fine, so mix in the block number. But why <em>multiply</em> the block number by the block size? Why not just add the raw block number?",
+      "zh_html": "好吧，那就把线程块编号也加进去。可为什么非要把块编号<em>乘以</em>块大小（<code>blockDim</code>）？直接把块编号加到座位号上不行吗？"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Walk it through and the bug appears instantly. Say each block holds 4 threads. If the formula were just <em>seat plus block number</em>, then block 1's first thread computes 0 plus 1, which is 1. But slot 1 already belongs to block 0's second thread. Block 1's second thread computes 1 plus 1, which is 2, also already taken. The blocks overlap and stomp on each other's data. The raw block number only nudges you forward by one, when block 1 actually needs to start a full 4 elements later, past everything block 0 owns.",
+      "zh_html": "代入数字一算，Bug 立刻现形。假设每个线程块包含 4 个线程。如果公式只是<em>座位号加块编号</em>，那么 1 号块的 0 号线程算出 0 + 1 = 1——可 1 号槽位早就归 0 号块的 1 号线程了；1 号块的 1 号线程算出 1 + 1 = 2，同样已被占领。相邻线程块大面积重叠，互相踩踏数据。裸加一个块编号只能让你往前挪 1 步，可 1 号块真正需要的是跨过 0 号块占满的全部 4 个元素，从 4 号位重新起跳。"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> That multiplication is the fix, and it's worth seeing what it physically means. Think of the memory as one long tape divided into zones, one zone per block.",
+      "zh_html": "<span class=\"arrow\">↳</span> 那个乘法正是解药，而且它的物理含义非常直观：把内存想象成一条长长的纸带，每个线程块各占一段专属领地。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Multiplying the block number by the block size is the <strong class=\"hl-green\">stride</strong>, the big jump that lands you exactly at your block's starting gate. Block 0 starts at 0 × 4, which is 0. Block 1 starts at 1 × 4, which is 4. Block 2 at 2 × 4, which is 8. Each block lands cleanly at the front of its own zone with no overlap.",
+      "zh_html": "用块编号乘以块大小，算出的就是<strong class=\"hl-green\">跨距（Stride）</strong>——那记精准把你送到本块起跑线的大跨步。0 号块落在 0 × 4 = 0，1 号块落在 1 × 4 = 4，2 号块落在 2 × 4 = 8。每个块都干干净净地停在自己领地的正门口，毫无重叠。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And then the seat number is the small local step from that gate to your exact chair. Block 1, seat 2, lands at gate 4 plus 2, which is element 6. The multiplication gets you to the right neighborhood, the addition gets you to the right house.",
+      "zh_html": "紧接着，块内座位号就是跨进大门后走向自己椅子的那几小步。1 号块、2 号座，先跳到 4 号门再加 2，精准落在第 6 号元素。乘法把你送到正确的街区，加法把你领到确切的门牌号。"
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Higher Dimensions: Collapsing onto a flat tape</span>",
+      "zh_html": "<span class=\"hl-yellow\">高维数据：折叠进一条平坦纸带</span>"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So far this is all one-dimensional, a single line of data. But real data is rarely a line. An image is a 2D grid of pixels. An AI tensor can be 3D or higher. And yet physical memory is <strong class=\"hl-pink\">always a flat 1D tape</strong>, no matter how many dimensions your data pretends to have. So the real job of indexing is to collapse those dimensions down onto the flat tape.",
+      "zh_html": "到目前为止说的都是一维数据——单条直线。但现实世界的数据极少排成一条直线：图像是二维像素网格，AI 张量动辄三维甚至更高维。然而无论你的数据在逻辑上号称有多少维，物理内存<strong class=\"hl-pink\">永远只是一条平坦的一维纸带</strong>。因此，索引的真正使命就是把高维坐标折叠映射回这条一维纸带上。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "For a 2D image, each thread now computes two coordinates instead of one, a column and a row, each with the same seat-plus-block-times-size pattern but along its own axis. Then to find the single flat address, you multiply the row by the full width of the grid and add the column. The row number times the width skips over all the complete rows above you in one jump, and the column slides you across the current row.",
+      "zh_html": "面对二维图像，每个线程需要算出两个坐标——列号和行号，两条轴各自沿用“块编号 × 块大小 + 块内座位号”的同一套算式。要换算成最终的一维平坦地址，只需用行号乘以整张网格的宽度，再加上列号：行号乘以宽度，一步跨过上方所有完整行；列号则让你沿着当前行横向滑到目标像素。"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> A 3D volume just adds one more layer to this, where the depth coordinate multiplies by the area of a full 2D slice, skipping entire planes of data at a time before the row and column place you within the slice. Each higher dimension is just a bigger stride that leaps over a bigger chunk of the tape.",
+      "zh_html": "<span class=\"arrow\">↳</span> 三维体数据无非再叠一层：深度坐标乘以整张二维切片的面积，一口气跃过前面的整个平面，再由行号和列号在当前切片内精确定位。每多出一维，本质上只是多了一级更大的跨距，一步跳过纸带上更大的一整段。"
+    },
+    {
+      "id": "block_20",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The Performance Trap</span>",
+      "zh_html": "<span class=\"hl-red\">隐藏的性能陷阱</span>"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And here is the trap that turns this from a math exercise into a performance issue, the part most people miss. The order in which you wire these coordinates into the formula decides your memory speed, because of how warps read memory.",
+      "zh_html": "下面这道陷阱，会把线程索引从一道纯算术题瞬间变成决定生死的硬件性能瓶颈——也是绝大多数人最容易忽略的地方。你把各个坐标拼进公式的先后顺序，直接决定了访存速度，根源就在于 Warp 读取内存的方式。"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Remember a warp is 32 threads moving in lockstep, and the hardware loves it when those 32 threads read 32 neighboring slots, because it can grab them all in a <strong class=\"hl-blue\">single memory transaction</strong>. But if you build your formula so that consecutive threads in a warp land on different rows instead of neighboring columns, those 32 threads now reach into 32 scattered locations, and the hardware has to do <strong class=\"hl-red\">32 separate transactions</strong> instead of one. Same data, but memory throughput collapses by an order of magnitude.",
+      "zh_html": "记住，一个 Warp（线程束）是 32 个步调一致推进的线程。硬件最喜闻乐见的局面，是这 32 个线程恰好去读 32 个紧紧挨着的内存槽位——因为硬件能把它们打包成<strong class=\"hl-blue\">单次内存事务</strong>一口吞下。可如果你的索引公式写反了，让 Warp 里相邻的线程落到了不同行而不是相邻列，这 32 个线程就会把手伸向 32 处支离破碎的地址，逼得硬件硬生生拆成 <strong class=\"hl-red\">32 次独立内存事务</strong>来回搬运。同样的数据量，内存吞吐量直接暴跌一个数量级。"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "↳ The rule that prevents this is simple:",
+      "zh_html": "↳ 避开这道陷阱的铁律简单到只有一句话："
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [
+        "hl-yellow"
+      ],
+      "src_html": "The fastest-changing index must map to contiguous memory.",
+      "zh_html": "变化最快的索引，必须映射到连续的内存地址。"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The thread's seat number, the thing that varies fastest across a warp, must be attached to the most contiguous part of the address, the column. Keep the fastest-changing thread index mapped to neighboring memory, and the 32 threads of a warp always read one clean contiguous block. Flip it, and you slaughter your bandwidth.",
+      "zh_html": "线程的块内座位号（<code>threadIdx.x</code>）是在 Warp 内变化最快的维度，因此它必须绑定到内存排布最连续的那一维——列坐标。只要把变化最快的线程索引对齐到相邻内存，一个 Warp 里的 32 个线程就能永远整齐地读下一整块连续数据；一旦写反，你的内存带宽立刻惨遭腰斩再腰斩。"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the indexing formula is not just bookkeeping to keep threads from colliding. The exact order you arrange it in is the difference between feeding the warp in one gulp and starving it with 32 scattered fetches.",
+      "zh_html": "所以，线程索引公式绝不只是防止线程互相撞车的记账工具。你排列坐标的精确顺序，决定了硬件是“一口喂饱整个 Warp”，还是被“32 次零散访存活活饿死”。"
+    },
+    {
+      "id": "block_27",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Indexing is what converts a mob of identical threads into an assembly line where each one owns a unique slot. The block number times the block size jumps you to your zone, the seat number steps you to your spot, and for multi-dimensional data each extra dimension is just a larger stride leaping over rows or whole slices of the flat tape.",
+      "zh_html": "线程索引把乌合之众般同质化的线程，改造成了各司其职的精密流水线。块编号乘以块大小把你送到专属领地门口，座位号把你领到确切工位；面对高维数据时，每增加一维，不过是用更大的跨距去跨越整行乃至整片平坦内存纸带。"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Get the formula right and you avoid collisions. Get the order of the formula right, with the fastest thread index on the most contiguous axis, and you also keep the memory fast.",
+      "zh_html": "公式算对，就能彻底杜绝数据撞车；顺序排对——把变化最快的线程索引对齐到最连续的内存轴——才能把内存带宽彻底跑满。"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "108",
+        "y": "178",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "10,000 workers",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "10,000 工人"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "108",
+        "y": "196",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "same blueprint + tool",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "相同蓝图 + 工具"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "396",
+        "y": "196",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "everyone builds the same door",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "所有人都在造同一扇门"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "268",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU PROBLEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "GPU 难题"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "296",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Millions of threads run the",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "百万线程运行同一份"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "314",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "same code. With no indexing,",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "代码。若无线程索引，"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "332",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "they all hit the same data.",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "全员会撞向同一数据。"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "360",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "→ redundant work / data races",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "→ 重复劳动 / 数据竞争"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "268",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE SOLUTION",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "解决之道"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "294",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "give every thread a unique",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "用精简公式为每个线程"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "312",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "address with a small formula.",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "分配独一无二的地址。"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "336",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "chaotic mob → assembly line",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "乌合之众 → 精密流水线"
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "76",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE GPS FORMULA  (1D)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "GPS 定位公式 (1D)"
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "114",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "global_id =",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "global_id ="
+    },
+    {
+      "id": "svg_1_t_1_s_1",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "350",
+        "y": "114",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blockIdx.x",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "blockIdx.x"
+    },
+    {
+      "id": "svg_1_t_1_s_2",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "350",
+        "y": "114",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "×"
+    },
+    {
+      "id": "svg_1_t_1_s_3",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "350",
+        "y": "114",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blockDim.x",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "blockDim.x"
+    },
+    {
+      "id": "svg_1_t_1_s_4",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "350",
+        "y": "114",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "+",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "+"
+    },
+    {
+      "id": "svg_1_t_1_s_5",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 5,
+      "attrs": {
+        "x": "350",
+        "y": "114",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "threadIdx.x",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "threadIdx.x"
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "156",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the hardware hands every thread these three — for free:",
+      "keep_as_is": false,
+      "max_cjk_chars": 32,
+      "zh": "硬件免费交给每个线程这三个内置值："
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "184",
+        "font-size": "14",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "threadIdx.x",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "threadIdx.x"
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "310",
+        "y": "184",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "seat number inside the block",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "块内座位号"
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "206",
+        "font-size": "14",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blockIdx.x",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "blockIdx.x"
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "310",
+        "y": "206",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block number in the grid",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "网格中的块编号"
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "228",
+        "font-size": "14",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blockDim.x",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "blockDim.x"
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "310",
+        "y": "228",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "how many threads per block",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "每个块的线程数"
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "162",
+        "y": "274",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 0"
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "93.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "139.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "231.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_1_t_14_s_0",
+      "svg_idx": 1,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "346",
+        "y": "274",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 1"
+    },
+    {
+      "id": "svg_1_t_15_s_0",
+      "svg_idx": 1,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "277.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_16_s_0",
+      "svg_idx": 1,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "323.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_17_s_0",
+      "svg_idx": 1,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "369.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_1_t_18_s_0",
+      "svg_idx": 1,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "415.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_1_t_19_s_0",
+      "svg_idx": 1,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "274",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 2"
+    },
+    {
+      "id": "svg_1_t_20_s_0",
+      "svg_idx": 1,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "461.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_21_s_0",
+      "svg_idx": 1,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "507.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_22_s_0",
+      "svg_idx": 1,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "553.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_1_t_23_s_0",
+      "svg_idx": 1,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "599.0",
+        "y": "299.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_1_t_24_s_0",
+      "svg_idx": 1,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "93.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_25_s_0",
+      "svg_idx": 1,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "139.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_26_s_0",
+      "svg_idx": 1,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_1_t_27_s_0",
+      "svg_idx": 1,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "231.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_1_t_28_s_0",
+      "svg_idx": 1,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "277.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_1_t_29_s_0",
+      "svg_idx": 1,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "323.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_1_t_30_s_0",
+      "svg_idx": 1,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "369.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "6"
+    },
+    {
+      "id": "svg_1_t_31_s_0",
+      "svg_idx": 1,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "415.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "7",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "7"
+    },
+    {
+      "id": "svg_1_t_32_s_0",
+      "svg_idx": 1,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "461.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "8",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "8"
+    },
+    {
+      "id": "svg_1_t_33_s_0",
+      "svg_idx": 1,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "507.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "9",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "9"
+    },
+    {
+      "id": "svg_1_t_34_s_0",
+      "svg_idx": 1,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "553.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "10",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "10"
+    },
+    {
+      "id": "svg_1_t_35_s_0",
+      "svg_idx": 1,
+      "text_idx": 35,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "599.0",
+        "y": "372.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "11",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "11"
+    },
+    {
+      "id": "svg_1_t_36_s_0",
+      "svg_idx": 1,
+      "text_idx": 36,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "402",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GLOBAL MEMORY — one flat 1D tape, every slot unique",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "全局内存 — 一条平坦 1D 纸带，每槽唯一"
+    },
+    {
+      "id": "svg_1_t_37_s_0",
+      "svg_idx": 1,
+      "text_idx": 37,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "449.0",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block × size = the big jump to your gate · seat = the small step to your chair",
+      "keep_as_is": false,
+      "max_cjk_chars": 45,
+      "zh": "块号 × 块大小 = 跳至领地大门 · 座位号 = 迈向专属工位"
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "70",
+        "font-size": "14",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Use the seat number alone, and every block's first thread targets slot 0.",
+      "keep_as_is": false,
+      "max_cjk_chars": 42,
+      "zh": "若只用块内座位号，每个块的 0 号线程都会撞向 0 号槽。"
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "104",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 0"
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "106.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "164.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "193.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "104",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 1"
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "306.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "335.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "364.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "393.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "104",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 2"
+    },
+    {
+      "id": "svg_2_t_12_s_0",
+      "svg_idx": 2,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "506.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_13_s_0",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "535.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_14_s_0",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "564.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_2_t_15_s_0",
+      "svg_idx": 2,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "593.5",
+        "y": "132.0",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_2_t_16_s_0",
+      "svg_idx": 2,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "306",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_17_s_0",
+      "svg_idx": 2,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "344",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ELEMENT 0 — all three crash here",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "0 号元素 — 三者全撞在此"
+    },
+    {
+      "id": "svg_2_t_18_s_0",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "370",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "DATA RACE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "数据竞争"
+    },
+    {
+      "id": "svg_2_t_19_s_0",
+      "svg_idx": 2,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "411.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The seat number is unique only INSIDE a block — never across the whole grid.",
+      "keep_as_is": false,
+      "max_cjk_chars": 44,
+      "zh": "座位号仅在单个块内唯一 — 放眼整张网格绝不唯一。"
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "66",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Add the raw block number and zones overlap. Multiply by block size and they don't.",
+      "keep_as_is": false,
+      "max_cjk_chars": 48,
+      "zh": "裸加块号会导致领地重叠；乘以块大小才互不干扰。"
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "104",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WRONG",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "错误"
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "global =",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "global ="
+    },
+    {
+      "id": "svg_3_t_2_s_1",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "190",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "threadIdx",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "threadIdx"
+    },
+    {
+      "id": "svg_3_t_2_s_2",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "190",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "+",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "+"
+    },
+    {
+      "id": "svg_3_t_2_s_3",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "190",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blockIdx",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "blockIdx"
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "158",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 0"
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "147.0",
+        "y": "163.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "171.0",
+        "y": "163.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "195.0",
+        "y": "163.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "219.0",
+        "y": "163.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "204",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 1"
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "171.0",
+        "y": "209.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "195.0",
+        "y": "209.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "219.0",
+        "y": "209.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "243.0",
+        "y": "209.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_3_t_13_s_0",
+      "svg_idx": 3,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "244",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "slots 1·2·3 collide",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "槽位 1·2·3 撞车"
+    },
+    {
+      "id": "svg_3_t_14_s_0",
+      "svg_idx": 3,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "266",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "OVERLAP — threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "领地重叠 — 线程"
+    },
+    {
+      "id": "svg_3_t_15_s_0",
+      "svg_idx": 3,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "284",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "stomp on each other",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "互相踩踏数据"
+    },
+    {
+      "id": "svg_3_t_16_s_0",
+      "svg_idx": 3,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "104",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CORRECT",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "正确"
+    },
+    {
+      "id": "svg_3_t_17_s_0",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "global =",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "global ="
+    },
+    {
+      "id": "svg_3_t_17_s_1",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "510",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blockIdx",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "blockIdx"
+    },
+    {
+      "id": "svg_3_t_17_s_2",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "510",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "×"
+    },
+    {
+      "id": "svg_3_t_17_s_3",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "510",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blockDim",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "blockDim"
+    },
+    {
+      "id": "svg_3_t_17_s_4",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "510",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "+",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "+"
+    },
+    {
+      "id": "svg_3_t_17_s_5",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 5,
+      "attrs": {
+        "x": "510",
+        "y": "124",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "threadIdx",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "threadIdx"
+    },
+    {
+      "id": "svg_3_t_18_s_0",
+      "svg_idx": 3,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "380",
+        "y": "158",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 0"
+    },
+    {
+      "id": "svg_3_t_19_s_0",
+      "svg_idx": 3,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "467.0",
+        "y": "163.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_3_t_20_s_0",
+      "svg_idx": 3,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "491.0",
+        "y": "163.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_3_t_21_s_0",
+      "svg_idx": 3,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515.0",
+        "y": "163.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_3_t_22_s_0",
+      "svg_idx": 3,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "539.0",
+        "y": "163.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_3_t_23_s_0",
+      "svg_idx": 3,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "380",
+        "y": "204",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "块 1"
+    },
+    {
+      "id": "svg_3_t_24_s_0",
+      "svg_idx": 3,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "467.0",
+        "y": "209.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_3_t_25_s_0",
+      "svg_idx": 3,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "491.0",
+        "y": "209.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_3_t_26_s_0",
+      "svg_idx": 3,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515.0",
+        "y": "209.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "6"
+    },
+    {
+      "id": "svg_3_t_27_s_0",
+      "svg_idx": 3,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "539.0",
+        "y": "209.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "7",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "7"
+    },
+    {
+      "id": "svg_3_t_28_s_0",
+      "svg_idx": 3,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "250",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "no overlap",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "零重叠"
+    },
+    {
+      "id": "svg_3_t_29_s_0",
+      "svg_idx": 3,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "270",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "each block gets",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "每个线程块拥有"
+    },
+    {
+      "id": "svg_3_t_30_s_0",
+      "svg_idx": 3,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "288",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "its own clean zone",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "干净的专属领地"
+    },
+    {
+      "id": "svg_3_t_31_s_0",
+      "svg_idx": 3,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "344",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "MEMORY = ONE TAPE, ONE ZONE PER BLOCK",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "内存 = 一条纸带，每块一段领地"
+    },
+    {
+      "id": "svg_3_t_32_s_0",
+      "svg_idx": 3,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "93.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_3_t_33_s_0",
+      "svg_idx": 3,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "139.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_3_t_34_s_0",
+      "svg_idx": 3,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_3_t_35_s_0",
+      "svg_idx": 3,
+      "text_idx": 35,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "231.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_3_t_36_s_0",
+      "svg_idx": 3,
+      "text_idx": 36,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "277.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_3_t_37_s_0",
+      "svg_idx": 3,
+      "text_idx": 37,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "323.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_3_t_38_s_0",
+      "svg_idx": 3,
+      "text_idx": 38,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "369.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "6"
+    },
+    {
+      "id": "svg_3_t_39_s_0",
+      "svg_idx": 3,
+      "text_idx": 39,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "415.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "7",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "7"
+    },
+    {
+      "id": "svg_3_t_40_s_0",
+      "svg_idx": 3,
+      "text_idx": 40,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "461.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "8",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "8"
+    },
+    {
+      "id": "svg_3_t_41_s_0",
+      "svg_idx": 3,
+      "text_idx": 41,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "507.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "9",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "9"
+    },
+    {
+      "id": "svg_3_t_42_s_0",
+      "svg_idx": 3,
+      "text_idx": 42,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "553.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "10",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "10"
+    },
+    {
+      "id": "svg_3_t_43_s_0",
+      "svg_idx": 3,
+      "text_idx": 43,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "599.0",
+        "y": "375.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "11",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "11"
+    },
+    {
+      "id": "svg_3_t_44_s_0",
+      "svg_idx": 3,
+      "text_idx": 44,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "162",
+        "y": "404",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 0 zone",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "块 0 领地"
+    },
+    {
+      "id": "svg_3_t_45_s_0",
+      "svg_idx": 3,
+      "text_idx": 45,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "346",
+        "y": "404",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 1 zone",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "块 1 领地"
+    },
+    {
+      "id": "svg_3_t_46_s_0",
+      "svg_idx": 3,
+      "text_idx": 46,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "404",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 2 zone",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "块 2 领地"
+    },
+    {
+      "id": "svg_3_t_47_s_0",
+      "svg_idx": 3,
+      "text_idx": 47,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "434",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "Block 1, seat 2  →  gate",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "块 1, 座 2 → 门"
+    },
+    {
+      "id": "svg_3_t_47_s_1",
+      "svg_idx": 3,
+      "text_idx": 47,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "350",
+        "y": "434",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1×4 = 4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1×4 = 4"
+    },
+    {
+      "id": "svg_3_t_47_s_2",
+      "svg_idx": 3,
+      "text_idx": 47,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "350",
+        "y": "434",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "  ",
+      "trail_ws": " ",
+      "src": "+  seat",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "+ 座"
+    },
+    {
+      "id": "svg_3_t_47_s_3",
+      "svg_idx": 3,
+      "text_idx": 47,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "350",
+        "y": "434",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_3_t_47_s_4",
+      "svg_idx": 3,
+      "text_idx": 47,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "350",
+        "y": "434",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "  ",
+      "trail_ws": " ",
+      "src": "=  element",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "= 元素"
+    },
+    {
+      "id": "svg_3_t_47_s_5",
+      "svg_idx": 3,
+      "text_idx": 47,
+      "seg_idx": 5,
+      "attrs": {
+        "x": "350",
+        "y": "434",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "6"
+    },
+    {
+      "id": "svg_3_t_48_s_0",
+      "svg_idx": 3,
+      "text_idx": 48,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "485.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Multiply = jump to your zone's gate. Add = step to your seat.",
+      "keep_as_is": false,
+      "max_cjk_chars": 35,
+      "zh": "乘法 = 跳至领地大门；加法 = 走到专属座位。"
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "68",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Physical memory is always a flat 1D tape — so indexing collapses every dimension onto it.",
+      "keep_as_is": false,
+      "max_cjk_chars": 52,
+      "zh": "物理内存永远是平坦 1D 纸带 — 索引负责将高维坐标折叠映射其上。"
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "104",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2D IMAGE  (width W = 8)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "2D 图像 (宽 W = 8)"
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "147.0",
+        "y": "175.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "★",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "★"
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "262",
+        "y": "175.0",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "x (col)",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "x (列)"
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "64",
+        "y": "242",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "y (row) ↓",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "y (行) ↓"
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "210",
+        "y": "267",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "flat index =",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "平坦索引 ="
+    },
+    {
+      "id": "svg_4_t_5_s_1",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "210",
+        "y": "267",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "y",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "y"
+    },
+    {
+      "id": "svg_4_t_5_s_2",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "210",
+        "y": "267",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "×"
+    },
+    {
+      "id": "svg_4_t_5_s_3",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "210",
+        "y": "267",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_4_t_5_s_4",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "210",
+        "y": "267",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "+",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "+"
+    },
+    {
+      "id": "svg_4_t_5_s_5",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 5,
+      "attrs": {
+        "x": "210",
+        "y": "267",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "x",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "x"
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "210",
+        "y": "296",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "(3, 2) →",
+      "keep_as_is": true,
+      "max_cjk_chars": 5,
+      "zh": "(3, 2) →"
+    },
+    {
+      "id": "svg_4_t_6_s_1",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "210",
+        "y": "296",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_4_t_6_s_2",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "210",
+        "y": "296",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "×"
+    },
+    {
+      "id": "svg_4_t_6_s_3",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "210",
+        "y": "296",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "8",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "8"
+    },
+    {
+      "id": "svg_4_t_6_s_4",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "210",
+        "y": "296",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "+",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "+"
+    },
+    {
+      "id": "svg_4_t_6_s_5",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 5,
+      "attrs": {
+        "x": "210",
+        "y": "296",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_4_t_6_s_6",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 6,
+      "attrs": {
+        "x": "210",
+        "y": "296",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "=",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "="
+    },
+    {
+      "id": "svg_4_t_6_s_7",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 7,
+      "attrs": {
+        "x": "210",
+        "y": "296",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "19",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "19"
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "87.5",
+        "y": "330.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "16",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "16"
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "122.5",
+        "y": "330.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "17",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "17"
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "157.5",
+        "y": "330.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "18",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "18"
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "192.5",
+        "y": "330.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "19",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "19"
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "227.5",
+        "y": "330.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "20",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "20"
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "262.5",
+        "y": "330.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "21",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "21"
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "297.5",
+        "y": "330.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "22",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "22"
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "332.5",
+        "y": "330.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "23",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "23"
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "210",
+        "y": "352",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "skip 2 full rows of 8, then step 3 across",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": "跳过前 2 整行(每行 8)，再右移 3 格"
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "545",
+        "y": "104",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "EACH DIMENSION = ONE STRIDE",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "每一维度 = 一级跨距"
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "495",
+        "y": "138",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "dimension",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "维度"
+    },
+    {
+      "id": "svg_4_t_18_s_0",
+      "svg_idx": 4,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "138",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "stride",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "跨距"
+    },
+    {
+      "id": "svg_4_t_19_s_0",
+      "svg_idx": 4,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "445",
+        "y": "170",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "x  (column)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "x (列)"
+    },
+    {
+      "id": "svg_4_t_20_s_0",
+      "svg_idx": 4,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "170",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_4_t_21_s_0",
+      "svg_idx": 4,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "445",
+        "y": "202",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "y  (row)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "y (行)"
+    },
+    {
+      "id": "svg_4_t_22_s_0",
+      "svg_idx": 4,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "202",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_4_t_23_s_0",
+      "svg_idx": 4,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "445",
+        "y": "234",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "z  (slice)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "z (切片)"
+    },
+    {
+      "id": "svg_4_t_24_s_0",
+      "svg_idx": 4,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "234",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W × H",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "W × H"
+    },
+    {
+      "id": "svg_4_t_25_s_0",
+      "svg_idx": 4,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "445",
+        "y": "266",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "w  (volume)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "w (体)"
+    },
+    {
+      "id": "svg_4_t_26_s_0",
+      "svg_idx": 4,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "266",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W × H × D",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "W × H × D"
+    },
+    {
+      "id": "svg_4_t_27_s_0",
+      "svg_idx": 4,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "310",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "a 3D volume adds a depth stride",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "3D 体数据叠加深度跨距"
+    },
+    {
+      "id": "svg_4_t_28_s_0",
+      "svg_idx": 4,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "328",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "that leaps over whole 2D slices",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "一步跃过整张 2D 切片"
+    },
+    {
+      "id": "svg_4_t_29_s_0",
+      "svg_idx": 4,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "467.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Higher dimensions are just bigger strides leaping over bigger chunks of the tape.",
+      "keep_as_is": false,
+      "max_cjk_chars": 47,
+      "zh": "更高维度只是更大跨距，一步跳过纸带上更大一整段。"
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "66",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A warp of 32 reads fastest when its 32 threads hit 32 neighbouring slots.",
+      "keep_as_is": false,
+      "max_cjk_chars": 42,
+      "zh": "32 线程 Warp 命中 32 个相邻槽位时，读取最快。"
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "100",
+        "font-size": "15",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GOOD",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "优"
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "110",
+        "y": "100",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "threadIdx.x → columns (contiguous)",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "threadIdx.x → 列（连续）"
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90.0",
+        "y": "129.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130.0",
+        "y": "129.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "170.0",
+        "y": "129.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "210.0",
+        "y": "129.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250.0",
+        "y": "129.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "290.0",
+        "y": "129.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "30",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "30"
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330.0",
+        "y": "129.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "31",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "31"
+    },
+    {
+      "id": "svg_5_t_10_s_0",
+      "svg_idx": 5,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "128",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "warp",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Warp"
+    },
+    {
+      "id": "svg_5_t_11_s_0",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90.0",
+        "y": "179.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_5_t_12_s_0",
+      "svg_idx": 5,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130.0",
+        "y": "179.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_5_t_13_s_0",
+      "svg_idx": 5,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "170.0",
+        "y": "179.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_5_t_14_s_0",
+      "svg_idx": 5,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "210.0",
+        "y": "179.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_5_t_15_s_0",
+      "svg_idx": 5,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250.0",
+        "y": "179.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_5_t_16_s_0",
+      "svg_idx": 5,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "290.0",
+        "y": "179.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "30",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "30"
+    },
+    {
+      "id": "svg_5_t_17_s_0",
+      "svg_idx": 5,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330.0",
+        "y": "179.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "31",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "31"
+    },
+    {
+      "id": "svg_5_t_18_s_0",
+      "svg_idx": 5,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "130",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32 neighbours",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "32 相邻槽"
+    },
+    {
+      "id": "svg_5_t_19_s_0",
+      "svg_idx": 5,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "178",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "→ 1 transaction",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "→ 1 次事务"
+    },
+    {
+      "id": "svg_5_t_20_s_0",
+      "svg_idx": 5,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "620",
+        "y": "200",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "FAST ✓",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "极快 ✓"
+    },
+    {
+      "id": "svg_5_t_21_s_0",
+      "svg_idx": 5,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "254",
+        "font-size": "15",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BAD",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "差"
+    },
+    {
+      "id": "svg_5_t_22_s_0",
+      "svg_idx": 5,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "105",
+        "y": "254",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "threadIdx.x → rows (strided)",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "threadIdx.x → 行（跨步）"
+    },
+    {
+      "id": "svg_5_t_23_s_0",
+      "svg_idx": 5,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90.0",
+        "y": "283.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_5_t_24_s_0",
+      "svg_idx": 5,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130.0",
+        "y": "283.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_5_t_25_s_0",
+      "svg_idx": 5,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "170.0",
+        "y": "283.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_5_t_26_s_0",
+      "svg_idx": 5,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "210.0",
+        "y": "283.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_5_t_27_s_0",
+      "svg_idx": 5,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250.0",
+        "y": "283.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_5_t_28_s_0",
+      "svg_idx": 5,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "290.0",
+        "y": "283.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "30",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "30"
+    },
+    {
+      "id": "svg_5_t_29_s_0",
+      "svg_idx": 5,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330.0",
+        "y": "283.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "31",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "31"
+    },
+    {
+      "id": "svg_5_t_30_s_0",
+      "svg_idx": 5,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "282",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "warp",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Warp"
+    },
+    {
+      "id": "svg_5_t_31_s_0",
+      "svg_idx": 5,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "300",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32 scattered slots",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "32 零散槽"
+    },
+    {
+      "id": "svg_5_t_32_s_0",
+      "svg_idx": 5,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "348",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "→ 32 transactions",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "→ 32 次事务"
+    },
+    {
+      "id": "svg_5_t_33_s_0",
+      "svg_idx": 5,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "620",
+        "y": "372",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SLOW ✗",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "极慢 ✗"
+    },
+    {
+      "id": "svg_5_t_34_s_0",
+      "svg_idx": 5,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "421.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Map the fastest-changing index (threadIdx.x) to the most contiguous axis — the column.",
+      "keep_as_is": false,
+      "max_cjk_chars": 50,
+      "zh": "将变化最快的索引 (threadIdx.x) 映射到最连续的轴 — 列。"
+    },
+    {
+      "id": "svg_6_t_0_s_0",
+      "svg_idx": 6,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "70",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ONE FORMULA, TWO PAYOFFS",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "一条公式，双重回报"
+    },
+    {
+      "id": "svg_6_t_1_s_0",
+      "svg_idx": 6,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "120",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "RIGHT FORMULA",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "算对公式"
+    },
+    {
+      "id": "svg_6_t_2_s_0",
+      "svg_idx": 6,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "148",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block × size + seat",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "块号 × 块大小 + 座"
+    },
+    {
+      "id": "svg_6_t_3_s_0",
+      "svg_idx": 6,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "172",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "→ no collisions",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "→ 零撞车"
+    },
+    {
+      "id": "svg_6_t_4_s_0",
+      "svg_idx": 6,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "196",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CORRECT",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "正确"
+    },
+    {
+      "id": "svg_6_t_5_s_0",
+      "svg_idx": 6,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "120",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "RIGHT ORDER",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "排对顺序"
+    },
+    {
+      "id": "svg_6_t_6_s_0",
+      "svg_idx": 6,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "148",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "fast index on the",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "快变索引对齐"
+    },
+    {
+      "id": "svg_6_t_7_s_0",
+      "svg_idx": 6,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "168",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "contiguous axis → coalesced",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "连续轴 → 合并访存"
+    },
+    {
+      "id": "svg_6_t_8_s_0",
+      "svg_idx": 6,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "196",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "FAST",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "极速"
+    },
+    {
+      "id": "svg_6_t_9_s_0",
+      "svg_idx": 6,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "261.0",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The same little equation decides whether your code is correct AND whether it's quick.",
+      "keep_as_is": false,
+      "max_cjk_chars": 49,
+      "zh": "同一条小公式，同时决定代码对不对，以及跑得快不快。"
+    }
+  ]
+}

@@ -1,0 +1,3245 @@
+{
+  "chapter": 22,
+  "rel_path": "the-hardware-hierarchy/chapter-22.html",
+  "svg_count": 9,
+  "head_title": {
+    "src": "The Hardware Hierarchy - Chapter 22: Kernel launch overhead",
+    "zh": "硬件层次结构 - 第 22 章：Kernel 启动开销"
+  },
+  "nav_prev": {
+    "src": "← Chapter 21: Why RAM isn't visible to the GPU",
+    "zh": "← 第 21 章：为什么主机内存（RAM）对 GPU 不可见"
+  },
+  "nav_next": {
+    "src": "Chapter 23: What syncthreads\n            protects →",
+    "zh": "第 23 章：__syncthreads 究竟在保护什么 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE HARDWARE HIERARCHY — </span>Chapter 22",
+    "zh_html": "<span class=\"title-prefix\">硬件层次结构 — </span>第 22 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Kernel launch overhead - the hidden tax</span>",
+      "zh_html": "<span class=\"hl-pink\">Kernel 启动开销 — 隐形税</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*you don't send a cargo ship to deliver one letter*",
+      "zh_html": "*你不会派一艘远洋货轮去送一封信*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Launching work on a GPU is not free, and this surprises people because they think of it like calling\n                    a function. A normal function call in your code costs less than a nanosecond, a quick jump and you\n                    are running. Launching a piece of work on the GPU costs somewhere around <strong class=\"hl-red\">3 to\n                        10 microseconds</strong> before the first instruction even executes. That is roughly <strong class=\"hl-yellow\">five thousand times heavier</strong>. So if you fire up the GPU just to add\n                    two numbers, it's like dispatching a cargo ship to carry one letter across town. The ship is mighty,\n                    but the paperwork to launch it dwarfs the errand.",
+      "zh_html": "在 GPU 上启动一次任务并不是免费的，这常让不少人意外，因为大家下意识把它当成了普通函数调用。代码里调用一个普通函数只需不到 1 纳秒——一次轻巧的指令跳转，立刻开跑。而在 GPU 上启动一次核函数（Kernel），哪怕在第一条指令真正执行之前，就要先付出大约 <strong class=\"hl-red\">3 到 10 微秒</strong> 的开销。这足足重了大约 <strong class=\"hl-yellow\">5,000 倍</strong>。如果只是为了做两个数的加法就去发动 GPU，无异于调派一艘远洋货轮进城送一封信——货轮固然运力惊人，但出港前办手续的功夫早就把这趟差事本身衬得微不足道。"
+    },
+    {
+      "id": "block_3",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Why The Entry Fee Exists</span>",
+      "zh_html": "<span class=\"hl-blue\">这笔入场费从何而来</span>"
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with why that entry fee even exists. When you call a function on the CPU, the processor just\n                    jumps to another spot in its own memory and keeps going. <strong class=\"hl-green\">Instant.</strong>\n                    But launching GPU work is not a jump, it's a <strong class=\"hl-pink\">formal handoff between two\n                        separate processors</strong> that don't share memory, more like a request sent across a network\n                    than a local call. And that handoff has stages that cannot be skipped.",
+      "zh_html": "先看这笔入场费为什么必然存在。在 CPU 上调用函数时，处理器只需跳转到自家内存的另一个地址继续往下跑，<strong class=\"hl-green\">瞬间完成。</strong>但启动 GPU Kernel 根本不是一次跳转，而是<strong class=\"hl-pink\">两颗不共享内存的独立处理器之间的一次正式交接</strong>——它更像跨网络发出一份远程请求，而非本地函数调用。这场交接包含若干绝对跳不过的步骤。"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "First, the driver wakes up and validates the request, checking that the work dimensions you asked\n                    for are actually legal for this particular GPU. Second, it bundles all your arguments and\n                    configuration into a command package in CPU memory. Third, it pushes that package across the bridge\n                    to the GPU and <strong class=\"hl-yellow\">rings a doorbell</strong>, a signal that work is waiting.\n                    Fourth, the GPU's own command processor wakes, reads the package, reserves the registers and memory\n                    the work needs, and maps it onto its processing units. Only after all of that does the first thread\n                    actually run. Every one of those steps costs real time, and <strong class=\"hl-red\">none of it is the\n                        math you care about</strong>. It's all just the protocol of one processor formally asking\n                    another to do something.",
+      "zh_html": "第一步，驱动（Driver）被唤醒并校验请求，核对你指定的线程网格与线程块维度在当前这颗 GPU 上是否合法。第二步，驱动把你的所有参数和启动配置打包，写入主机内存的命令缓冲区（Command Buffer）中形成命令包。第三步，驱动把命令包跨过 PCIe 桥推给 GPU，并<strong class=\"hl-yellow\">敲响门铃（Doorbell）</strong>，通知对方有新活上门。第四步，GPU 自己的命令处理器苏醒过来，解析命令包，为任务预留所需的寄存器与显存资源，再把线程块调度映射到各个 SM 上。走完这一整套流程，第一个线程才终于跑出第一条指令。每一步都要耗费实打实的时间，而且<strong class=\"hl-red\">这里面没有一纳秒花在你真正关心的计算上</strong>——全都是一颗处理器正式委托另一颗处理器干活的通信协议成本。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> So the question that bothers people. If the GPU is sitting there idle\n                    and ready, why can't the CPU just poke it and say \"go\"? Why this whole ceremony? Because the two are\n                    genuinely separate machines with separate memory, and starting work across that boundary requires\n                    the protocol. NVIDIA has shaved this down over the years and built tools to amortize it, but the\n                    basic physics of one chip writing commands that a different chip must parse and schedule <strong class=\"hl-pink\">cannot be reduced to zero</strong>. Those few microseconds are the practical\n                    floor.",
+      "zh_html": "<span class=\"arrow\">↳</span> 很多人都会犯嘀咕：GPU 明明就闲在那儿随时待命，CPU 为什么不能直接戳它一下喊声“开干”，非要走这么繁琐的仪式？因为它们物理上就是两台内存隔离的独立机器，跨边界启动任务必须遵守这套调度协议。这些年 NVIDIA 一直在拼命削减启动延迟，也造了不少工具来均摊这笔开销，但“一颗芯片写命令、另一颗芯片解析并调度”这一底层物理过程<strong class=\"hl-pink\">不可能归零</strong>。那几微秒，就是现实中的硬地板。"
+    },
+    {
+      "id": "block_7",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The Consequence: Losing to a Single CPU Core</span>",
+      "zh_html": "<span class=\"hl-red\">直接后果：输给单个 CPU 核心</span>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the consequence that catches everyone, the GPU losing to a single CPU core. It feels impossible.\n                    The GPU has thousands of cores, the CPU has a handful, so surely on any task the GPU wins. But on a\n                    tiny task it loses badly, for three reasons.",
+      "zh_html": "于是就出现了让所有人大跌眼镜的一幕：GPU 在小任务上惨败给单个 CPU 核心。听起来简直违反直觉——GPU 坐拥几千个核心，CPU 只有区区几个，按理说无论什么活都该 GPU 碾压才对。但在微小任务上，GPU 会输得很彻底，背后有三条硬原因。"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "First, <strong class=\"hl-blue\">clock speed</strong>. A CPU core ticks much faster than a GPU core.\n                    For a job that's just a few steps done in sequence, the faster ticking finishes sooner, plain and\n                    simple. Second, the CPU is <strong class=\"hl-green\">built for exactly this</strong>. It's loaded\n                    with big caches and clever machinery that fast-tracks small sequential work, while a GPU core is\n                    lean and not designed to rush a single thread. Third, and decisively, the CPU <strong class=\"hl-pink\">pays no entry fee</strong>. It starts a tiny task in a fraction of a nanosecond.\n                    The GPU pays its multi-microsecond launch tax before doing anything.",
+      "zh_html": "第一，<strong class=\"hl-blue\">主频差距</strong>。CPU 单核的时钟频率远高于 GPU 核心；遇到只需串联走几步的小活，表走得更快的那个自然先撞线，道理再简单不过。第二，CPU <strong class=\"hl-green\">天生就是干这个的</strong>。它塞满了大缓存和精密的推测执行部件，专攻小规模串行任务加速；而 GPU 核心极其精简，本就没打算替单个线程抢跑。第三，也是决定性的一击：CPU <strong class=\"hl-pink\">不交入场费</strong>。它启动一个小任务只需零点几纳秒，而 GPU 还没动工就先被扣掉了好几微秒的启动税。"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So for any job small enough that the actual work is smaller than the launch tax, the CPU wins by\n                    default. The rough rule people use is that GPU work should run for at least about <strong class=\"hl-yellow\">a millisecond</strong> to be worth launching at all. Anything in the\n                    microsecond range and the tax eats you alive.",
+      "zh_html": "因此，只要任务小到实际计算耗时还抵不上这笔启动税，CPU 就不战而胜。工程界有一条粗略的经验红线：一次 GPU Kernel 至少要跑满大约 <strong class=\"hl-yellow\">1 毫秒</strong>，才配得上这趟启动开销。凡是落在微秒量级的碎活，启动税会把你生吞活剥。"
+    },
+    {
+      "id": "block_11",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">Scale: The Only Real Defense</span>",
+      "zh_html": "<span class=\"hl-green\">规模：唯一治本的解药</span>"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The cleanest way to feel this is to imagine scaling the workload up. The launch tax is a fixed cost,\n                    say a few microseconds, paid no matter what. Now picture a slider for problem size. At two elements,\n                    the math takes a sliver of a nanosecond, so the runtime is essentially all tax, the GPU spends\n                    practically all its time on overhead, <strong class=\"hl-red\">a total waste</strong>.",
+      "zh_html": "体会这一点的最好方式，是想象把工作规模一路拉大。启动税是一笔固定成本——不管活大活小，都得先交这几微秒。现在脑补一个控制问题规模的滑块：滑到 2 个元素时，真正做算术只花了零点几纳秒，总耗时几乎 100% 全是启动税，GPU 绝大部分时间都浪费在调度开销上，<strong class=\"hl-red\">纯属白忙活</strong>。"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Push the slider up to a few hundred thousand elements and the math now takes long enough that the\n                    fixed tax is a thin sliver, a few percent. Push it to tens of millions of elements and the tax\n                    becomes invisible, lost in a flood of compute. This is the whole truth in one image: <strong class=\"hl-blue\">the GPU is not universally fast, it's fast only when the problem is big enough\n                        to bury its entry fee</strong>. Scale is the only real defense against a fixed cost.",
+      "zh_html": "把滑块推到几十万个元素，算术耗时终于拉长，固定启动税缩水成一条细缝，只占几个百分点；再推到几千万个元素，启动税彻底隐形，被滚滚而来的算力洪流完全淹没。一句话道破真相：<strong class=\"hl-blue\">GPU 并不是在任何场景下都快，它只有在问题大到足以埋葬入场费时才快</strong>。面对固定成本，拉大规模是唯一治本的防御。"
+    },
+    {
+      "id": "block_14",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Dodging the Tax Directly</span>",
+      "zh_html": "<span class=\"hl-blue\">正面规避启动税的三板斧</span>"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But when you can't just make the problem bigger, there are ways to dodge the tax directly.",
+      "zh_html": "可要是你没法把问题规模强行变大，也有办法正面绕开或压缩这笔启动税。"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>1. Fusion:</strong> If you have three small pieces of work to do in a row, don't launch\n                    three separate times and pay the tax three times. Write <strong class=\"hl-green\">one combined piece\n                        of work</strong> that does all three steps in sequence, paying the tax once. And there's a bonus\n                    that goes beyond saving launches. Without fusion, the first step writes its result out to slow main\n                    memory, and the second step reads it back, paying that long round trip in between. Fused into one,\n                    the first step's result stays right there in the fast on-chip registers, and the next step grabs it\n                    instantly without ever touching slow memory. So <strong class=\"hl-pink\">fusion saves both the launch\n                        tax and the data round trips</strong> between steps. The catch is that a bigger fused piece of\n                    work needs more registers per thread, and if it needs too many, you spill into slow memory and lose\n                    what you gained. There is a limit to how much you can usefully cram together.",
+      "zh_html": "<strong>1. 算子融合（Fusion）：</strong>如果手头有三个连续的小步骤要执行，别傻傻地发三次 Kernel、交三次启动税。把它们合并成<strong class=\"hl-green\">一个融合后的大 Kernel</strong>，一口气做完三步，只交一次税。而且这还有一份额外红利，分量甚至不亚于省下启动次数：不融合时，第一步算完必须把中间结果写回慢速全局内存，第二步再读回来，白白多走一趟漫长往返；融合之后，第一步的结果直接留在极速的片上寄存器里，下一步原地顺手抓来就用，根本不碰慢速显存。因此，<strong class=\"hl-pink\">融合一举同时省下了启动税和步骤间的数据往返</strong>。代价也很明确：融得越大的 Kernel，单个线程吃掉的寄存器就越多；一旦超额，就会触发寄存器溢出（Register Spilling）掉进慢速内存，把赚来的收益全吐回去。所以能往一个 Kernel 里塞多少活，是有物理上限的。"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>2. Recording:</strong>\n In something like training a neural network, the same long chain of\n                    small operations runs over and over, thousands of times. Each time, the CPU walks the whole launch\n                    ceremony for every single operation, and the GPU often sits idle waiting for the CPU to dispatch the\n                    next one. The fix is to <strong class=\"hl-yellow\">record the entire chain once</strong> into a\n                    single reusable object. The CPU does all the validation and setup one time during recording,\n                    building a fixed plan. Then every later run just replays that plan with a single command, bypassing\n                    nearly all the per-operation CPU overhead, and the gaps between operations collapse so they run\n                    tightly packed. The speedup doesn't come from faster math, the math is identical, it comes from\n                    <strong class=\"hl-blue\">eliminating the repeated CPU launch work</strong>. The catch is that the\n                    recorded plan freezes the shapes and addresses, so if your problem size keeps changing every run,\n                    the recording breaks and you have to rebuild it, which is expensive.",
+      "zh_html": "<strong>2. 录制回放（Recording）：</strong>在神经网络训练这类场景里，同一条由大量小算子串成的长链要原封不动重复跑上成千上万遍。如果每次都让 CPU 给每个小算子重走一遍完整的启动仪式，GPU 往往会频频断粮，干等 CPU 派发下一条指令。解法是<strong class=\"hl-yellow\">把整条调用链一次性录制成可复用的执行图对象</strong>：CPU 只在录制阶段做一次参数校验与调度编排，固化出一份执行计划；此后每次运行只需一条命令就能整链回放，几乎彻底绕过逐个算子的 CPU 驱动开销，算子之间的空隙随之坍缩，紧密衔接执行。这份加速并非来自算术变快——计算本身一模一样——而是源于<strong class=\"hl-blue\">砍掉了重复的 CPU 启动调度工作</strong>。它的短板在于：录制好的计划会锁死张量形状与内存地址；如果每次运行的问题尺寸都在变，录制就会失效，被迫重新构建，代价不菲。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>3. GPU Launching its Own Work:</strong> Instead of finishing a piece of work, returning to\n                    the CPU, and having the CPU launch the next piece, the GPU can spawn its own follow-up work from\n                    inside itself, useful when the next step depends on data only known at runtime. This removes the\n                    trip back to the CPU. But it <strong class=\"hl-red\">does not make launching free</strong>. The GPU\n                    still has its own internal scheduling cost to start that work, and spawning many tiny pieces this\n                    way can actually be quite slow. It trades the CPU round trip for internal overhead, it doesn't erase\n                    the overhead.",
+      "zh_html": "<strong>3. GPU 自主发起任务：</strong>与其算完一步先返回 CPU、再由 CPU 启动下一步，GPU 也可以在自身内部直接派生后续任务，特别适合下一步该干什么必须等到运行时看到数据才能决定的动态场景。这确实省去了绕回 CPU 的往返，但<strong class=\"hl-red\">绝不意味着启动免费</strong>：GPU 内部照样要付出自己的硬件调度成本，用这种方式密集派生大量碎小任务反而可能非常慢。它只是用片内调度开销换掉了跨 CPU 往返，并没有把开销凭空抹除。"
+    },
+    {
+      "id": "block_19",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Launching GPU work is a formal cross-processor handoff that costs thousands of times more than a\n                        plain function call, a fixed entry fee paid before any math happens. That fee makes the GPU lose\n                        to a humble CPU core on small tasks, where the work is smaller than the tax.",
+      "zh_html": "启动 GPU Kernel 是一次跨处理器的正式交接，代价比普通函数调用高出数千倍——这是一笔在任何计算开始前就必须预付的固定入场费。正是这笔费用，让 GPU 在工作量小于启动税的小任务上输给一颗普通的 CPU 核心。"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The only true cure is <strong class=\"hl-pink\">scale</strong>, making the problem big enough to\n                        drown the fee. And where you can't, you fight it by fusing steps into one launch, recording\n                        repeated chains to replay cheaply, or letting the GPU launch its own follow-ups. The throughput\n                        of a GPU is enormous, but it is a heavy machine to start. You don't send it to deliver one\n                        letter. You send it when there is a mountain of mail.",
+      "zh_html": "真正治本的解药只有<strong class=\"hl-pink\">规模</strong>——把问题做大到足以彻底淹没入场费。如果规模受限，就靠三招见招拆招：把多步融合成单次启动、把重复长链录制下来廉价回放，或让 GPU 自主派生后续任务。GPU 的吞吐量固然惊人，但它是一台启动沉重的巨兽：别派它去送一封信，等邮件堆成山时再让它出动。"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "32",
+        "font-size": "17",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "LAUNCHING IS NOT A FUNCTION CALL",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "启动 Kernel ≠ 函数调用"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "242",
+        "font-size": "22",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "VS",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "VS"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "82",
+        "font-size": "13.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU FUNCTION CALL",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "CPU 函数调用"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "110",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "foo(a, b);",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "foo(a, b);"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "144",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "JUMP",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "跳转"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "206",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Run",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "执行"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "232",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "< 1 ns",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "< 1 ns"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "340",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A quick jump inside",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "同一处理器内的"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "358",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the same processor.",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "一次轻巧跳转。"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "82",
+        "font-size": "13.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU KERNEL LAUNCH",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "GPU Kernel 启动"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "110",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "kernel<<<grid, block>>>()",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "kernel<<<grid, block>>>()"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "142",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Many steps before the",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "首条指令运行前"
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "160",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "first instruction runs!",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "要走完重重步骤！"
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "220",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "~ 3 - 10 µs",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "~ 3–10 µs"
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "238",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(5000× heavier)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "（重 5000 倍）"
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "340",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Like sending a cargo ship",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "就像派一艘远洋货轮"
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "358",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "to carry one letter.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "去送一封信。"
+    },
+    {
+      "id": "svg_0_t_17_s_0",
+      "svg_idx": 0,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "424",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A GPU launch carries a fixed entry fee of ~3-10 microseconds.",
+      "keep_as_is": false,
+      "max_cjk_chars": 35,
+      "zh": "每次 GPU 启动都有约 3–10 微秒的固定入场费。"
+    },
+    {
+      "id": "svg_0_t_18_s_0",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "446",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Fire it for something tiny, and the fee is all you pay for.",
+      "keep_as_is": false,
+      "max_cjk_chars": 34,
+      "zh": "拿它跑微小任务，你几乎全在为入场费买单。"
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHY THE ENTRY FEE EXISTS: THE HANDOFF",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "入场费由来：跨芯片交接流程"
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "54",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Like one processor mailing a request across a network to another.",
+      "keep_as_is": false,
+      "max_cjk_chars": 38,
+      "zh": "更像一颗处理器跨网络向另一颗处理器发请求。"
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "77",
+        "y": "92",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU (Host)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "CPU（主机）"
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "77",
+        "y": "146",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU"
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "77",
+        "y": "232",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "System RAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "系统 RAM"
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "623",
+        "y": "92",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU (Device)",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "GPU（设备）"
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "623",
+        "y": "146",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "GPU"
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "623",
+        "y": "232",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "VRAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "VRAM"
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "108",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "188",
+        "y": "108",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Driver validates the request",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "驱动校验启动请求"
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "147",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "188",
+        "y": "147",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Build the command package",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "打包写入命令缓冲区"
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "186",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "188",
+        "y": "186",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Send over PCIe, ring doorbell",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "经 PCIe 发送并敲响门铃"
+    },
+    {
+      "id": "svg_1_t_14_s_0",
+      "svg_idx": 1,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "225",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_1_t_15_s_0",
+      "svg_idx": 1,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "188",
+        "y": "225",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU command processor wakes",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "GPU 命令处理器唤醒"
+    },
+    {
+      "id": "svg_1_t_16_s_0",
+      "svg_idx": 1,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "264",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_1_t_17_s_0",
+      "svg_idx": 1,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "188",
+        "y": "264",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reserve registers & memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "预留寄存器与显存"
+    },
+    {
+      "id": "svg_1_t_18_s_0",
+      "svg_idx": 1,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "303",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "6"
+    },
+    {
+      "id": "svg_1_t_19_s_0",
+      "svg_idx": 1,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "188",
+        "y": "303",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Map the work onto the SMs",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "将线程块映射到各 SM"
+    },
+    {
+      "id": "svg_1_t_20_s_0",
+      "svg_idx": 1,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "342",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "7",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "7"
+    },
+    {
+      "id": "svg_1_t_21_s_0",
+      "svg_idx": 1,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "188",
+        "y": "342",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "First thread finally executes",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "首个线程终于开始执行"
+    },
+    {
+      "id": "svg_1_t_22_s_0",
+      "svg_idx": 1,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "438",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Not a jump - it is a formal cross-processor handshake.",
+      "keep_as_is": false,
+      "max_cjk_chars": 31,
+      "zh": "这不是指令跳转，而是跨处理器的正式握手。"
+    },
+    {
+      "id": "svg_1_t_23_s_0",
+      "svg_idx": 1,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "460",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Every step costs real time, and none of it is your math.",
+      "keep_as_is": false,
+      "max_cjk_chars": 32,
+      "zh": "每一步都耗费真实时间，且全都不属于你的计算。"
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE BRIDGE IS THE BOTTLENECK",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "那座桥才是真正瓶颈"
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "64",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Inside GPU (on-die)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "GPU 内部（片上）"
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "88",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Superhighway",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "超级高速路"
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "110",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "> 1000 GB/s",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "> 1000 GB/s"
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "150",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The bridge is",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "这座桥比内部"
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "172",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "15 - 30×",
+      "keep_as_is": true,
+      "max_cjk_chars": 5,
+      "zh": "15 - 30×"
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "192",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "NARROWER",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "更窄！"
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "64",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "PCIe bridge (off-chip)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "PCIe 桥（片外）"
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "88",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Narrow Bridge",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "狭窄瓶颈桥"
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "110",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "~ 20 - 60 GB/s",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "~ 20–60 GB/s"
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "324",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Every byte that crosses the bridge is expensive.",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": "跨过这座桥的每一个字节都代价高昂。"
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "346",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "That narrow bridge, not the GPU, sets the real pace.",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "决定真实速度的是这座窄桥，而不是 GPU。"
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHY YOU CAN'T JUST USE THE FAST MEMORY",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "为什么不能直接全用最快内存"
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "80",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Low Latency (CPU RAM)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "低延迟（CPU RAM）"
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "102",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A Vending Machine",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "自动售货机"
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "120",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(1 snack at a time)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "（每次出 1 份）"
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "252",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Great for one person.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "一个人用很爽，"
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "270",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Hopeless for 10,000.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "一万人彻底崩溃。"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "404",
+        "y": "80",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "High Throughput (VRAM)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "高吞吐（VRAM）"
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "404",
+        "y": "102",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A Dump Truck",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "自卸卡车"
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "404",
+        "y": "120",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(10,000 snacks at once)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "（一次卸 10,000 份）"
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "176",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "VRAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "VRAM"
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "404",
+        "y": "252",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Slower to arrive,",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "到场稍慢，"
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "404",
+        "y": "270",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "but it feeds everyone.",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "但一次喂饱所有人。"
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "607",
+        "y": "84",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "KEY TAKEAWAY",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "核心结论"
+    },
+    {
+      "id": "svg_3_t_13_s_0",
+      "svg_idx": 3,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "607",
+        "y": "110",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "You can't build",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "你造不出"
+    },
+    {
+      "id": "svg_3_t_14_s_0",
+      "svg_idx": 3,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "607",
+        "y": "130",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "one memory that",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "同时兼具"
+    },
+    {
+      "id": "svg_3_t_15_s_0",
+      "svg_idx": 3,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "607",
+        "y": "150",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "is BOTH low",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "低延迟与"
+    },
+    {
+      "id": "svg_3_t_16_s_0",
+      "svg_idx": 3,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "607",
+        "y": "170",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "latency AND high",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "高吞吐的"
+    },
+    {
+      "id": "svg_3_t_17_s_0",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "607",
+        "y": "190",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "throughput.",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "单一内存。"
+    },
+    {
+      "id": "svg_3_t_18_s_0",
+      "svg_idx": 3,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "607",
+        "y": "226",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Physics says no.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "物理规律不允许。"
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHY THE GPU LOSES TO ONE CPU CORE ON SMALL WORK",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": "小任务上 GPU 为何输给单核 CPU"
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "80",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. CLOCK SPEED",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "1. 主频更高"
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "108",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU core clock",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "CPU 核心主频"
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "128",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": ">> GPU core clock",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ">> GPU 核心主频"
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "164",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Few steps?",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "只有几步？"
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "184",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU finishes sooner.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "CPU 率先跑完。"
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "98",
+        "y": "322",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU"
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "170",
+        "y": "322",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "GPU"
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "361",
+        "y": "80",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. ARCHITECTURE",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "2. 架构专攻"
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "272",
+        "y": "104",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU: big caches,",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "CPU：大缓存、"
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "292",
+        "y": "122",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "branch predictors,",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "分支预测器，"
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "292",
+        "y": "140",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "built for small,",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "专为小型串行"
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "292",
+        "y": "158",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "sequential work.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "任务优化。"
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "272",
+        "y": "190",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU: many cores,",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "GPU：海量核心，"
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "292",
+        "y": "208",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "lean per-core,",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "单核精简，"
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "292",
+        "y": "226",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "not built to rush",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "不擅长替单个"
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "292",
+        "y": "244",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "a single thread.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "线程抢跑。"
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "308",
+        "y": "280",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU CORE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "CPU 核心"
+    },
+    {
+      "id": "svg_4_t_18_s_0",
+      "svg_idx": 4,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "415",
+        "y": "300",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU CORE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "GPU 核心"
+    },
+    {
+      "id": "svg_4_t_19_s_0",
+      "svg_idx": 4,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "80",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3. ENTRY FEE",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "3. 启动税"
+    },
+    {
+      "id": "svg_4_t_20_s_0",
+      "svg_idx": 4,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "108",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU:  ~0 ns",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "CPU：~0 ns"
+    },
+    {
+      "id": "svg_4_t_21_s_0",
+      "svg_idx": 4,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "130",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU:  ~3-10 µs",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "GPU：~3–10 µs"
+    },
+    {
+      "id": "svg_4_t_22_s_0",
+      "svg_idx": 4,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "168",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "If work < fee,",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "若计算 < 启动税，"
+    },
+    {
+      "id": "svg_4_t_23_s_0",
+      "svg_idx": 4,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "188",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU wins by default.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "CPU 不战而胜。"
+    },
+    {
+      "id": "svg_4_t_24_s_0",
+      "svg_idx": 4,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "522",
+        "y": "335",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU"
+    },
+    {
+      "id": "svg_4_t_25_s_0",
+      "svg_idx": 4,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "634",
+        "y": "265",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "GPU"
+    },
+    {
+      "id": "svg_4_t_26_s_0",
+      "svg_idx": 4,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "422",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "RULE OF THUMB: GPU work should run for at least",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": "经验红线：GPU 任务至少要运行约"
+    },
+    {
+      "id": "svg_4_t_27_s_0",
+      "svg_idx": 4,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "444",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "~1 millisecond before it is worth launching at all.",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "1 毫秒以上，才值得专门启动一次。"
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE SCALE EFFECT: FIXED COST VS WORK SIZE",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": "规模效应：固定开销 vs. 任务规模"
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "66",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Time",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "耗时"
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "80",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(log)",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "(log)"
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "62",
+        "y": "114",
+        "font-size": "10",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 s",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1 s"
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "62",
+        "y": "182",
+        "font-size": "10",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 ms",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1 ms"
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "62",
+        "y": "250",
+        "font-size": "10",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 µs",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1 µs"
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "62",
+        "y": "318",
+        "font-size": "10",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 ns",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1 ns"
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "120",
+        "y": "366",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "270",
+        "y": "366",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1e5",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1e5"
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "410",
+        "y": "366",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1e7-1e8",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1e7-1e8"
+    },
+    {
+      "id": "svg_5_t_10_s_0",
+      "svg_idx": 5,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "120",
+        "y": "380",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "elements",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "个元素"
+    },
+    {
+      "id": "svg_5_t_11_s_0",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "270",
+        "y": "380",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(~100k)",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "(~10万)"
+    },
+    {
+      "id": "svg_5_t_12_s_0",
+      "svg_idx": 5,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "410",
+        "y": "380",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(10M-100M)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "(千万-亿)"
+    },
+    {
+      "id": "svg_5_t_13_s_0",
+      "svg_idx": 5,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "400",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Work Size  (more elements) →",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "任务规模（元素数量）→"
+    },
+    {
+      "id": "svg_5_t_14_s_0",
+      "svg_idx": 5,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "116",
+        "y": "100",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Total GPU Time",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "GPU 总耗时"
+    },
+    {
+      "id": "svg_5_t_15_s_0",
+      "svg_idx": 5,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "116",
+        "y": "118",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Launch Overhead (~5µs)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "启动开销 (~5µs)"
+    },
+    {
+      "id": "svg_5_t_16_s_0",
+      "svg_idx": 5,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "116",
+        "y": "136",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Actual Compute Time",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "实际计算耗时"
+    },
+    {
+      "id": "svg_5_t_17_s_0",
+      "svg_idx": 5,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "589",
+        "y": "116",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "KEY INSIGHT",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "核心洞察"
+    },
+    {
+      "id": "svg_5_t_18_s_0",
+      "svg_idx": 5,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "589",
+        "y": "146",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Launch cost is a",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "启动开销是"
+    },
+    {
+      "id": "svg_5_t_19_s_0",
+      "svg_idx": 5,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "589",
+        "y": "166",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "fixed tax. Make the",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "固定税。把任务"
+    },
+    {
+      "id": "svg_5_t_20_s_0",
+      "svg_idx": 5,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "589",
+        "y": "186",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "work big enough",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "做到足够大，"
+    },
+    {
+      "id": "svg_5_t_21_s_0",
+      "svg_idx": 5,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "589",
+        "y": "206",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "to bury the tax.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "才能埋葬它。"
+    },
+    {
+      "id": "svg_5_t_22_s_0",
+      "svg_idx": 5,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "589",
+        "y": "256",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Scale is the only",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "规模才是唯一"
+    },
+    {
+      "id": "svg_5_t_23_s_0",
+      "svg_idx": 5,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "589",
+        "y": "276",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "real cure.",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "治本解药。"
+    },
+    {
+      "id": "svg_6_t_0_s_0",
+      "svg_idx": 6,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "AVOID THE FEE - (A) FUSION",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "避税手段 — (A) 算子融合"
+    },
+    {
+      "id": "svg_6_t_1_s_0",
+      "svg_idx": 6,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "60",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Bad: 3 launches = 3x the tax",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "反例：3 次启动 = 3 倍税"
+    },
+    {
+      "id": "svg_6_t_2_s_0",
+      "svg_idx": 6,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "92",
+        "y": "90",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Step 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "步骤 1"
+    },
+    {
+      "id": "svg_6_t_3_s_0",
+      "svg_idx": 6,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "92",
+        "y": "106",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Launch",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "启动"
+    },
+    {
+      "id": "svg_6_t_4_s_0",
+      "svg_idx": 6,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "212",
+        "y": "90",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Step 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "步骤 2"
+    },
+    {
+      "id": "svg_6_t_5_s_0",
+      "svg_idx": 6,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "212",
+        "y": "106",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Launch",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "启动"
+    },
+    {
+      "id": "svg_6_t_6_s_0",
+      "svg_idx": 6,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "332",
+        "y": "90",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Step 3",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "步骤 3"
+    },
+    {
+      "id": "svg_6_t_7_s_0",
+      "svg_idx": 6,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "332",
+        "y": "106",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Launch",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "启动"
+    },
+    {
+      "id": "svg_6_t_8_s_0",
+      "svg_idx": 6,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "458",
+        "y": "89",
+        "font-size": "18",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3×"
+    },
+    {
+      "id": "svg_6_t_9_s_0",
+      "svg_idx": 6,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "458",
+        "y": "106",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "tax",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "税"
+    },
+    {
+      "id": "svg_6_t_10_s_0",
+      "svg_idx": 6,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "146",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Good: fuse them into one launch",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "正例：融合成单次启动"
+    },
+    {
+      "id": "svg_6_t_11_s_0",
+      "svg_idx": 6,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "222",
+        "y": "180",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Step 1  →  Step 2  →  Step 3",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "步骤 1 → 步骤 2 → 步骤 3"
+    },
+    {
+      "id": "svg_6_t_12_s_0",
+      "svg_idx": 6,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "222",
+        "y": "196",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(one launch)",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "（单次启动）"
+    },
+    {
+      "id": "svg_6_t_13_s_0",
+      "svg_idx": 6,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "177",
+        "font-size": "18",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1×"
+    },
+    {
+      "id": "svg_6_t_14_s_0",
+      "svg_idx": 6,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "194",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "tax",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "税"
+    },
+    {
+      "id": "svg_6_t_15_s_0",
+      "svg_idx": 6,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "238",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Bonus: it also skips the slow-memory round trip",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": "额外红利：同步省去慢速显存往返"
+    },
+    {
+      "id": "svg_6_t_16_s_0",
+      "svg_idx": 6,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "262",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Without fusion",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "未融合"
+    },
+    {
+      "id": "svg_6_t_17_s_0",
+      "svg_idx": 6,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "88",
+        "y": "291",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Step 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "步骤 1"
+    },
+    {
+      "id": "svg_6_t_18_s_0",
+      "svg_idx": 6,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "236",
+        "y": "291",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Step 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "步骤 2"
+    },
+    {
+      "id": "svg_6_t_19_s_0",
+      "svg_idx": 6,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "162",
+        "y": "282",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "global mem",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "全局内存"
+    },
+    {
+      "id": "svg_6_t_20_s_0",
+      "svg_idx": 6,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "162",
+        "y": "316",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(slow round trip)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "（慢速往返）"
+    },
+    {
+      "id": "svg_6_t_21_s_0",
+      "svg_idx": 6,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "262",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "With fusion",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "融合后"
+    },
+    {
+      "id": "svg_6_t_22_s_0",
+      "svg_idx": 6,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "291",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Step 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "步骤 1"
+    },
+    {
+      "id": "svg_6_t_23_s_0",
+      "svg_idx": 6,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "588",
+        "y": "291",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Step 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "步骤 2"
+    },
+    {
+      "id": "svg_6_t_24_s_0",
+      "svg_idx": 6,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "529",
+        "y": "316",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(stays on-chip, fast)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "（留在片上，极速）"
+    },
+    {
+      "id": "svg_6_t_25_s_0",
+      "svg_idx": 6,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "395.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Fuse to pay the tax once, and keep the data on-chip between steps.",
+      "keep_as_is": false,
+      "max_cjk_chars": 38,
+      "zh": "算子融合既只交一次启动税，又把中间数据留在片上。"
+    },
+    {
+      "id": "svg_7_t_0_s_0",
+      "svg_idx": 7,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE DATA DANCE (YOU CAN'T SKIP IT)",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "数据三步舞（无法跳过）"
+    },
+    {
+      "id": "svg_7_t_1_s_0",
+      "svg_idx": 7,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "96",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU"
+    },
+    {
+      "id": "svg_7_t_2_s_0",
+      "svg_idx": 7,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "120",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "System RAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "系统 RAM"
+    },
+    {
+      "id": "svg_7_t_3_s_0",
+      "svg_idx": 7,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "605",
+        "y": "96",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "GPU"
+    },
+    {
+      "id": "svg_7_t_4_s_0",
+      "svg_idx": 7,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "605",
+        "y": "120",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "VRAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "VRAM"
+    },
+    {
+      "id": "svg_7_t_5_s_0",
+      "svg_idx": 7,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "112",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1.  Copy In   (H → D)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "1. 拷入 (H → D)"
+    },
+    {
+      "id": "svg_7_t_6_s_0",
+      "svg_idx": 7,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "178",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2.  Compute   (on the GPU)",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "2. 计算（在 GPU 上）"
+    },
+    {
+      "id": "svg_7_t_7_s_0",
+      "svg_idx": 7,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "207",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "kernel runs",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "Kernel 执行"
+    },
+    {
+      "id": "svg_7_t_8_s_0",
+      "svg_idx": 7,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "244",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3.  Copy Out   (D → H)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "3. 拷出 (D → H)"
+    },
+    {
+      "id": "svg_7_t_9_s_0",
+      "svg_idx": 7,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "324",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Copy in, compute, copy out - and these run SERIALLY.",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "拷入、计算、拷出——三步严格串行。"
+    },
+    {
+      "id": "svg_7_t_10_s_0",
+      "svg_idx": 7,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "346",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "You cannot compute while the data is still copying.",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "数据尚未拷完时，GPU 无法开始计算。"
+    },
+    {
+      "id": "svg_8_t_0_s_0",
+      "svg_idx": 8,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE BOTTOM LINE",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "最终账本"
+    },
+    {
+      "id": "svg_8_t_1_s_0",
+      "svg_idx": 8,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "86",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Total Time  =  Launch Overhead  +  Transfer In",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": "总耗时 = 启动开销 + 数据拷入"
+    },
+    {
+      "id": "svg_8_t_2_s_0",
+      "svg_idx": 8,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "388",
+        "y": "110",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "+  Compute Time  +  Transfer Out",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "+ 计算耗时 + 结果拷出"
+    },
+    {
+      "id": "svg_8_t_3_s_0",
+      "svg_idx": 8,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "162",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The GPU wins only when:",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "GPU 胜出的唯一条件："
+    },
+    {
+      "id": "svg_8_t_4_s_0",
+      "svg_idx": 8,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "192",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Compute Time   >>   (Launch + Transfer In + Transfer Out)",
+      "keep_as_is": false,
+      "max_cjk_chars": 33,
+      "zh": "计算耗时 >> (启动 + 拷入 + 拷出)"
+    },
+    {
+      "id": "svg_8_t_5_s_0",
+      "svg_idx": 8,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "224",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "High Math-to-Bytes   OR   Good Overlap   OR   Big Problem Size",
+      "keep_as_is": false,
+      "max_cjk_chars": 36,
+      "zh": "高算术字节比 或 良好重叠 或 庞大任务规模"
+    },
+    {
+      "id": "svg_8_t_6_s_0",
+      "svg_idx": 8,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "273.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "If compute can't dwarf the overhead, the work belongs on the CPU.",
+      "keep_as_is": false,
+      "max_cjk_chars": 38,
+      "zh": "若计算无法压倒开销，这活就该留在 CPU 上跑。"
+    }
+  ]
+}

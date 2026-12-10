@@ -1,0 +1,2708 @@
+{
+  "chapter": 19,
+  "rel_path": "the-hardware-hierarchy/chapter-19.html",
+  "svg_count": 7,
+  "head_title": {
+    "src": "The Hardware Hierarchy - Chapter 19: Why threads group into blocks",
+    "zh": "硬件层次结构 - 第 19 章：为什么线程要分组为线程块（Block）"
+  },
+  "nav_prev": {
+    "src": "← Chapter 18: Why thread indexing exists",
+    "zh": "← 第 18 章：为什么需要线程索引"
+  },
+  "nav_next": {
+    "src": "Chapter 20: Why shared memory is fast →",
+    "zh": "第 20 章：为什么共享内存如此之快 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE HARDWARE HIERARCHY — </span>Chapter 19",
+    "zh_html": "<span class=\"title-prefix\">硬件层次结构 — </span>第 19 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Why threads group into blocks</span>",
+      "zh_html": "<span class=\"hl-pink\">为什么线程要分组为线程块（Block）</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*closeness is speed, and waiting can freeze the machine*",
+      "zh_html": "*距离近即速度，而等待可能锁死整台机器*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU has thousands of threads, and you would think the natural thing is to tell them all to pause at a line and wait for each other, the way you sync any group of workers. On a GPU, <strong class=\"hl-red\">you cannot do that</strong>. There is no way to make every thread in a launch stop and wait at a global barrier, and the reason why is one of the most beautiful constraints in all of hardware. It comes down to two ideas: that <strong class=\"hl-yellow\">closeness is speed</strong>, and that <strong class=\"hl-pink\">waiting can freeze the whole machine</strong>.",
+      "zh_html": "GPU 上跑着成千上万个线程，你很自然地会想：能不能让它们都在某一行代码前停下来彼此等一等，就像同步任何一群工人那样？在 GPU 上，<strong class=\"hl-red\">你做不到</strong>。你无法让一次启动（Launch）里的所有线程停在一个全局屏障（Global Barrier）前互相等待，背后的原因正是硬件世界里最精妙的物理约束之一。归根结底就两条：<strong class=\"hl-yellow\">距离近就是速度</strong>，以及<strong class=\"hl-pink\">等待可能把整台机器冻死</strong>。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Start with a distinction people blur constantly, because everything else depends on it. A block and an SM are not the same thing.",
+      "zh_html": "<span class=\"arrow\">↳</span> 先厘清一个大家天天混为一谈的区别，因为后面的一切推导都建立在它之上：线程块（Block）和 SM 并不是一回事。"
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A <strong class=\"hl-yellow\">block</strong> is software, just a number you pick in your code, a team of say 256 threads. You fully control it. An <strong class=\"hl-blue\">SM</strong> (Streaming Multiprocessor) is hardware, an actual physical room etched into the silicon with real math cores, real wires, and a real slab of fast memory inside it. You cannot change it, NVIDIA built it into the chip. So a block is <strong class=\"hl-green\">a paper plan</strong>, and an SM is <strong class=\"hl-pink\">the building the plan runs in</strong>.",
+      "zh_html": "<strong class=\"hl-yellow\">线程块（Block）</strong>是软件概念，只是你在代码里选定的一个逻辑分组——比如一支由 256 个线程组成的小队，完全由你掌控。<strong class=\"hl-blue\">SM（流式多处理器）</strong>则是硬件实体，是刻在硅片上的一间真实物理房间，里面装着货真价实的计算核心、金属走线和一块高速内存；你改不了它，那是 NVIDIA 造芯片时就焊死在里面的。所以，Block 是<strong class=\"hl-green\">纸面计划</strong>，SM 则是<strong class=\"hl-pink\">执行这份计划的实体大楼</strong>。"
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Question 1: Why bundle threads into blocks at all?</span>",
+      "zh_html": "<span class=\"hl-blue\">问题 1：为什么要把线程打包成 Block？</span>"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Why not just launch a million fully independent threads and let the hardware sort them out? Because <strong class=\"hl-red\">independence is expensive in silicon</strong>. Every thread needs its own little scheduler.",
+      "zh_html": "为什么不直接启动一百万个完全独立的线程，让硬件自己去调度？因为<strong class=\"hl-red\">独立性在硅片上极其昂贵</strong>——每个独立线程都得配一个专属的小调度器。"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A million independent threads would need a million little schedulers and a million separate pieces of <strong class=\"hl-yellow\">state-tracking hardware</strong> just to keep them straight. All of that management machinery would eat the chip, leaving <strong class=\"hl-pink\">no room for the math units</strong> that are the whole point.",
+      "zh_html": "一百万个独立线程，就意味着一百万个小调度器，再加上一百万套独立的<strong class=\"hl-yellow\">状态追踪硬件</strong>，光是为了理顺它们的执行顺序。这套庞大的管理机构会把整块芯片吃得一干二净，<strong class=\"hl-pink\">根本留不出面积给真正干活的计算单元</strong>。"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the block is the compromise. You pin a team of threads to <strong class=\"hl-blue\">one physical room</strong> (the SM), and now a single scheduler manages the whole team and they share one pool of resources. The management stays cheap, and <strong class=\"hl-green\">the silicon stays mostly math</strong>.",
+      "zh_html": "于是，Block 成了必然的折中方案。你把一整队线程钉死在<strong class=\"hl-blue\">同一间物理房间</strong>（即同一个 SM）里，这样只需一套调度器就能统管全队，大家共用同一池子硬件资源。管理开销压低了，<strong class=\"hl-green\">硅片面积才能绝大部分留给算术运算</strong>。"
+    },
+    {
+      "id": "block_9",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Question 2: Why must a block stay on one SM?</span>",
+      "zh_html": "<span class=\"hl-yellow\">问题 2：为什么一个 Block 必须完整落在单个 SM 上？</span>"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This is where closeness enters. Why can't half of a block run in one room and half in another? Because the <strong class=\"hl-yellow\">fast scratchpad memory</strong> the team shares is physically inside the SM. It's a tiny slab of ultra-fast memory sitting <strong class=\"hl-green\">millimeters from the cores</strong>, reachable through short local wires.",
+      "zh_html": "这里就轮到“物理距离”登场了。为什么不能把一个 Block 劈成两半，一半跑在这间房、一半跑在另一间房？因为小队共享的那块<strong class=\"hl-yellow\">高速片上暂存器（Scratchpad）</strong>在物理上就长在 SM 内部——它是一小块紧贴着计算核心的超快内存，距离核心只有<strong class=\"hl-green\">几毫米之遥</strong>，靠极短的局部导线就能直连。"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "If you split a block across two SMs, half the threads would have to reach <strong class=\"hl-red\">all the way across the chip</strong> to touch that shared scratchpad, which would be no faster than going to slow main memory. The entire speed advantage of sharing would <strong class=\"hl-pink\">vanish</strong>.",
+      "zh_html": "如果你把一个 Block 拆到两个 SM 上，另一半线程就得<strong class=\"hl-red\">横跨大半块芯片</strong>去够那块共享暂存器，这一趟的开销跟去访问缓慢的主存没什么两样。共享数据原本带来的速度优势会<strong class=\"hl-pink\">荡然无存</strong>。"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> So the rule is absolute: a block lands whole on one SM, so every thread in it can hit the shared scratchpad through local wires. <strong class=\"hl-pink\">This is locality, and locality is speed.</strong>",
+      "zh_html": "<span class=\"arrow\">↳</span> 因此铁律不容商量：一个 Block 必须完整落在单个 SM 上，确保队里每个线程都能通过局部短线直达共享暂存器。<strong class=\"hl-pink\">这就是局域性（Locality），而局域性就是速度。</strong>"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the same logic explains why the in-block sync you <em>do</em> have only works inside a block. When you tell a block's threads to all wait for each other, that works because they are all <strong class=\"hl-green\">in the same room</strong>, and the signal travels through <strong class=\"hl-blue\">fast local wires</strong>. One bell in one room, everyone hears it instantly.",
+      "zh_html": "同样的道理，也解释了为什么你<em>确实</em>拥有的块内同步机制只能在单个 Block 内部生效。当你命令一个 Block 里的所有线程彼此等待时，这之所以行得通，是因为它们全都待在<strong class=\"hl-green\">同一间房里</strong>，同步信号走的是<strong class=\"hl-blue\">高速局部导线</strong>——一间屋子里摇响一只铃铛，所有人瞬间就能听见。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Try to ring that bell across the whole factory, across dozens of separate SMs, and the signal has to crawl over the <strong class=\"hl-red\">slow global buses</strong> connecting them. By the time it reached everyone, you would have spent as long as a slow memory access. The barrier was supposed to be fast, and <strong class=\"hl-yellow\">distance destroyed it</strong>.",
+      "zh_html": "但要是想让这只铃铛响彻整座工厂、传遍几十个彼此独立的 SM，信号就不得不沿着连接它们的<strong class=\"hl-red\">慢速全局总线</strong>一路爬行。等信号终于传到每个人耳边，花掉的时间早就赶上一次慢速访存了。屏障本该快如闪电，<strong class=\"hl-yellow\">物理距离却彻底毁了它</strong>。"
+    },
+    {
+      "id": "block_15",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The Deep One: The Grid-Wide Deadlock</span>",
+      "zh_html": "<span class=\"hl-red\">更深层的原因：全网格死锁（Grid-Wide Deadlock）</span>"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Why can't you just have a grid-wide barrier where every block in the launch waits for every other block? Because not all your blocks are actually running at the same time. You might launch a million threads, but the chip can only hold a fraction of them at once. So the hardware runs them in <strong class=\"hl-blue\">waves</strong>.",
+      "zh_html": "为什么不能干脆提供一个全网格（Grid）级别的屏障，让这次启动里的每个 Block 都等其他所有 Block？因为你的所有 Block 根本不是同时在跑。你可能一口气启动了一百万个线程，但芯片同一时刻只能装下其中一小部分，所以硬件只能分<strong class=\"hl-blue\">波次（Waves）</strong>执行。"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The first wave fills the SMs, the rest wait in a queue for room to open up. Now imagine the running wave hits a grid-wide barrier and stops, waiting for all the other blocks to arrive. But the other blocks are stuck in the queue, and they can't start until the running wave finishes and frees up the SMs.",
+      "zh_html": "第一波 Block 塞满所有 SM，剩下的全在队列里排着队，等前面的腾出空位。现在设想一下：正在跑的这一波撞上了一个全网格屏障，全部停在原地，等所有其他 Block 赶到。可其他 Block 还死死卡在队列里，它们必须等正在跑的这一波彻底结束、释放出 SM，才能上场。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "↳ The Circular Wait:",
+      "zh_html": "↳ 循环等待："
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [
+        "hl-yellow"
+      ],
+      "src_html": "The running wave waits for the queued blocks. The queued blocks wait for the running wave.",
+      "zh_html": "正在运行的波次等着排队中的 Block；排队中的 Block 又等着正在运行的波次释放房间。"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Each is waiting for the other. The machine freezes forever. This is a circular wait, the textbook recipe for deadlock.",
+      "zh_html": "双方互相死等，机器就此永久冻结。这就是教科书级别的死锁配方——循环等待。"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the obvious fix doesn't work either. Why not just pause the running wave, swap in a waiting block, let it reach the barrier, and swap back? Because a GPU <strong class=\"hl-red\">cannot cheaply pause a block partway through</strong>.",
+      "zh_html": "那最直观的补救办法行不行？干脆把正在跑的这一波暂停、换出，把排队里的 Block 换进来跑完到屏障，再换回去？行不通。因为 GPU <strong class=\"hl-red\">无法以低成本在中途暂停一个 Block</strong>。"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A block holds its <strong class=\"hl-blue\">registers and scratchpad</strong> on the SM until it completely finishes, and there is no mechanism to yank it out mid-flight. Doing so would mean dumping all its registers out to slow main memory and reloading them later, which is exactly the expensive, <strong class=\"hl-pink\">locality-destroying</strong> thing the GPU is designed to avoid. So unlike a CPU, which casually pauses and resumes tasks all day, a GPU <strong class=\"hl-yellow\">commits an SM to a block until that block is done</strong>. No take-backs.",
+      "zh_html": "一个 Block 一旦进驻 SM，就会一直霸占着自己的<strong class=\"hl-blue\">寄存器和片上暂存器</strong>直到彻底跑完，硬件根本没有把它中途拽出来的机制。硬要这么干，就得把它的全部寄存器状态转储到缓慢的主存，之后再重新加载回来——这恰恰是 GPU 极力规避、代价高昂且<strong class=\"hl-pink\">彻底摧毁局域性</strong>的操作。所以，不像 CPU 那样整天随手暂停又恢复任务，GPU 一旦<strong class=\"hl-yellow\">把一个 SM 承诺给某个 Block，就会坚持到它彻底完工</strong>——绝不反悔。"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The rule emerges from physics, not from laziness. You cannot sync the whole grid because the blocks waiting in the queue can never reach the barrier while the running blocks are stuck waiting for them.",
+      "zh_html": "<span class=\"arrow\">↳</span> 这条规则源于物理规律，而非硬件偷懒。你之所以无法同步整个 Grid，是因为还在队列里排队的 Block 永远不可能抵达屏障——只要正在运行的 Block 还死死占着 SM 等它们。"
+    },
+    {
+      "id": "block_24",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Exception That Proves The Rule</span>",
+      "zh_html": "<span class=\"hl-green\">印证铁律的例外</span>"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is a clever exception that actually proves the rule rather than breaking it. There is a way to sync across blocks, but it comes with a hard condition: <strong class=\"hl-yellow\">you may only launch as many blocks as can physically fit on the chip at the same time.</strong>",
+      "zh_html": "倒是有个巧妙的例外，非但没有打破这条铁律，反而从反面印证了它。跨 Block 同步其实是有办法实现的，但必须满足一个硬性前提：<strong class=\"hl-yellow\">你启动的 Block 总数，绝对不能超过芯片同一时刻在物理上能装下的上限。</strong>"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "In other words, you are forced to launch exactly one wave, with no queue behind it. And once there is no queue, there is no circular wait, because every block is already resident on an SM, alive and able to reach the barrier. The deadlock vanishes, not by some trick, but because the dangerous situation—blocks stuck waiting outside—was eliminated by design. It is a strict confirmation of the principle: grid-wide sync is only safe when every participant fits in physical space at once.",
+      "zh_html": "换句话说，你被迫只能启动恰好一波，身后不留任何排队队列。一旦没有了队列，循环等待也就不复存在——因为每个 Block 都已经常驻在某个 SM 上，鲜活运行着，随时能抵达屏障。死锁之所以消失，不是靠什么魔法，而是从设计源头上彻底消除了那个危险局面（有 Block 被堵在门外进不来）。这正是对底层原则最严格的印证：只有当所有参与者能同时装进物理空间时，全网格同步才是安全的。"
+    },
+    {
+      "id": "block_27",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A block is your software team, an SM is the physical room it runs in, and the block lands whole on one room so its threads can share fast local memory through short wires.",
+      "zh_html": "Block 是你代码里的软件小队，SM 是芯片上供它运行的物理房间；每个 Block 必须完整落在单个房间里，队内线程才能通过极短的局部导线共享高速片上内存。"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That same locality is why in-block sync is quick and why cross-chip sync would be slow. And grid-wide waiting is impossible in general because the chip runs work in waves, and a running wave waiting on a queued wave that can't start is a frozen circular wait.",
+      "zh_html": "正是同样的物理局域性，让块内同步快如闪电，也让跨芯片同步慢如蜗牛。至于全网格等待，它在一般情况下根本行不通——因为芯片是按波次跑任务的，让正在跑的波次去等根本上不了场的排队波次，只会酿成永久冻结的循环等待。"
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The GPU didn't forget to add a global barrier.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">It refused to, because the physics of closeness and the trap of waiting leave no other choice.</span>",
+      "zh_html": "GPU 并不是忘了做全局屏障。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">它是刻意拒绝——因为距离的物理定律与等待的死锁陷阱，根本不留别的余地。</span>"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "338",
+        "y": "235",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "vs",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "vs"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "92",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK  (software)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "Block（软件）"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "118",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "you choose it in code",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "由你在代码中指定"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "137",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "a team of threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "一支线程小队"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "60",
+        "y": "156",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(e.g. 256 threads)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "（如 256 个线程）"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "78",
+        "y": "202",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 0"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "138",
+        "y": "202",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 1"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "262",
+        "y": "202",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread 255",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "线程 255"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "222",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "56",
+        "y": "288",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• abstract / logical",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "• 抽象 / 逻辑分组"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "56",
+        "y": "308",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• paper plan",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "• 纸面计划"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "56",
+        "y": "328",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• fully under your control",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "• 完全由你掌控"
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "520",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM  (streaming multiprocessor)",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "SM（流式多处理器）"
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "520",
+        "y": "112",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "built into the chip — a physical room on silicon",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": "焊死在芯片上——硅片上的物理房间"
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "144",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "SM"
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "162",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "schedulers",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "调度器"
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "196",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "math cores (ALUs)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "计算核心 (ALU)"
+    },
+    {
+      "id": "svg_0_t_17_s_0",
+      "svg_idx": 0,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "516",
+        "y": "262",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "registers + shared memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "寄存器 + 共享内存"
+    },
+    {
+      "id": "svg_0_t_18_s_0",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "516",
+        "y": "278",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(scratchpad)",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "（片上暂存器）"
+    },
+    {
+      "id": "svg_0_t_19_s_0",
+      "svg_idx": 0,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "640",
+        "y": "172",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "real wires",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "真实走线"
+    },
+    {
+      "id": "svg_0_t_20_s_0",
+      "svg_idx": 0,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "640",
+        "y": "210",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "real cores",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "真实核心"
+    },
+    {
+      "id": "svg_0_t_21_s_0",
+      "svg_idx": 0,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "640",
+        "y": "262",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "real memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "真实内存"
+    },
+    {
+      "id": "svg_0_t_22_s_0",
+      "svg_idx": 0,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "314",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• physical & fixed",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "• 物理实体且固定"
+    },
+    {
+      "id": "svg_0_t_23_s_0",
+      "svg_idx": 0,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "333",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• you cannot change it",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "• 你无法更改"
+    },
+    {
+      "id": "svg_0_t_24_s_0",
+      "svg_idx": 0,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "352",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• h/w resource, with limits",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "• 硬件资源，有上限"
+    },
+    {
+      "id": "svg_0_t_25_s_0",
+      "svg_idx": 0,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "416",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK = the software team (plan you write).  SM = the physical room (chip builds).",
+      "keep_as_is": false,
+      "max_cjk_chars": 48,
+      "zh": "Block = 软件小队（你写的计划）。SM = 物理房间（芯片内置）。"
+    },
+    {
+      "id": "svg_0_t_26_s_0",
+      "svg_idx": 0,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "438",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A block always lands WHOLE on one SM.",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "一个 Block 永远完整落在单个 SM 上。"
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BAD — independence is expensive",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "差 — 独立管理太昂贵"
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "198",
+        "y": "128",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "51",
+        "y": "171",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "S",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "S"
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "81",
+        "y": "171",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "S",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "S"
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "111",
+        "y": "171",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "S",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "S"
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "141",
+        "y": "171",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "S",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "S"
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "171",
+        "y": "171",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "S",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "S"
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "171",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "200",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "millions of schedulers!",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "上百万个调度器！"
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "234",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "management overhead",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "管理开销巨大"
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "252",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(eats the silicon)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "（吃光硅片面积）"
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "297",
+        "font-size": "13",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "little room left for math cores",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "计算核心所剩无几"
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GOOD — bundle into blocks",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "好 — 打包成 Block"
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "162",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Block 0"
+    },
+    {
+      "id": "svg_1_t_14_s_0",
+      "svg_idx": 1,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "162",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Block 1"
+    },
+    {
+      "id": "svg_1_t_15_s_0",
+      "svg_idx": 1,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "630",
+        "y": "162",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block N",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Block N"
+    },
+    {
+      "id": "svg_1_t_16_s_0",
+      "svg_idx": 1,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "134",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_1_t_17_s_0",
+      "svg_idx": 1,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "205",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "S",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "S"
+    },
+    {
+      "id": "svg_1_t_18_s_0",
+      "svg_idx": 1,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "205",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "S",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "S"
+    },
+    {
+      "id": "svg_1_t_19_s_0",
+      "svg_idx": 1,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "630",
+        "y": "205",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "S",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "S"
+    },
+    {
+      "id": "svg_1_t_20_s_0",
+      "svg_idx": 1,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "535",
+        "y": "258",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "MORE silicon for",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "更多硅片留给"
+    },
+    {
+      "id": "svg_1_t_21_s_0",
+      "svg_idx": 1,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "535",
+        "y": "278",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the math cores",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "计算核心"
+    },
+    {
+      "id": "svg_1_t_22_s_0",
+      "svg_idx": 1,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "415.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Blocks keep the management cheap — so the silicon stays for computation.",
+      "keep_as_is": false,
+      "max_cjk_chars": 42,
+      "zh": "用 Block 压低管理成本——把硅片留给真正算术。"
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BAD — split across SMs",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "差 — 跨 SM 拆分"
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "105.0",
+        "y": "128",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 0"
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "105.0",
+        "y": "144",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "scratchpad",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "暂存器"
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "105.0",
+        "y": "196",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "cores",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "核心"
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "255.0",
+        "y": "128",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 1"
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "255.0",
+        "y": "144",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "scratchpad",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "暂存器"
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "255.0",
+        "y": "196",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "cores",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "核心"
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "248",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "long global bus  (SLOW!)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "长全局总线（极慢！）"
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "280",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "cross-chip access = as slow",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "跨芯片访存 = 慢得像"
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "298",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "as going to main memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "直接去访问主存"
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GOOD — whole block on one SM",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "好 — 整个 Block 落单 SM"
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530.0",
+        "y": "168",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM k",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM k"
+    },
+    {
+      "id": "svg_2_t_12_s_0",
+      "svg_idx": 2,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530.0",
+        "y": "184",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "scratchpad",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "暂存器"
+    },
+    {
+      "id": "svg_2_t_13_s_0",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530.0",
+        "y": "236",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "cores",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "核心"
+    },
+    {
+      "id": "svg_2_t_14_s_0",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "286",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "short local wires  (FAST!)",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "局部短导线（极快！）"
+    },
+    {
+      "id": "svg_2_t_15_s_0",
+      "svg_idx": 2,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "306",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "all threads share fast memory through local wires",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": "全队线程通过局部短线共享高速内存"
+    },
+    {
+      "id": "svg_2_t_16_s_0",
+      "svg_idx": 2,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "411.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A block must live entirely on one SM to use the fast shared memory.",
+      "keep_as_is": false,
+      "max_cjk_chars": 39,
+      "zh": "Block 必须完整落在单个 SM 上，才能用上高速共享内存。"
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "92",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "IN-BLOCK SYNC  (fast)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "块内同步（快）"
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "168",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "shared memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "共享内存"
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "252",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "short local wires",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "局部短导线"
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "312",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "one bell in one room →",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "一间屋子摇一只铃 →"
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "330",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "everyone hears instantly",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "所有人瞬间听见"
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "92",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GRID-WIDE SYNC  (slow)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "全网格同步（慢）"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "188",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 0"
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "500",
+        "y": "188",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 1"
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "630",
+        "y": "188",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM N",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM N"
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "545",
+        "y": "150",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "250",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "global bus  (long wires)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "全局总线（长导线）"
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "312",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "bell across the whole factory →",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "铃声要传遍整座工厂 →"
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "330",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "signal crawls, very slow",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "信号慢爬，极耗时"
+    },
+    {
+      "id": "svg_3_t_13_s_0",
+      "svg_idx": 3,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "411.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Barriers inside a block are fast. Barriers across the chip are slow.",
+      "keep_as_is": false,
+      "max_cjk_chars": 39,
+      "zh": "块内屏障很快；跨芯片的全局屏障极慢。"
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "88",
+        "font-size": "14",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE SITUATION",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "当前局面"
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "48",
+        "y": "112",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• you launch a huge grid",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "• 你启动了一个超大 Grid"
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "48",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• the chip runs only a few blocks at a time",
+      "keep_as_is": false,
+      "max_cjk_chars": 25,
+      "zh": "• 芯片每次只能同时跑一小批 Block"
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "48",
+        "y": "152",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• the extra blocks wait in a queue",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "• 多余的 Block 在队列里排队"
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "120",
+        "y": "196",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "RUNNING WAVE",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "运行波次"
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "120",
+        "y": "212",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(blocks on SMs)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "（占着 SM）"
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "80",
+        "y": "240",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 0"
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "80",
+        "y": "256",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B0"
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "155",
+        "y": "240",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 1"
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "155",
+        "y": "256",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B1"
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "120",
+        "y": "286",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "stopped at the barrier",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "停在屏障前原地等待"
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "120",
+        "y": "318",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "waiting for ALL blocks",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "死等所有 Block 抵达"
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "196",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "QUEUED WAVE",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "排队波次"
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "212",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(waiting to run)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "（等待上场）"
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "441",
+        "y": "246",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B2"
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "489",
+        "y": "246",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B3"
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "537",
+        "y": "246",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B4"
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "580",
+        "y": "244",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_4_t_18_s_0",
+      "svg_idx": 4,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "286",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "waiting for the SMs",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "死等 SM 腾出空位"
+    },
+    {
+      "id": "svg_4_t_19_s_0",
+      "svg_idx": 4,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "304",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "to become free",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "才能开始运行"
+    },
+    {
+      "id": "svg_4_t_20_s_0",
+      "svg_idx": 4,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "305",
+        "y": "240",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CIRCULAR WAIT",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "循环等待"
+    },
+    {
+      "id": "svg_4_t_21_s_0",
+      "svg_idx": 4,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "305",
+        "y": "258",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(DEADLOCK)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（死锁）"
+    },
+    {
+      "id": "svg_4_t_22_s_0",
+      "svg_idx": 4,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "545",
+        "y": "350",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "NO ONE PROCEEDS.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "谁也动弹不得。"
+    },
+    {
+      "id": "svg_4_t_23_s_0",
+      "svg_idx": 4,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "545",
+        "y": "368",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE MACHINE FREEZES.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "整台机器彻底冻死。"
+    },
+    {
+      "id": "svg_4_t_24_s_0",
+      "svg_idx": 4,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "421.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A grid-wide barrier creates a circular wait between the running and the queued blocks.",
+      "keep_as_is": false,
+      "max_cjk_chars": 50,
+      "zh": "全网格屏障会在运行波次与排队 Block 之间制造循环等待。"
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "76",
+        "font-size": "15",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Why not just swap a block out at the barrier?",
+      "keep_as_is": false,
+      "max_cjk_chars": 26,
+      "zh": "为什么不在屏障处把 Block 换出？"
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "122",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "SM"
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "142",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "registers",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "寄存器"
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "184",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "scratchpad",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "暂存器"
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "268",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "cores",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "核心"
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "326",
+        "y": "134",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "registers & state live on the SM",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "寄存器与状态都常驻 SM"
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "326",
+        "y": "174",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "no cheap way to pause mid-flight",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "没有低成本中途暂停机制"
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "326",
+        "y": "214",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "would spill to slow DRAM, then reload",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "被迫溢出到慢速 DRAM 再重载"
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "326",
+        "y": "254",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "destroys locality & performance",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "彻底摧毁局域性与性能"
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "349.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "An SM commits to a block until it finishes. No take-backs.",
+      "keep_as_is": false,
+      "max_cjk_chars": 34,
+      "zh": "SM 一旦接手 Block 就会跑到结束，绝不反悔。"
+    },
+    {
+      "id": "svg_6_t_0_s_0",
+      "svg_idx": 6,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GENERAL CASE  (dangerous)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "一般情况（危险）"
+    },
+    {
+      "id": "svg_6_t_1_s_0",
+      "svg_idx": 6,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "114",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "more blocks than fit on the chip",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "Block 总数超过芯片容量"
+    },
+    {
+      "id": "svg_6_t_2_s_0",
+      "svg_idx": 6,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "75",
+        "y": "154",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B0"
+    },
+    {
+      "id": "svg_6_t_4_s_0",
+      "svg_idx": 6,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "145",
+        "y": "154",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B1"
+    },
+    {
+      "id": "svg_6_t_5_s_0",
+      "svg_idx": 6,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "154",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_6_t_6_s_0",
+      "svg_idx": 6,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "215",
+        "y": "154",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Bk",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "Bk"
+    },
+    {
+      "id": "svg_6_t_8_s_0",
+      "svg_idx": 6,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "285",
+        "y": "154",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BN",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "BN"
+    },
+    {
+      "id": "svg_6_t_9_s_0",
+      "svg_idx": 6,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "196",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "only some run — the rest wait in queue",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "只有一部分在跑——其余都在排队"
+    },
+    {
+      "id": "svg_6_t_10_s_0",
+      "svg_idx": 6,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "119",
+        "y": "227",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "grid-wide sync → DEADLOCK",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "全网格同步 → 死锁"
+    },
+    {
+      "id": "svg_6_t_11_s_0",
+      "svg_idx": 6,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "EXCEPTION  (safe)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "例外情况（安全）"
+    },
+    {
+      "id": "svg_6_t_12_s_0",
+      "svg_idx": 6,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "114",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "launch only as many blocks as fit ON the chip",
+      "keep_as_is": false,
+      "max_cjk_chars": 26,
+      "zh": "启动的 Block 数不超过芯片物理上限"
+    },
+    {
+      "id": "svg_6_t_13_s_0",
+      "svg_idx": 6,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "428",
+        "y": "154",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B0"
+    },
+    {
+      "id": "svg_6_t_14_s_0",
+      "svg_idx": 6,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "428",
+        "y": "209",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 0"
+    },
+    {
+      "id": "svg_6_t_15_s_0",
+      "svg_idx": 6,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "508",
+        "y": "154",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B1"
+    },
+    {
+      "id": "svg_6_t_16_s_0",
+      "svg_idx": 6,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "508",
+        "y": "209",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM 1"
+    },
+    {
+      "id": "svg_6_t_17_s_0",
+      "svg_idx": 6,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "588",
+        "y": "154",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Bk",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "Bk"
+    },
+    {
+      "id": "svg_6_t_18_s_0",
+      "svg_idx": 6,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "588",
+        "y": "209",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM k",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "SM k"
+    },
+    {
+      "id": "svg_6_t_19_s_0",
+      "svg_idx": 6,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "244",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "every block resident — no queue",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "全部 Block 常驻——没有排队"
+    },
+    {
+      "id": "svg_6_t_20_s_0",
+      "svg_idx": 6,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "266",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "grid-wide sync → SAFE",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "全网格同步 → 安全"
+    },
+    {
+      "id": "svg_6_t_21_s_0",
+      "svg_idx": 6,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "395.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Grid-wide sync is only safe when there is NO QUEUE behind it.",
+      "keep_as_is": false,
+      "max_cjk_chars": 35,
+      "zh": "只有身后没有任何排队队列时，全网格同步才安全。"
+    }
+  ]
+}

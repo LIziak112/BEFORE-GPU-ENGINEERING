@@ -1,0 +1,2876 @@
+{
+  "chapter": 23,
+  "rel_path": "synchronization-hazards/chapter-23.html",
+  "svg_count": 7,
+  "head_title": {
+    "src": "Synchronization & Hazards - Chapter 23: What __syncthreads() actually protects",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 22: Kernel launch overhead",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 24: Why race conditions happen →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">SYNCHRONIZATION &amp; HAZARDS — </span>Chapter 23",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">What <code>__syncthreads()</code> actually protects</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the seam that holds cooperative GPU code together*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "On a GPU, thousands of threads in a block run together. So if one thread writes a value into shared memory and another thread reads that same spot, the read should just get the right value. It doesn't, not reliably. And the reason why is one of the most counterintuitive truths in parallel programming: <strong class=\"hl-red\">time is fluid across threads</strong>. Understanding this, and the single instruction that fixes it, is the difference between code that works and code that silently produces garbage.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Illusion That Breaks Everything</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with the illusion. We say threads run together, and loosely they do. But <strong class=\"hl-yellow\">together is not the same as in perfect step with instant shared results</strong>. When one thread writes a value into shared memory, that write does not appear in the memory the same instant the instruction runs. The value has to travel through a pipeline of buffers before it physically lands in the memory cells and becomes visible to everyone else.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So if a second thread reads that spot a hair too early, while the write is still somewhere in the pipeline, it grabs the old value: a stale number, or plain garbage. This is called a <strong class=\"hl-red\">read-after-write hazard</strong>. The reader arriving before the writer has truly finished.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> And here is the part that surprises even people who know GPUs. You might think that threads inside the same 32-wide warp, which genuinely do march instruction by instruction together, would be safe. They are not. Because the memory system is separate from the execution unit and runs on its own pipeline. Even as the warp steps forward in lockstep, a store instruction and a following load can both be in flight at once, and the load can reach the memory before the store has fully retired. <strong class=\"hl-pink\">Lockstep execution does not guarantee memory visibility.</strong>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Barrier: Two Jobs, Not One</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So you need a way to force everyone to stop and let the writes settle. That is the barrier. And the crucial thing is that it does <strong class=\"hl-yellow\">two jobs, not one</strong>. It is easy to think of it as just a pause, everyone wait here. It is more than that.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>First, it is a stop.</strong> When a thread hits the barrier, it freezes and waits until every single thread in the block has also reached that same line. The hardware keeps a count, and nobody moves past until the last straggler arrives.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>Second, and this is the part people miss, it is a <strong class=\"hl-blue\">memory fence</strong>.</strong> Reaching the barrier forces all the pending writes still stuck in the pipeline to be flushed out and physically committed to memory. So the guarantee is not just \"everyone arrived here.\" It is: <strong class=\"hl-green\">everything everyone wrote before this line is now truly visible to everyone after this line</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> That combination, the stop plus the flush, is what makes the read safe. Everyone writes, everyone hits the barrier, the writes are guaranteed committed, and only then does anyone read.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The Trap That Hangs the Whole GPU</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the trap that catches people constantly. It seems reasonable to think: if only some threads need to sync, let me guard the barrier inside an if. Say only the first half of the block wrote something, so you put the barrier inside the branch that only they take.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">The GPU freezes. Dead.</strong> Because the barrier has one absolute rule: either every thread in the block reaches it, or none do.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Walk through why it hangs. The threads inside the branch arrive at the barrier and stop, waiting for the whole block to show up. But the threads that skipped the branch never reach that barrier at all. They moved on. So the waiting threads wait for teammates who are never coming. They wait forever. The barrier is counting for the entire block, and the count can never complete.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Even splitting a barrier across both sides of an if-else doesn't save you, because a data-dependent branch means you can't guarantee the same threads take the same path. The only safe way is to put the barrier <strong class=\"hl-yellow\">outside the branch entirely</strong>, on a line every thread is guaranteed to reach, whether it did the work or not. Everyone participates in the sync, even the ones who had nothing to write.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [
+        "hl-red"
+      ],
+      "src_html": "barrier inside an if + divergent threads = deadlock, forever.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Why the Barrier Is Scoped to a Block</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This points at a deeper principle about why the barrier is scoped to a block and nothing larger. A block is the smallest unit of <strong class=\"hl-green\">truly cooperative execution</strong>. The hardware gives you fast shared memory and this barrier within a block. But it gives you no barrier at all across different blocks in the same launch.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That is deliberate. If blocks could all wait on each other, the GPU would lose its freedom to run blocks in any order on whatever processing units happen to be free. That freedom is exactly what lets it scale. Barriers require tracking global state, and that gets expensive fast. So the hardware draws a hard line: <strong class=\"hl-pink\">cheap synchronization inside a block, none across blocks</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> And if you genuinely need to synchronize across the whole grid, the answer is to end the kernel and start a new one. The first kernel fully finishing before the second begins is itself the synchronization, with the results passed through memory in between.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Three Hazards, One Root</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Worth naming that the barrier guards more than just read-after-write. There are three sibling hazards whenever threads touch the same shared spot:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-red\">Read-after-write:</strong> A reader jumps the gun on a writer and grabs a stale value before the write has landed.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-blue\">Write-after-read:</strong> A writer overwrites a value before another thread has finished reading the old one.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-pink\">Write-after-write:</strong> Two writes to the same spot land in an unpredictable order, leaving whichever value the hardware chose, not whichever the programmer intended.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [],
+      "src_html": "All three come from the same root: without a forced ordering, the hardware and compiler assume memory operations are independent and are free to reorder them. <strong class=\"hl-yellow\">The barrier is what imposes the order.</strong>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Threads on a GPU do not share a perfectly synchronized sense of time, and memory writes take a moment to become visible even within a single warp. So a naive read can grab stale data. The barrier fixes this by doing two things at once: halting every thread in the block until all arrive, and flushing all pending writes to memory so they are visible afterward.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But it comes with an iron rule. Every thread in the block must reach it, or the whole thing deadlocks forever. Which means it can never live inside a divergent branch. And it only works within a block, because cheap local synchronization is the price the GPU pays to keep blocks independent and scalable.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The barrier is a small thing to write...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">but it is the seam that holds cooperative GPU code together.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "TIME IS FLUID: A WRITE DOESN'T LAND INSTANTLY",
+      "keep_as_is": false,
+      "max_cjk_chars": 26,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "52",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A write does not appear in memory the instant the instruction runs.",
+      "keep_as_is": false,
+      "max_cjk_chars": 39,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "112",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread A",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "128",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(writer)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "120",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "store 42 → SMEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "363",
+        "y": "92",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "write pipeline (buffers, queues, bus)",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "121",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "42",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "42"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "92",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Shared Mem",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "146",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(visible to all)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "628",
+        "y": "164",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "time",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "214",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread B",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "230",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(reader)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "210",
+        "y": "222",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "load SMEM[x]",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "583",
+        "y": "223",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "??",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "??"
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "628",
+        "y": "262",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "time",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "340",
+        "y": "299",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reads too early → gets OLD / GARBAGE",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "353.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read-after-write hazard: the reader arrives before the writer has finished.",
+      "keep_as_is": false,
+      "max_cjk_chars": 44,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "EVEN WITHIN A WARP (32 THREADS)",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "52",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lockstep execution does NOT guarantee memory visibility.",
+      "keep_as_is": false,
+      "max_cjk_chars": 32,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "84",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Execution is lockstep, but the memory pipeline is separate and independent.",
+      "keep_as_is": false,
+      "max_cjk_chars": 44,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "104",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A load can reach memory before an earlier store has retired.",
+      "keep_as_is": false,
+      "max_cjk_chars": 35,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "148",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WARP (32 threads)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "146",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Inst 0:  store → SMEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "170",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Inst 1:  load (own pipeline)",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "194",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The load can overtake the store!",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "226",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SMEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "48",
+        "y": "252",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "store path:",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "238",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(still in flight)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "48",
+        "y": "292",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "load path:",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "306",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(arrives first - reads stale)",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "353.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lockstep marches the threads together - it does NOT sync their memory.",
+      "keep_as_is": false,
+      "max_cjk_chars": 41,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHAT __syncthreads() REALLY DOES",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "65",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "96",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Two jobs, not one.",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. STOP",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "115",
+        "y": "132",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Synchronization)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "156",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Every thread in the block must",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "172",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "reach this line. Hardware counts.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "206",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Threads arrive...",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "282",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...and wait",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "206",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Last thread arrives",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "222",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "→ everyone released",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "132",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. MEMORY FENCE (Visibility)",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_12_s_0",
+      "svg_idx": 2,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "156",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Forces all pending writes before",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_13_s_0",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "172",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the barrier to commit to memory.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_14_s_0",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "202",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Before barrier: in flight",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_15_s_0",
+      "svg_idx": 2,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "414.0",
+        "y": "229.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_16_s_0",
+      "svg_idx": 2,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450.0",
+        "y": "229.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_17_s_0",
+      "svg_idx": 2,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "486.0",
+        "y": "229.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_18_s_0",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "478",
+        "y": "274",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "flush",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_19_s_0",
+      "svg_idx": 2,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "292",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "After barrier: committed & visible",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_20_s_0",
+      "svg_idx": 2,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "414.0",
+        "y": "319.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_21_s_0",
+      "svg_idx": 2,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450.0",
+        "y": "319.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_22_s_0",
+      "svg_idx": 2,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "486.0",
+        "y": "319.0",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_2_t_23_s_0",
+      "svg_idx": 2,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "431",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Guarantee after the barrier:",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_24_s_0",
+      "svg_idx": 2,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "449",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "all threads have arrived AND all prior writes are visible to everyone.",
+      "keep_as_is": false,
+      "max_cjk_chars": 41,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_25_s_0",
+      "svg_idx": 2,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "493.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "It's a STOP + a FLUSH - that is what makes the shared read safe.",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE DEADLY TRAP: A BARRIER IN A BRANCH",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "60",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BAD: a barrier inside an if (divergent)",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "98",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "if (threadIdx.x < blockDim.x/2) {",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66",
+        "y": "120",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "// do some writes",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66",
+        "y": "142",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();   // BAD!",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "164",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "}",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "}"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "392",
+        "y": "92",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Threads in the if",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "392",
+        "y": "108",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "arrive and wait:",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "392",
+        "y": "176",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Threads NOT in it",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "392",
+        "y": "192",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "never arrive:",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "232",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The waiting threads wait forever for",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "230",
+        "y": "252",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "teammates who never arrive.   →   DEADLOCK",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "323.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A barrier in a divergent branch waits on threads that never arrive - forever.",
+      "keep_as_is": false,
+      "max_cjk_chars": 45,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE FIX: PUT THE BARRIER OUTSIDE THE BRANCH",
+      "keep_as_is": false,
+      "max_cjk_chars": 25,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "60",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Even this fails:",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "96",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "if (cond) {",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66",
+        "y": "118",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "140",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "} else {",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66",
+        "y": "162",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "46",
+        "y": "184",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "}",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "}"
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "218",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "cond can differ per thread -",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "234",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "you can't guarantee the same set",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "250",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "of threads hits the same barrier.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "60",
+        "font-size": "12.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GOOD: barrier outside the branch",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "96",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "if (threadIdx.x < blockDim.x/2) {",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "394",
+        "y": "118",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "// do some writes",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "140",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "}",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "}"
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "164",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();   // SAFE",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "188",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "// now every thread can read",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "322",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "KEY RULE: every thread must hit every __syncthreads() in the same order,",
+      "keep_as_is": false,
+      "max_cjk_chars": 42,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "344",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "or the whole block hangs forever.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHY THE BARRIER IS BLOCK-SCOPED ONLY",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block (cooperative unit)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "108",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "One block on one SM",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "177",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Shared Memory (fast)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "216",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Fast local wires + hardware",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "232",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "support for __syncthreads().",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Across blocks?",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "74",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "NO",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "NO"
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "96",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Hardware runs blocks independently,",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "111",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "on any SM, in any order:",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_10_s_0",
+      "svg_idx": 5,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "421",
+        "y": "139",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_11_s_0",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "421",
+        "y": "187",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_12_s_0",
+      "svg_idx": 5,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "501",
+        "y": "139",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_13_s_0",
+      "svg_idx": 5,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "501",
+        "y": "187",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_14_s_0",
+      "svg_idx": 5,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "556",
+        "y": "139",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": ". . .",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": ". . ."
+    },
+    {
+      "id": "svg_5_t_15_s_0",
+      "svg_idx": 5,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "139",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block N",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_16_s_0",
+      "svg_idx": 5,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "187",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM M",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_17_s_0",
+      "svg_idx": 5,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "222",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "If blocks could wait on each other, the",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_18_s_0",
+      "svg_idx": 5,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "237",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU loses its freedom to schedule & scale.",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_19_s_0",
+      "svg_idx": 5,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "288",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Need global sync?",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_20_s_0",
+      "svg_idx": 5,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "219",
+        "y": "293",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Kernel A",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_21_s_0",
+      "svg_idx": 5,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "341",
+        "y": "293",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_22_s_0",
+      "svg_idx": 5,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "463",
+        "y": "293",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Kernel B",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_23_s_0",
+      "svg_idx": 5,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "326",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "End one kernel, start the next - completion itself is the synchronization.",
+      "keep_as_is": false,
+      "max_cjk_chars": 43,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_24_s_0",
+      "svg_idx": 5,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "376",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Cheap sync inside a block, none across blocks.",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_25_s_0",
+      "svg_idx": 5,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "398",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "For sync across the whole grid, use kernel boundaries.",
+      "keep_as_is": false,
+      "max_cjk_chars": 31,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_0_s_0",
+      "svg_idx": 6,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE THREE HAZARDS THE BARRIER PREVENTS",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_1_s_0",
+      "svg_idx": 6,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "74",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. RAW",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_2_s_0",
+      "svg_idx": 6,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "90",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read-After-Write",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_3_s_0",
+      "svg_idx": 6,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "116",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reader jumps the gun",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_4_s_0",
+      "svg_idx": 6,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "131",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "on the writer.",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_5_s_0",
+      "svg_idx": 6,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "169",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T0 (write)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_6_s_0",
+      "svg_idx": 6,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132.0",
+        "y": "172.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_6_t_7_s_0",
+      "svg_idx": 6,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "204",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1 (read)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_8_s_0",
+      "svg_idx": 6,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132.0",
+        "y": "207.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_6_t_9_s_0",
+      "svg_idx": 6,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "242",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "reads old",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_10_s_0",
+      "svg_idx": 6,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "74",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. WAR",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_11_s_0",
+      "svg_idx": 6,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "90",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write-After-Read",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_12_s_0",
+      "svg_idx": 6,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "116",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Writer overwrites",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_13_s_0",
+      "svg_idx": 6,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "131",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "before reader finishes.",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_14_s_0",
+      "svg_idx": 6,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "266",
+        "y": "169",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T0 (read)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_15_s_0",
+      "svg_idx": 6,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "358.0",
+        "y": "172.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "R",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "R"
+    },
+    {
+      "id": "svg_6_t_16_s_0",
+      "svg_idx": 6,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "266",
+        "y": "204",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1 (write)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_17_s_0",
+      "svg_idx": 6,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "358.0",
+        "y": "207.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W"
+    },
+    {
+      "id": "svg_6_t_18_s_0",
+      "svg_idx": 6,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "240",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "overwrites",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_19_s_0",
+      "svg_idx": 6,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "376",
+        "y": "253",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "too early",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_20_s_0",
+      "svg_idx": 6,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "74",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3. WAW",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_21_s_0",
+      "svg_idx": 6,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "90",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write-After-Write",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_22_s_0",
+      "svg_idx": 6,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "116",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Two writes race;",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_23_s_0",
+      "svg_idx": 6,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "131",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "order unpredictable.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_24_s_0",
+      "svg_idx": 6,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "484",
+        "y": "169",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T0 (write)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_25_s_0",
+      "svg_idx": 6,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "576.0",
+        "y": "172.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W1"
+    },
+    {
+      "id": "svg_6_t_26_s_0",
+      "svg_idx": 6,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "484",
+        "y": "204",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1 (write)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_27_s_0",
+      "svg_idx": 6,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "576.0",
+        "y": "207.0",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "W2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "W2"
+    },
+    {
+      "id": "svg_6_t_28_s_0",
+      "svg_idx": 6,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "600",
+        "y": "238",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "who wins?",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_29_s_0",
+      "svg_idx": 6,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "350",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Without a forced order, hardware and compiler are free to reorder memory ops.",
+      "keep_as_is": false,
+      "max_cjk_chars": 45,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_30_s_0",
+      "svg_idx": 6,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "372",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The barrier is what imposes the order.",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": ""
+    }
+  ]
+}

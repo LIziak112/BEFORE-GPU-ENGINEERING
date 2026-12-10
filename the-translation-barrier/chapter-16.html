@@ -1,83 +1,55 @@
 <!DOCTYPE html>
-<html lang="en">
 
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Translation Barrier - Chapter 16: Why C++ won't auto-compile to GPU</title>
-
-  <!-- Handwriting and casual fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>代码转译的鸿沟 - 第 16 章：为什么 C++ 代码无法自动编译到 GPU 上运行</title>
+<!-- Handwriting and casual fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
-
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="../putting-it-together/chapter-15.html" class="nav-sidebar nav-prev">← Chapter 15: Designing an LLM chip</a>
-    <a href="chapter-17.html" class="nav-sidebar nav-next">Chapter 17: A kernel is not a function →</a>
-
-    <!-- Notebook Header (Date and Days) -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">01 / jul / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span class="active">w</span><span>t</span><span>f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">THE TRANSLATION BARRIER — </span>Chapter 16</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow">Why C++ won't auto-compile into GPU code</span></h1>
-        <span class="annotation">*the anatomy of a gpu thread*</span>
-
-        <!-- Introduction -->
-        <p>
-          If you write GPU code thinking a thread is a tiny worker the way it is on a CPU, you will be confused by everything the hardware does. Because on a GPU, a thread is not a worker at all. It's an illusion. 
-        </p>
-        
-        <p class="text-blue">
-          Understanding what a thread actually is at the silicon level, and why NVIDIA wraps them in blocks and warps, is the thing that separates people who write fast GPU code from people who write code that mysteriously crawls. Start with the hard truth: there is no physical thing called a thread inside a GPU.
-        </p>
-
-        <!-- Section 1 -->
-        <h2><span class="hl-pink">The Illusion: What a Thread Actually Is</span></h2>
-
-        <p>
-          On a CPU, a thread is a heavy object. It has its own stack, its own registers, its own scheduling brain, and the operating system treats it as a real entity. 
-        </p>
-
-        <p class="text-blue">
-          On a GPU, a thread is just two things. <span class="hl-yellow">An index number</span>, like a seat number, and a <span class="hl-pink">program counter</span> pointing at which line of code is running. That's it. 
-        </p>
-
-        <p>
-          When you launch a kernel with ten thousand threads, you are not creating ten thousand workers. You are issuing one instruction and telling the hardware to run it across ten thousand different pieces of data. The thread is a data lane, not a person.
-        </p>
-
-        <!-- SVG Diagram: The Illusion (Section 1) -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 700 380" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="../putting-it-together/chapter-15.html">← 第 15 章：设计一颗大模型（LLM）训练处理器</a>
+<a class="nav-sidebar nav-next" href="chapter-17.html">第 17 章：Kernel 不是普通函数 →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">01 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span class="active">w</span><span>t</span><span>f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">代码转译的鸿沟 — </span>第 16 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">为什么 C++ 代码无法自动编译到 GPU 上运行</span></h1>
+<span class="annotation">*解剖一颗 GPU 线程*</span>
+<!-- Introduction -->
+<p>如果你写 GPU 代码时，把线程当成像 CPU 上那样的“微型工人”，硬件做出的每一个行为都会让你一头雾水。因为在 GPU 上，线程根本不是什么工人，它只是一种错觉。</p>
+<p class="text-blue">搞清线程在硅片层面究竟是什么，以及 NVIDIA 为什么非要把它们打包进线程块（Block）和 Warp（线程束），正是区分两类工程师的分水岭：一类人能写出风驰电掣的 GPU 代码，另一类人的代码却莫名其妙地龟速爬行。先面对一个残酷的事实：GPU 硅片内部根本不存在叫作“线程”的物理实体。</p>
+<!-- Section 1 -->
+<h2><span class="hl-pink">错觉：线程究竟是什么</span></h2>
+<p>在 CPU 上，线程是个沉重的实体对象：它有自己独立的调用栈、独立的寄存器、独立的调度大脑，操作系统把它当成实实在在的调度单位。</p>
+<p class="text-blue">而在 GPU 上，一个线程就只有两样东西：<span class="hl-yellow">一个索引编号</span>（好比座位号），加上一个指向当前执行代码行的<span class="hl-pink">程序计数器</span>。仅此而已。</p>
+<p>当你启动一个包含一万个线程的核函数（Kernel）时，你并没有凭空造出一万个工人。你只是发出了一条指令，告诉硬件把这条指令铺到一万份不同的数据上执行。线程是一条数据通道（Lane），不是一个独立干活的人。</p>
+<!-- SVG Diagram: The Illusion (Section 1) -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 700 380" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
             <defs>
               <filter id="handdrawn2" filterUnits="userSpaceOnUse" x="0" y="0" width="700" height="380">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
@@ -91,8 +63,8 @@
             <line x1="350" y1="65" x2="350" y2="350" stroke="var(--ink-blue)" stroke-width="1.5" filter="url(#handdrawn2)" />
 
             <!-- LEFT SIDE (CPU THREAD) -->
-            <text x="175" y="80" fill="var(--ink-navy)" font-size="18" font-weight="bold" text-anchor="middle" letter-spacing="1">CPU THREAD</text>
-            <text x="175" y="100" fill="var(--ink-navy)" font-size="16" text-anchor="middle">(Real Heavy Object)</text>
+            <text x="175" y="80" fill="var(--ink-navy)" font-size="18" font-weight="bold" text-anchor="middle" letter-spacing="1">CPU 线程</text>
+            <text x="175" y="100" fill="var(--ink-navy)" font-size="16" text-anchor="middle">（重型实体对象）</text>
 
             <!-- Stick figure -->
             <g filter="url(#handdrawn2)" stroke="var(--ink-navy)" stroke-width="2" fill="none">
@@ -112,62 +84,51 @@
             <line x1="120" y1="220" x2="280" y2="220" stroke="var(--ink-green)" stroke-width="1.5" filter="url(#handdrawn2)" />
 
             <!-- Box Text -->
-            <text x="200" y="138" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Stack</text>
-            <text x="200" y="163" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Registers</text>
-            <text x="200" y="188" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Program Counter</text>
-            <text x="200" y="213" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Scheduling Logic</text>
-            <text x="200" y="238" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">OS Managed</text>
+            <text x="200" y="138" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">调用栈</text>
+            <text x="200" y="163" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">寄存器</text>
+            <text x="200" y="188" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">程序计数器</text>
+            <text x="200" y="213" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">调度逻辑</text>
+            <text x="200" y="238" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">OS 托管</text>
 
             <!-- Bottom Left Text -->
-            <text x="175" y="280" fill="var(--ink-navy)" font-size="16" text-anchor="middle">Independent.</text>
-            <text x="175" y="300" fill="var(--ink-navy)" font-size="16" text-anchor="middle">Runs its own</text>
-            <text x="175" y="320" fill="var(--ink-navy)" font-size="16" text-anchor="middle">separate path.</text>
+            <text x="175" y="280" fill="var(--ink-navy)" font-size="16" text-anchor="middle">彼此独立，</text>
+            <text x="175" y="300" fill="var(--ink-navy)" font-size="16" text-anchor="middle">各自沿着</text>
+            <text x="175" y="320" fill="var(--ink-navy)" font-size="16" text-anchor="middle">独立路径执行。</text>
 
             <!-- RIGHT SIDE (GPU THREAD) -->
-            <text x="525" y="80" fill="var(--ink-navy)" font-size="18" font-weight="bold" text-anchor="middle" letter-spacing="1">GPU <tspan text-decoration="underline">THREAD</tspan> <tspan font-weight="normal">(Just an Illusion)</tspan></text>
+            <text x="525" y="80" fill="var(--ink-navy)" font-size="18" font-weight="bold" text-anchor="middle" letter-spacing="1">GPU <tspan text-decoration="underline">线程</tspan> <tspan font-weight="normal">（只是一种错觉）</tspan></text>
 
             <!-- Dashed Box -->
             <rect x="390" y="110" width="270" height="110" fill="none" stroke="var(--ink-green)" stroke-width="2" stroke-dasharray="8,6" rx="5" filter="url(#handdrawn2)" />
             <line x1="390" y1="165" x2="660" y2="165" stroke="var(--ink-green)" stroke-width="1.5" stroke-dasharray="4,4" filter="url(#handdrawn2)" />
 
             <!-- Dashed Box Content -->
-            <text x="525" y="135" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle">Thread ID</text>
-            <text x="525" y="155" fill="var(--ink-navy)" font-size="14" text-anchor="middle">(Index / Seat Number)</text>
+            <text x="525" y="135" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle">线程 ID</text>
+            <text x="525" y="155" fill="var(--ink-navy)" font-size="14" text-anchor="middle">（索引 / 座位号）</text>
 
-            <text x="525" y="190" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle">Program Counter</text>
-            <text x="525" y="210" fill="var(--ink-navy)" font-size="14" text-anchor="middle">(Which line of code)</text>
+            <text x="525" y="190" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle">程序计数器</text>
+            <text x="525" y="210" fill="var(--ink-navy)" font-size="14" text-anchor="middle">（执行到哪一行）</text>
 
             <!-- Right Text -->
-            <text x="525" y="250" fill="var(--ink-navy)" font-size="16" text-anchor="middle">That's it.</text>
-            <text x="525" y="270" fill="var(--ink-navy)" font-size="16" text-anchor="middle">A DATA LANE, not a person.</text>
+            <text x="525" y="250" fill="var(--ink-navy)" font-size="16" text-anchor="middle">仅此而已。</text>
+            <text x="525" y="270" fill="var(--ink-navy)" font-size="16" text-anchor="middle">一条数据通道，而非独立工人。</text>
 
             <!-- Red Dashed Takeaway Box -->
             <rect x="380" y="290" width="290" height="70" fill="none" stroke="var(--ink-red)" stroke-width="2" stroke-dasharray="6,4" rx="8" filter="url(#handdrawn2)" />
-            <text x="525" y="315" fill="var(--ink-navy)" font-size="13" text-anchor="middle">Launch 10,000 threads ≠ 10,000 workers.</text>
-            <text x="525" y="335" fill="var(--ink-navy)" font-size="13" text-anchor="middle">You issue <tspan font-weight="bold" text-decoration="underline">ONE</tspan> instruction and run it across</text>
-            <text x="525" y="350" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">10,000 pieces of data.</text>
+            <text x="525" y="315" fill="var(--ink-navy)" font-size="13" text-anchor="middle">启动 10,000 线程 ≠ 10,000 个工人。</text>
+            <text x="525" y="335" fill="var(--ink-navy)" font-size="13" text-anchor="middle">你发出 <tspan font-weight="bold" text-decoration="underline">一条</tspan> 指令，将其并行铺向</text>
+            <text x="525" y="350" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">10,000 份数据。</text>
 
           </svg>
-        </div>
-
-        <!-- Section 2 -->
-        <h2><span class="hl-green">The Structure: Index Math</span></h2>
-
-        <p>
-          So how does a thread find its own data, if it's just an index? With pure arithmetic, no lookup, no scheduling. Every thread runs the identical code, so each one computes its own address from its coordinates.
-        </p>
-
-        <p class="text-blue">
-          Its global position is its <strong class="hl-yellow">block number times the size of a block, plus its position inside that block</strong>. Block one, thread two, in blocks of four, lands at global position six, so it grabs the sixth item. 
-        </p>
-        
-        <p>
-          The silicon works this out in a single step. No operating system involved, just math.
-        </p>
-
-        <!-- SVG Diagram: Index Math (Section 2) -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 700 440" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
+</div>
+<!-- Section 2 -->
+<h2><span class="hl-green">结构：索引算术</span></h2>
+<p>既然线程只是一个索引编号，它怎么找到属于自己的那份数据？靠纯算术——不查表，也不需要调度器分派。每个线程跑的都是同一套代码，所以各自直接根据坐标算出自己的内存地址。</p>
+<p class="text-blue">它的全局位置等于<strong class="hl-yellow">所在线程块编号乘以线程块大小，再加上它在块内的位置</strong>。假设每个线程块包含 4 个线程，那么 1 号线程块里的 2 号线程，算出的全局位置就是 6，于是它直接去抓第 6 号元素。</p>
+<p>硅片硬件一步就把这个地址算出来了。全程没有操作系统插手，纯粹是算术运算。</p>
+<!-- SVG Diagram: Index Math (Section 2) -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 700 440" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
             <defs>
               <filter id="hd2" filterUnits="userSpaceOnUse" x="0" y="0" width="700" height="440">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="n"/>
@@ -181,13 +142,13 @@
             <line x1="300" y1="66" x2="300" y2="356" stroke="var(--ink-blue)" stroke-width="1.5" filter="url(#hd2)"/>
 
             <!-- ===== LEFT : formula ===== -->
-            <text x="28" y="90" fill="var(--ink-navy)" font-size="15" font-weight="bold">Every thread computes</text>
-            <text x="28" y="110" fill="var(--ink-navy)" font-size="15" font-weight="bold">its own address using</text>
-            <text x="28" y="130" fill="var(--ink-navy)" font-size="15" font-weight="bold">pure arithmetic.</text>
+            <text x="28" y="90" fill="var(--ink-navy)" font-size="15" font-weight="bold">每个线程仅靠</text>
+            <text x="28" y="110" fill="var(--ink-navy)" font-size="15" font-weight="bold">纯算术即可算出</text>
+            <text x="28" y="130" fill="var(--ink-navy)" font-size="15" font-weight="bold">自己的地址。</text>
 
             <!-- formula box : color coded parts -->
             <rect x="22" y="150" width="252" height="106" rx="5" fill="var(--paper-bg)" stroke="var(--ink-navy)" stroke-width="2" filter="url(#hd2)"/>
-            <text x="148" y="174" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">GLOBAL INDEX FORMULA</text>
+            <text x="148" y="174" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">全局索引公式</text>
             <line x1="40" y1="184" x2="256" y2="184" stroke="var(--ink-navy)" stroke-width="0.8" stroke-dasharray="2,3" filter="url(#hd2)"/>
 
             <text x="148" y="208" font-size="15" font-weight="bold" text-anchor="middle">
@@ -202,22 +163,22 @@
 
             <!-- bullets -->
             <circle cx="34" cy="290" r="3.5" fill="var(--ink-navy)"/>
-            <text x="48" y="295" fill="var(--ink-navy)" font-size="15">No lookup.</text>
+            <text x="48" y="295" fill="var(--ink-navy)" font-size="15">无需查表。</text>
             <circle cx="34" cy="316" r="3.5" fill="var(--ink-navy)"/>
-            <text x="48" y="321" fill="var(--ink-navy)" font-size="15">No scheduling.</text>
+            <text x="48" y="321" fill="var(--ink-navy)" font-size="15">无需调度。</text>
             <circle cx="160" cy="290" r="3.5" fill="var(--ink-navy)"/>
-            <text x="174" y="295" fill="var(--ink-navy)" font-size="15">No OS.</text>
+            <text x="174" y="295" fill="var(--ink-navy)" font-size="15">无 OS。</text>
             <circle cx="160" cy="316" r="3.5" fill="var(--ink-navy)"/>
-            <text x="174" y="321" fill="var(--ink-navy)" font-size="15" font-weight="bold">Just math.</text>
+            <text x="174" y="321" fill="var(--ink-navy)" font-size="15" font-weight="bold">纯算术。</text>
 
             <!-- ===== RIGHT : example ===== -->
-            <text x="510" y="86" fill="var(--ink-blue)" font-size="16" font-weight="bold" text-anchor="middle">EXAMPLE</text>
+            <text x="510" y="86" fill="var(--ink-blue)" font-size="16" font-weight="bold" text-anchor="middle">示例</text>
             <line x1="465" y1="92" x2="555" y2="92" stroke="var(--ink-blue)" stroke-width="1.2" filter="url(#hd2)"/>
-            <text x="510" y="112" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">block size = 4</text>
+            <text x="510" y="112" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">块大小 = 4</text>
 
             <!-- block headers -->
-            <text x="487" y="136" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">Block 0</text>
-            <text x="627" y="136" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">Block 1</text>
+            <text x="487" y="136" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">块 0</text>
+            <text x="627" y="136" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">块 1</text>
 
             <!-- top table : block id (blue) / thread id (red label)  x 417..697 -->
             <rect x="417" y="144" width="280" height="64" fill="none" stroke="var(--ink-navy)" stroke-width="1.6" filter="url(#hd2)"/>
@@ -270,7 +231,7 @@
 
             <!-- worked line -->
             <text x="500" y="318" font-size="15" font-weight="bold" text-anchor="middle">
-              <tspan fill="var(--ink-blue)">block 1</tspan><tspan fill="var(--ink-navy)">, </tspan><tspan fill="var(--ink-red)">thread 2</tspan>
+              <tspan fill="var(--ink-blue)">块 1</tspan><tspan fill="var(--ink-navy)">, </tspan><tspan fill="var(--ink-red)">线程 2</tspan>
               <tspan fill="var(--ink-navy)">  →  </tspan><tspan fill="var(--ink-green)">global_id = 6</tspan>
             </text>
             <text x="500" y="338" font-size="14" text-anchor="middle">
@@ -285,26 +246,20 @@
 
             <!-- takeaway : moved down, full clearance -->
             <rect x="40" y="400" width="620" height="34" rx="8" fill="none" stroke="var(--ink-red)" stroke-width="2" stroke-dasharray="6,4" filter="url(#hd2)"/>
-            <text x="350" y="422" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">The silicon works this out in a single step. No OS, just math.</text>
+            <text x="350" y="422" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">硅片一步算出地址：无 OS 介入，纯靠算术。</text>
           </svg>
-        </div>
-
-        <!-- Section 3 -->
-        <h2><span class="hl-blue">The Barrier: Why Blocks Exist</span></h2>
-
-        <p>
-          Now the question that actually matters. If the real work is done by math units inside the chip, why did NVIDIA bother inventing blocks? Why not just launch a flat pile of threads? The answer is that three hard silicon limits would break if they did:
-        </p>
-
-        <ul>
-          <li><strong>First, the wiring problem.</strong> Imagine ten thousand workers in one hall who can all talk to each other. To wire every worker to every other worker, the number of connections explodes roughly with the square of the worker count. A million workers would need a trillion wires. The chip would be nothing but copper. So NVIDIA partitions the threads into small cabins, the <span class="hl-blue">blocks</span>. Inside a block, the threads sit together and share a fast scratchpad of memory to talk cheaply. But a thread in one block cannot reach into another block's scratchpad. The wiring only has to be built locally.</li>
-          <li><strong>Second, the resource problem.</strong> Each processing unit on the chip has a fixed pool of registers. A block acts like a <strong class="hl-yellow">booking ticket</strong>. The hardware looks at a block and knows exactly how many registers and how much scratchpad it needs, so it can ask: <em>do I have room for this whole block right now?</em> If yes, it admits it. If not, it waits in line.</li>
-          <li><strong>Third, the scaling problem.</strong> You write your code once as a grid of many blocks. A small laptop GPU with two processing units runs those blocks a few at a time. A giant data-center GPU with a hundred units runs a hundred blocks at once. Same code, no changes. The block is the unit that lets one program automatically scale.</li>
-        </ul>
-
-        <!-- SVG Diagram: The Barrier (Section 3) -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 700 660" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
+</div>
+<!-- Section 3 -->
+<h2><span class="hl-blue">壁垒：为什么必须有线程块（Block）</span></h2>
+<p>接下来才是真正触及本质的问题：既然真正干活的是芯片里的算术单元，NVIDIA 为什么还要大费周章地发明“线程块”？直接平铺启动一大堆线程不行吗？答案是，如果真的平铺，芯片会瞬间撞上三道硬件物理红线：</p>
+<ul>
+<li><strong>第一，布线问题。</strong>想象一万个工人挤在同一个大厅里，而且两两之间都能直接对话。要把每个工人和其余所有人连上线，连线数量会按工人数的平方爆炸式增长——一百万个工人需要一万亿根导线，整块芯片除了铜线什么也装不下。于是 NVIDIA 把线程切进一个个小隔间，也就是<span class="hl-blue">线程块（Block）</span>。同一个块内的线程坐在一起，共享一块高速片上暂存器（Scratchpad），彼此通信代价极低；但一个块里的线程绝对碰不到另一个块的暂存器。这样一来，布线只需在局部完成。</li>
+<li><strong>第二，资源问题。</strong>芯片上每个处理单元（SM）拥有的寄存器池容量都是写死的。线程块就像一张<strong class="hl-yellow">资源预订票</strong>：硬件看一眼这个块，立刻清楚它总共要占多少寄存器、多少片上暂存器，于是只需问自己一句：<em>我现在腾得出地方接下这一整块吗？</em>放得下就放行，放不下就去排队。</li>
+<li><strong>第三，扩展性问题。</strong>你只需把代码写成由许多线程块构成的线程网格（Grid），写一次就够了。只有 2 个处理单元的轻薄本 GPU 会每次抓几个块轮流跑；拥有上百个单元的数据中心巨兽 GPU 则一口气并行跑一百个块。代码一行不改，线程块就是让同一份程序自动跨代扩展的调度基石。</li>
+</ul>
+<!-- SVG Diagram: The Barrier (Section 3) -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 700 660" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
             <defs>
               <filter id="hd3" filterUnits="userSpaceOnUse" x="0" y="0" width="700" height="660">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="n"/>
@@ -313,22 +268,22 @@
             </defs>
 
 
-            <text x="35" y="72" fill="var(--ink-navy)" font-size="14" font-style="italic">A flat pile of threads breaks 3 hard silicon limits.</text>
+            <text x="35" y="72" fill="var(--ink-navy)" font-size="14" font-style="italic">平铺线程会直接撞上 3 道硅片物理红线。</text>
 
             <!-- ============ 1 WIRING ============ -->
             <circle cx="35" cy="110" r="12" fill="none" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd3)"/>
             <text x="35" y="115" fill="var(--ink-green)" font-size="14" font-weight="bold" text-anchor="middle">1</text>
-            <text x="55" y="116" fill="var(--ink-green)" font-size="18" font-weight="bold">WIRING PROBLEM</text>
+            <text x="55" y="116" fill="var(--ink-green)" font-size="18" font-weight="bold">布线难题</text>
 
-            <text x="55" y="144" fill="var(--ink-navy)" font-size="14">All-to-all wiring explodes ~ N². A million</text>
-            <text x="55" y="164" fill="var(--ink-navy)" font-size="14">workers would need a <tspan font-weight="bold">trillion</tspan> wires.</text>
-            <text x="55" y="192" fill="var(--ink-navy)" font-size="14" font-weight="bold">Fix: split threads into BLOCKS.</text>
-            <text x="55" y="212" fill="var(--ink-navy)" font-size="14">Inside a block, threads share a fast</text>
-            <text x="55" y="232" fill="var(--ink-navy)" font-size="14">scratchpad (shared memory).</text>
-            <text x="55" y="252" fill="var(--ink-navy)" font-size="14">Across blocks, no direct sharing.</text>
+            <text x="55" y="144" fill="var(--ink-navy)" font-size="14">全互联布线呈 N² 爆炸。百万</text>
+            <text x="55" y="164" fill="var(--ink-navy)" font-size="14">工人需要 <tspan font-weight="bold">一万亿</tspan> 根线。</text>
+            <text x="55" y="192" fill="var(--ink-navy)" font-size="14" font-weight="bold">解法：将线程切分为线程块。</text>
+            <text x="55" y="212" fill="var(--ink-navy)" font-size="14">块内线程共享一块高速</text>
+            <text x="55" y="232" fill="var(--ink-navy)" font-size="14">暂存器（共享内存）。</text>
+            <text x="55" y="252" fill="var(--ink-navy)" font-size="14">跨块之间无法直接共享。</text>
 
             <!-- two block visuals -->
-            <text x="480" y="118" fill="var(--ink-blue)" font-size="14" font-weight="bold" text-anchor="middle">BLOCK 0</text>
+            <text x="480" y="118" fill="var(--ink-blue)" font-size="14" font-weight="bold" text-anchor="middle">块 0</text>
             <rect x="440" y="126" width="80" height="80" rx="3" fill="none" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd3)"/>
             <g fill="none" stroke="var(--ink-navy)" stroke-width="1.3" filter="url(#hd3)">
               <rect x="450" y="136" width="12" height="12"/><rect x="474" y="136" width="12" height="12"/><rect x="498" y="136" width="12" height="12"/>
@@ -338,9 +293,9 @@
             <line x1="480" y1="210" x2="480" y2="230" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <line x1="480" y1="230" x2="475" y2="224" stroke="var(--ink-navy)" stroke-width="1.4" stroke-linecap="round" filter="url(#hd3)"/>
             <line x1="480" y1="230" x2="485" y2="224" stroke="var(--ink-navy)" stroke-width="1.4" stroke-linecap="round" filter="url(#hd3)"/>
-            <text x="480" y="248" fill="var(--ink-blue)" font-size="12" text-anchor="middle">shared mem (local)</text>
+            <text x="480" y="248" fill="var(--ink-blue)" font-size="12" text-anchor="middle">共享内存（局部）</text>
 
-            <text x="620" y="118" fill="var(--ink-blue)" font-size="14" font-weight="bold" text-anchor="middle">BLOCK 1</text>
+            <text x="620" y="118" fill="var(--ink-blue)" font-size="14" font-weight="bold" text-anchor="middle">块 1</text>
             <rect x="580" y="126" width="80" height="80" rx="3" fill="none" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd3)"/>
             <g fill="none" stroke="var(--ink-navy)" stroke-width="1.3" filter="url(#hd3)">
               <rect x="590" y="136" width="12" height="12"/><rect x="614" y="136" width="12" height="12"/><rect x="638" y="136" width="12" height="12"/>
@@ -350,7 +305,7 @@
             <line x1="620" y1="210" x2="620" y2="230" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <line x1="620" y1="230" x2="615" y2="224" stroke="var(--ink-navy)" stroke-width="1.4" stroke-linecap="round" filter="url(#hd3)"/>
             <line x1="620" y1="230" x2="625" y2="224" stroke="var(--ink-navy)" stroke-width="1.4" stroke-linecap="round" filter="url(#hd3)"/>
-            <text x="620" y="248" fill="var(--ink-blue)" font-size="12" text-anchor="middle">shared mem (local)</text>
+            <text x="620" y="248" fill="var(--ink-blue)" font-size="12" text-anchor="middle">共享内存（局部）</text>
 
             <!-- no-cross indicator between the two blocks -->
             <line x1="528" y1="166" x2="572" y2="166" stroke="var(--ink-red)" stroke-width="1.4" stroke-dasharray="4,4" filter="url(#hd3)"/>
@@ -362,17 +317,17 @@
             <!-- ============ 2 RESOURCE ============ -->
             <circle cx="35" cy="305" r="12" fill="none" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd3)"/>
             <text x="35" y="310" fill="var(--ink-green)" font-size="14" font-weight="bold" text-anchor="middle">2</text>
-            <text x="55" y="311" fill="var(--ink-green)" font-size="18" font-weight="bold">RESOURCE PROBLEM</text>
+            <text x="55" y="311" fill="var(--ink-green)" font-size="18" font-weight="bold">资源难题</text>
 
-            <text x="55" y="339" fill="var(--ink-navy)" font-size="14">Each SM has a fixed pool of registers &amp; shared memory.</text>
-            <text x="55" y="359" fill="var(--ink-navy)" font-size="14">A block is like a booking ticket.</text>
+            <text x="55" y="339" fill="var(--ink-navy)" font-size="14">每个 SM 的寄存器与共享内存总量固定。</text>
+            <text x="55" y="359" fill="var(--ink-navy)" font-size="14">线程块就像一张资源预订票。</text>
             <circle cx="62" cy="382" r="3" fill="var(--ink-navy)"/>
-            <text x="74" y="387" fill="var(--ink-navy)" font-size="14">Hardware asks: <tspan fill="var(--ink-blue)" font-weight="bold">room for this whole block?</tspan></text>
+            <text x="74" y="387" fill="var(--ink-navy)" font-size="14">硬件核查： <tspan fill="var(--ink-blue)" font-weight="bold">放得下这一整块吗？</tspan></text>
             <circle cx="62" cy="406" r="3" fill="var(--ink-navy)"/>
-            <text x="74" y="411" fill="var(--ink-navy)" font-size="14"><tspan font-style="italic">yes</tspan> -> admit it.   <tspan font-style="italic">no</tspan> -> wait in line.</text>
+            <text x="74" y="411" fill="var(--ink-navy)" font-size="14"><tspan font-style="italic">行</tspan> -&gt; 放行。   <tspan font-style="italic">no</tspan> -&gt; 排队等候。</text>
 
             <!-- queue : B5..B1 waiting (B1 about to enter), SM running B0 -->
-            <text x="120" y="448" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">QUEUE (waiting)</text>
+            <text x="120" y="448" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">等待队列</text>
             <rect x="55" y="458" width="44" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <text x="77" y="480" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">B5</text>
             <rect x="101" y="458" width="44" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
@@ -393,53 +348,42 @@
             <rect x="360" y="450" width="150" height="52" rx="4" fill="var(--paper-bg)" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd3)"/>
             <line x1="360" y1="474" x2="510" y2="474" stroke="var(--ink-green)" stroke-width="1.2" filter="url(#hd3)"/>
             <text x="435" y="468" fill="var(--ink-blue)" font-size="14" font-weight="bold" text-anchor="middle">SM</text>
-            <text x="435" y="492" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">running <tspan fill="var(--ink-blue)">B0</tspan></text>
+            <text x="435" y="492" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">运行中 <tspan fill="var(--ink-blue)">B0</tspan></text>
 
             <line x1="60" y1="522" x2="650" y2="522" stroke="var(--ink-blue)" stroke-width="0.8" stroke-dasharray="3,4" filter="url(#hd3)"/>
 
             <!-- ============ 3 SCALING ============ -->
             <circle cx="35" cy="555" r="12" fill="none" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd3)"/>
             <text x="35" y="560" fill="var(--ink-green)" font-size="14" font-weight="bold" text-anchor="middle">3</text>
-            <text x="55" y="561" fill="var(--ink-green)" font-size="18" font-weight="bold">SCALING PROBLEM</text>
+            <text x="55" y="561" fill="var(--ink-green)" font-size="18" font-weight="bold">扩展难题</text>
 
-            <text x="55" y="589" fill="var(--ink-navy)" font-size="14">Write once as a grid of blocks. Hardware grabs</text>
-            <text x="55" y="609" fill="var(--ink-navy)" font-size="14">as many as it has room for.</text>
-            <text x="55" y="631" fill="var(--ink-navy)" font-size="14" font-weight="bold">Same code, laptop to supercomputer.</text>
+            <text x="55" y="589" fill="var(--ink-navy)" font-size="14">按块网格写一次代码，硬件有多少</text>
+            <text x="55" y="609" fill="var(--ink-navy)" font-size="14">空位就领多少块。</text>
+            <text x="55" y="631" fill="var(--ink-navy)" font-size="14" font-weight="bold">同一份代码，从笔电跑到超算。</text>
 
             <!-- laptop vs data centre -->
-            <text x="455" y="556" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">LAPTOP (2 SM)</text>
+            <text x="455" y="556" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">笔电 (2 SM)</text>
             <rect x="412" y="564" width="40" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <text x="432" y="586" fill="var(--ink-navy)" font-size="12" text-anchor="middle">SM0</text>
             <rect x="456" y="564" width="40" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <text x="476" y="586" fill="var(--ink-navy)" font-size="12" text-anchor="middle">SM1</text>
 
-            <text x="595" y="556" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">DATA CENTRE (100 SM)</text>
+            <text x="595" y="556" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">数据中心 (100 SM)</text>
             <rect x="528" y="564" width="38" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <text x="547" y="586" fill="var(--ink-navy)" font-size="11" text-anchor="middle">SM0</text>
             <text x="588" y="586" fill="var(--ink-navy)" font-size="18" font-weight="bold" text-anchor="middle">...</text>
             <rect x="612" y="564" width="46" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <text x="635" y="586" fill="var(--ink-navy)" font-size="11" text-anchor="middle">SM99</text>
           </svg>
-        </div>
-
-        <!-- Section 4 -->
-        <h2><span class="hl-pink">The Warp: Lockstep and Branching</span></h2>
-
-        <p>
-          Now go one level deeper. The real unit the hardware runs is not the thread and not the block. It's the <strong class="hl-pink">warp</strong>, a fixed group of 32 threads. When your block of 256 threads lands on a processing unit, the hardware silently chops it into 8 warps of 32.
-        </p>
-
-        <p class="text-blue">
-          And a warp moves in lockstep. The scheduler fetches one instruction and broadcasts it to all 32 lanes at once, each working its own data. The threads were never independent. They're bolted together in groups of 32.
-        </p>
-
-        <p>
-          Why 32 specifically? It's a balance. Make the group too small, and you need more schedulers eating silicon. Make it too big (say 64), and the bigger the group forced to march in step, the more likely some of them want to go different ways.
-        </p>
-
-        <!-- SVG Diagram: The Warp (Section 4) -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 700 500" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
+</div>
+<!-- Section 4 -->
+<h2><span class="hl-pink">Warp：步调一致与分支代价</span></h2>
+<p>再往下深挖一层。硬件真正执行的基本单位既不是单个线程，也不是整个线程块，而是 <strong class="hl-pink">Warp</strong>——固定由 32 个线程捆绑而成的执行组。当你把一个 256 线程的线程块派发到某个处理单元时，硬件会悄无声息地把它切成 8 个 32 线程的 Warp。</p>
+<p class="text-blue">同一个 Warp 必须步调一致（Lockstep）地推进。调度器取回一条指令，一次性广播给全部 32 条通道，每条通道各算各的数据。这些线程从来都不是各自独立的，它们以 32 个为一组被死死铆接在一起。</p>
+<p>为什么偏偏是 32？这是一个硅片权衡点。组划得太小，就得塞进更多调度器，白白吃掉芯片面积；组划得太大（比如 64），被迫齐步走的线程越多，队伍里有人想走岔路的概率就越高。</p>
+<!-- SVG Diagram: The Warp (Section 4) -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 700 500" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
             <defs>
               <filter id="hd4" filterUnits="userSpaceOnUse" x="0" y="0" width="700" height="500">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="n"/>
@@ -448,13 +392,13 @@
             </defs>
 
 
-            <text x="35" y="72" fill="var(--ink-navy)" font-size="14">The real unit the hardware runs is the <tspan font-weight="bold">WARP</tspan> — a fixed group of <tspan font-weight="bold">32 threads</tspan>.</text>
+            <text x="35" y="72" fill="var(--ink-navy)" font-size="14">硬件真正调度的执行单位是 <tspan font-weight="bold">WARP</tspan> — 固定捆绑 <tspan font-weight="bold">32 线程</tspan>.</text>
 
             <!-- divider -->
             <line x1="335" y1="90" x2="335" y2="378" stroke="var(--ink-blue)" stroke-width="1.5" filter="url(#hd4)"/>
 
             <!-- ===== LEFT : block -> warps ===== -->
-            <text x="175" y="112" fill="var(--ink-blue)" font-size="15" font-weight="bold" text-anchor="middle">BLOCK OF 256 THREADS</text>
+            <text x="175" y="112" fill="var(--ink-blue)" font-size="15" font-weight="bold" text-anchor="middle">256 线程块</text>
             <g fill="none" stroke="var(--ink-navy)" stroke-width="1.3" filter="url(#hd4)">
               <rect x="60" y="128" width="16" height="16"/><rect x="84" y="128" width="16" height="16"/><rect x="108" y="128" width="16" height="16"/><rect x="132" y="128" width="16" height="16"/><rect x="156" y="128" width="16" height="16"/><rect x="180" y="128" width="16" height="16"/><rect x="204" y="128" width="16" height="16"/><rect x="228" y="128" width="16" height="16"/>
               <rect x="60" y="152" width="16" height="16"/><rect x="84" y="152" width="16" height="16"/><rect x="108" y="152" width="16" height="16"/><rect x="132" y="152" width="16" height="16"/><rect x="156" y="152" width="16" height="16"/><rect x="180" y="152" width="16" height="16"/><rect x="204" y="152" width="16" height="16"/><rect x="228" y="152" width="16" height="16"/>
@@ -466,7 +410,7 @@
             <line x1="152" y1="222" x2="147" y2="216" stroke="var(--ink-navy)" stroke-width="1.6" stroke-linecap="round" filter="url(#hd4)"/>
             <line x1="152" y1="222" x2="157" y2="216" stroke="var(--ink-navy)" stroke-width="1.6" stroke-linecap="round" filter="url(#hd4)"/>
 
-            <text x="152" y="244" fill="var(--ink-blue)" font-size="14" font-weight="bold" text-anchor="middle">chopped into 8 warps of 32</text>
+            <text x="152" y="244" fill="var(--ink-blue)" font-size="14" font-weight="bold" text-anchor="middle">切分为 8 个 32 线程 Warp</text>
 
             <!-- bracket from header line down to 3 warps -->
             <line x1="40" y1="264" x2="264" y2="264" stroke="var(--ink-navy)" stroke-width="1.3" filter="url(#hd4)"/>
@@ -482,20 +426,20 @@
             <rect x="210" y="284" width="60" height="30" rx="3" fill="none" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd4)"/>
             <text x="240" y="304" fill="var(--ink-navy)" font-size="12" font-weight="bold" text-anchor="middle">WARP 7</text>
 
-            <text x="152" y="344" fill="var(--ink-navy)" font-size="13" text-anchor="middle">Each warp = 32 threads,</text>
-            <text x="152" y="362" fill="var(--ink-navy)" font-size="13" text-anchor="middle">scheduled as one unit.</text>
+            <text x="152" y="344" fill="var(--ink-navy)" font-size="13" text-anchor="middle">每个 Warp = 32 线程，</text>
+            <text x="152" y="362" fill="var(--ink-navy)" font-size="13" text-anchor="middle">作为整体统一调度。</text>
 
             <!-- ===== RIGHT : one instruction broadcast ===== -->
-            <text x="510" y="112" fill="var(--ink-blue)" font-size="15" font-weight="bold" text-anchor="middle">ONE WARP = 32 LANES</text>
+            <text x="510" y="112" fill="var(--ink-blue)" font-size="15" font-weight="bold" text-anchor="middle">1 WARP = 32 通道</text>
 
             <!-- lanes -->
             <rect x="378" y="124" width="62" height="28" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd4)"/>
-            <text x="409" y="143" fill="var(--ink-navy)" font-size="13" text-anchor="middle">Lane 0</text>
+            <text x="409" y="143" fill="var(--ink-navy)" font-size="13" text-anchor="middle">通道 0</text>
             <rect x="450" y="124" width="62" height="28" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd4)"/>
-            <text x="481" y="143" fill="var(--ink-navy)" font-size="13" text-anchor="middle">Lane 1</text>
+            <text x="481" y="143" fill="var(--ink-navy)" font-size="13" text-anchor="middle">通道 1</text>
             <text x="548" y="143" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle">...</text>
             <rect x="580" y="124" width="66" height="28" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd4)"/>
-            <text x="613" y="143" fill="var(--ink-navy)" font-size="13" text-anchor="middle">Lane 31</text>
+            <text x="613" y="143" fill="var(--ink-navy)" font-size="13" text-anchor="middle">通道 31</text>
 
             <!-- arrows down to instruction -->
             <line x1="409" y1="157" x2="409" y2="178" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd4)"/>
@@ -510,7 +454,7 @@
 
             <!-- instruction box -->
             <rect x="378" y="188" width="268" height="40" rx="4" fill="var(--paper-bg)" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd4)"/>
-            <text x="512" y="213" fill="var(--ink-navy)" font-size="15" font-style="italic" text-anchor="middle">one instruction, broadcast to all</text>
+            <text x="512" y="213" fill="var(--ink-navy)" font-size="15" font-style="italic" text-anchor="middle">一条指令，同步广播至全员</text>
 
             <!-- arrows down to data -->
             <line x1="409" y1="233" x2="409" y2="254" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd4)"/>
@@ -525,39 +469,33 @@
 
             <!-- data -->
             <rect x="378" y="264" width="62" height="28" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd4)"/>
-            <text x="409" y="283" fill="var(--ink-navy)" font-size="13" text-anchor="middle">data 0</text>
+            <text x="409" y="283" fill="var(--ink-navy)" font-size="13" text-anchor="middle">数据 0</text>
             <rect x="450" y="264" width="62" height="28" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd4)"/>
-            <text x="481" y="283" fill="var(--ink-navy)" font-size="13" text-anchor="middle">data 1</text>
+            <text x="481" y="283" fill="var(--ink-navy)" font-size="13" text-anchor="middle">数据 1</text>
             <text x="548" y="283" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle">...</text>
             <rect x="580" y="264" width="66" height="28" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd4)"/>
-            <text x="613" y="283" fill="var(--ink-navy)" font-size="13" text-anchor="middle">data 31</text>
+            <text x="613" y="283" fill="var(--ink-navy)" font-size="13" text-anchor="middle">数据 31</text>
 
-            <text x="512" y="332" fill="var(--ink-blue)" font-size="16" font-weight="bold" text-anchor="middle">all lanes move in LOCKSTEP</text>
-            <text x="512" y="354" fill="var(--ink-navy)" font-size="14" text-anchor="middle">same instruction, different data</text>
+            <text x="512" y="332" fill="var(--ink-blue)" font-size="16" font-weight="bold" text-anchor="middle">全通道步调一致推进</text>
+            <text x="512" y="354" fill="var(--ink-navy)" font-size="14" text-anchor="middle">同一条指令，各自不同数据</text>
 
             <!-- ===== WHY 32 strip ===== -->
             <line x1="60" y1="392" x2="650" y2="392" stroke="var(--ink-blue)" stroke-width="0.8" stroke-dasharray="3,4" filter="url(#hd4)"/>
-            <text x="35" y="422" fill="var(--ink-blue)" font-size="17" font-weight="bold">WHY 32?</text>
-            <text x="150" y="422" fill="var(--ink-navy)" font-size="14">too small -> more schedulers eat silicon</text>
-            <text x="150" y="446" fill="var(--ink-navy)" font-size="14">too big (64) -> more divergence, <tspan fill="var(--ink-red)">more idle</tspan></text>
+            <text x="35" y="422" fill="var(--ink-blue)" font-size="17" font-weight="bold">为何 32?</text>
+            <text x="150" y="422" fill="var(--ink-navy)" font-size="14">太小 -&gt; 调度器过多，吃掉硅片面积</text>
+            <text x="150" y="446" fill="var(--ink-navy)" font-size="14">太大 (64) -&gt; 分支发散更多， <tspan fill="var(--ink-red)">空转更多</tspan></text>
             <rect x="240" y="462" width="220" height="32" rx="8" fill="none" stroke="var(--ink-red)" stroke-width="2" stroke-dasharray="6,4" filter="url(#hd4)"/>
-            <text x="350" y="484" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">32 is the sweet spot</text>
+            <text x="350" y="484" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">32 是最佳平衡点</text>
           </svg>
-        </div>
-
-        <div class="callout-box red-ink">
-          <p class="text-red bold" style="margin-bottom: 8px;">The Cost of Branching</p>
-          <p>
-            When a warp hits an <code>if/else</code> where some threads go one way and some the other, the hardware cannot run both paths at once. It builds a <strong class="hl-yellow">32-bit mask</strong> (an on/off switch). It runs the <code>if</code>-path with only those threads enabled while the rest sit idle. Then it flips the mask and runs the <code>else</code>-path with the other threads, while the first group sits idle. 
-          </p>
-          <p style="margin-bottom: 0;">
-            The two paths run one after the other instead of together, so the warp does the work in double the time at half the efficiency. This is why branching in GPU code is so costly.
-          </p>
-        </div>
-
-        <!-- SVG Diagram: Divergence (Section 4 continued) -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 700 470" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
+</div>
+<div class="callout-box red-ink">
+<p class="text-red bold" style="margin-bottom: 8px;">分支的代价</p>
+<p>当一个 Warp 撞上 <code>if/else</code>，其中一部分线程走这条路、另一部分走另一条路时，硬件绝不可能同时执行两条路径。它会生成一张 <strong class="hl-yellow">32 位掩码</strong>（相当于 32 个开关）：先只打开走 <code>if</code> 分支的线程，让其余线程干坐着空等；接着翻转掩码，去跑 <code>else</code> 分支的线程，换第一批线程原地干等。</p>
+<p style="margin-bottom: 0;">原本该并行的两条路径被迫一前一后串行执行，Warp 花了双倍时间干完活，效率直接腰斩。这就是为什么在 GPU 代码里写分支代价如此惨重。</p>
+</div>
+<!-- SVG Diagram: Divergence (Section 4 continued) -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 700 470" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
             <defs>
               <filter id="hd5" filterUnits="userSpaceOnUse" x="0" y="0" width="700" height="470">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="n"/>
@@ -566,10 +504,10 @@
             </defs>
 
 
-            <text x="350" y="70" fill="var(--ink-navy)" font-size="14" text-anchor="middle">A warp hits an if/else. Some lanes want A, some want B. The hardware can't run both at once.</text>
+            <text x="350" y="70" fill="var(--ink-navy)" font-size="14" text-anchor="middle">Warp 撞上 if/else：部分走 A，部分走 B，硬件无法同时跑两条路。</text>
 
             <!-- ===== one warp with mixed wants ===== -->
-            <text x="350" y="100" fill="var(--ink-blue)" font-size="14" font-weight="bold" text-anchor="middle">ONE WARP — 32 lanes, mixed paths</text>
+            <text x="350" y="100" fill="var(--ink-blue)" font-size="14" font-weight="bold" text-anchor="middle">单 Warp — 32 通道走岔路</text>
             <g filter="url(#hd5)">
               <rect x="160" y="112" width="44" height="30" rx="3" fill="none" stroke="var(--ink-green)" stroke-width="1.8"/>
               <text x="182" y="132" fill="var(--ink-green)" font-size="13" font-weight="bold" text-anchor="middle">A</text>
@@ -586,42 +524,42 @@
               <text x="482" y="132" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">B</text>
             </g>
 
-            <text x="350" y="172" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">So it serializes — runs one path, then the other:</text>
+            <text x="350" y="172" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">只能串行化：先跑一条分支，再跑另一条：</text>
 
             <!-- ===== CYCLE 1 : run A ===== -->
-            <text x="90" y="208" fill="var(--ink-green)" font-size="14" font-weight="bold">CYCLE 1 — run A</text>
+            <text x="90" y="208" fill="var(--ink-green)" font-size="14" font-weight="bold">周期 1 — 跑 A</text>
             <g filter="url(#hd5)">
               <rect x="90" y="218" width="34" height="34" rx="3" fill="none" stroke="var(--ink-green)" stroke-width="2"/>
               <text x="107" y="240" fill="var(--ink-green)" font-size="14" font-weight="bold" text-anchor="middle">A</text>
               <rect x="128" y="218" width="34" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1" stroke-dasharray="3,3"/>
-              <text x="145" y="240" fill="var(--ink-navy)" font-size="10" text-anchor="middle" opacity="0.45">idle</text>
+              <text x="145" y="240" fill="var(--ink-navy)" font-size="10" text-anchor="middle" opacity="0.45">空等</text>
               <rect x="166" y="218" width="34" height="34" rx="3" fill="none" stroke="var(--ink-green)" stroke-width="2"/>
               <text x="183" y="240" fill="var(--ink-green)" font-size="14" font-weight="bold" text-anchor="middle">A</text>
               <rect x="204" y="218" width="34" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1" stroke-dasharray="3,3"/>
-              <text x="221" y="240" fill="var(--ink-navy)" font-size="10" text-anchor="middle" opacity="0.45">idle</text>
+              <text x="221" y="240" fill="var(--ink-navy)" font-size="10" text-anchor="middle" opacity="0.45">空等</text>
               <text x="258" y="240" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle">...</text>
             </g>
-            <text x="300" y="240" fill="var(--ink-navy)" font-size="13">half the lanes work, half sit idle</text>
+            <text x="300" y="240" fill="var(--ink-navy)" font-size="13">一半通道干活，一半空等</text>
 
             <!-- ===== CYCLE 2 : run B ===== -->
-            <text x="90" y="290" fill="var(--ink-red)" font-size="14" font-weight="bold">CYCLE 2 — run B (mask flipped)</text>
+            <text x="90" y="290" fill="var(--ink-red)" font-size="14" font-weight="bold">周期 2 — 跑 B（翻转掩码）</text>
             <g filter="url(#hd5)">
               <rect x="90" y="300" width="34" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1" stroke-dasharray="3,3"/>
-              <text x="107" y="322" fill="var(--ink-navy)" font-size="10" text-anchor="middle" opacity="0.45">idle</text>
+              <text x="107" y="322" fill="var(--ink-navy)" font-size="10" text-anchor="middle" opacity="0.45">空等</text>
               <rect x="128" y="300" width="34" height="34" rx="3" fill="none" stroke="var(--ink-red)" stroke-width="2"/>
               <text x="145" y="322" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">B</text>
               <rect x="166" y="300" width="34" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1" stroke-dasharray="3,3"/>
-              <text x="183" y="322" fill="var(--ink-navy)" font-size="10" text-anchor="middle" opacity="0.45">idle</text>
+              <text x="183" y="322" fill="var(--ink-navy)" font-size="10" text-anchor="middle" opacity="0.45">空等</text>
               <rect x="204" y="300" width="34" height="34" rx="3" fill="none" stroke="var(--ink-red)" stroke-width="2"/>
               <text x="221" y="322" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">B</text>
               <text x="258" y="322" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle">...</text>
             </g>
-            <text x="300" y="322" fill="var(--ink-navy)" font-size="13">now the first group sits idle</text>
+            <text x="300" y="322" fill="var(--ink-navy)" font-size="13">轮到第一批通道原地空等</text>
 
             <!-- ===== RIGHT : active mask ===== -->
             <line x1="540" y1="190" x2="540" y2="345" stroke="var(--ink-blue)" stroke-width="0.8" stroke-dasharray="3,4" filter="url(#hd5)"/>
-            <text x="615" y="200" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">ACTIVE MASK</text>
-            <text x="615" y="216" fill="var(--ink-navy)" font-size="11" text-anchor="middle">(32-bit on/off)</text>
+            <text x="615" y="200" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">活跃掩码</text>
+            <text x="615" y="216" fill="var(--ink-navy)" font-size="11" text-anchor="middle">（32 位开关）</text>
             <!-- cycle1 mask -->
             <text x="560" y="248" fill="var(--ink-green)" font-size="12" text-anchor="start">A:</text>
             <g filter="url(#hd5)">
@@ -646,37 +584,23 @@
             <text x="608" y="297" fill="var(--ink-red)" font-size="12" font-weight="bold" text-anchor="middle">1</text>
             <text x="628" y="297" fill="var(--ink-navy)" font-size="12" text-anchor="middle">0</text>
             <text x="648" y="297" fill="var(--ink-red)" font-size="12" font-weight="bold" text-anchor="middle">1</text>
-            <text x="615" y="328" fill="var(--ink-navy)" font-size="12" text-anchor="middle">1 = active, 0 = idle</text>
+            <text x="615" y="328" fill="var(--ink-navy)" font-size="12" text-anchor="middle">1 = 活跃, 0 = 空等</text>
 
             <!-- ===== takeaway ===== -->
             <rect x="50" y="392" width="600" height="56" rx="8" fill="none" stroke="var(--ink-red)" stroke-width="2" stroke-dasharray="6,4" filter="url(#hd5)"/>
-            <text x="350" y="416" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">Two paths run one after the other, not together.</text>
-            <text x="350" y="438" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">Double the time, half the efficiency.</text>
+            <text x="350" y="416" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">两条路径一前一后串行执行，无法并行。</text>
+            <text x="350" y="438" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">耗时翻倍，效率直接腰斩。</text>
           </svg>
-        </div>
-
-        <!-- Section 5 -->
-        <h2><span class="hl-yellow">The Silent Killers: Registers and Occupancy</span></h2>
-
-        <p>
-          Now the part that trips up almost everyone writing real kernels: registers. Each thread gets a slice of that fast register pool (1 cycle to access). But the pool is fixed. 
-        </p>
-
-        <p class="text-blue">
-          If a thread needs more registers than the hardware can give it, the leftover variables get dumped out to a place misleadingly called <strong class="hl-pink">local memory</strong>. Don't let the name fool you. Local memory physically lives out in the slow main memory. So a variable that took 1 cycle to reach now takes 200 or more. This is <em>register spilling</em>, turning your bullet train into a bicycle.
-        </p>
-
-        <p>
-          And registers feed directly into the deepest trap of all: <span class="hl-yellow">occupancy</span>. Occupancy is how full you keep the processing unit with active warps. Here's the math: say a unit can hold 65,536 registers and run at most 64 warps. If each thread uses 32 registers, all 64 warps fit. Full occupancy.
-        </p>
-
-        <p>
-          Now you add a few variables, and each thread needs 64 registers. Suddenly only half as many threads fit in the pool. Occupancy drops to 50%, and math units sit idle. You didn't change how many threads you launched; you just used more registers, and the hardware choked.
-        </p>
-
-        <!-- SVG Diagram: Registers and Occupancy (Section 5) -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 700 450" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
+</div>
+<!-- Section 5 -->
+<h2><span class="hl-yellow">无声杀手：寄存器与占用率</span></h2>
+<p>下面这个坑几乎绊倒过每一个写过真实 Kernel 的人：寄存器。每个线程都能从高速寄存器堆里分到一小块配额（访问仅需 1 个周期），但整个池子的总容量是固定死的。</p>
+<p class="text-blue">一旦单个线程索要的寄存器超出了硬件配额，多出来的变量就会被硬塞进一个名字极具误导性的地方——<strong class="hl-pink">本地内存（Local Memory）</strong>。千万别被“本地”俩字骗了，它在物理上其实位于缓慢的主存（DRAM）里。原本 1 个周期就能拿到的变量，瞬间变成 200 个周期起步。这就是<em>寄存器溢出（Register Spilling）</em>，直接把你的高铁降级成自行车。</p>
+<p>更致命的是，寄存器消耗直接牵动着最深的一道性能陷阱：<span class="hl-yellow">占用率（Occupancy）</span>。占用率衡量的是你用活跃 Warp 把处理单元塞得有多满。算笔硬账：假设单个 SM 共有 65,536 个寄存器，上限可驻留 64 个 Warp。如果每个线程只用 32 个寄存器，全部 64 个 Warp 都能塞进去——100% 满占用率。</p>
+<p>现在你随手多加了几个局部变量，每个线程涨到 64 个寄存器。寄存器池瞬间只能装下一半的线程，占用率骤降至 50%，大批算术单元被迫空转。你根本没改启动的线程总数，仅仅多用了几个寄存器，硬件就被活活卡住了脖子。</p>
+<!-- SVG Diagram: Registers and Occupancy (Section 5) -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 700 450" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
             <defs>
               <filter id="hd6" filterUnits="userSpaceOnUse" x="0" y="0" width="700" height="450">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="n"/>
@@ -690,13 +614,13 @@
             <line x1="318" y1="62" x2="318" y2="360" stroke="var(--ink-blue)" stroke-width="1.5" filter="url(#hd6)"/>
 
             <!-- ===== LEFT : spilling ===== -->
-            <text x="160" y="86" fill="var(--ink-blue)" font-size="15" font-weight="bold" text-anchor="middle">REGISTERS PER THREAD</text>
+            <text x="160" y="86" fill="var(--ink-blue)" font-size="15" font-weight="bold" text-anchor="middle">单线程寄存器配额</text>
 
-            <text x="25" y="112" fill="var(--ink-navy)" font-size="14">Each thread gets a slice of the</text>
-            <text x="25" y="130" fill="var(--ink-navy)" font-size="14">fast register pool (1 cycle).</text>
+            <text x="25" y="112" fill="var(--ink-navy)" font-size="14">每个线程从片上高速寄存器池</text>
+            <text x="25" y="130" fill="var(--ink-navy)" font-size="14">分得一小块（仅 1 周期）。</text>
 
             <!-- fast registers -->
-            <text x="25" y="162" fill="var(--ink-green)" font-size="13" font-weight="bold">FAST REGISTERS (on-chip)</text>
+            <text x="25" y="162" fill="var(--ink-green)" font-size="13" font-weight="bold">片上高速寄存器</text>
             <g fill="none" stroke="var(--ink-green)" stroke-width="1.7" filter="url(#hd6)">
               <rect x="25" y="172" width="26" height="26"/><rect x="55" y="172" width="26" height="26"/><rect x="85" y="172" width="26" height="26"/><rect x="115" y="172" width="26" height="26"/>
             </g>
@@ -704,11 +628,11 @@
             <line x1="150" y1="185" x2="178" y2="185" stroke="var(--ink-green)" stroke-width="1.5" filter="url(#hd6)"/>
             <line x1="178" y1="185" x2="171" y2="181" stroke="var(--ink-green)" stroke-width="1.5" stroke-linecap="round" filter="url(#hd6)"/>
             <line x1="178" y1="185" x2="171" y2="189" stroke="var(--ink-green)" stroke-width="1.5" stroke-linecap="round" filter="url(#hd6)"/>
-            <text x="220" y="190" fill="var(--ink-green)" font-size="14" font-weight="bold" text-anchor="middle">~1 cycle</text>
+            <text x="220" y="190" fill="var(--ink-green)" font-size="14" font-weight="bold" text-anchor="middle">~1 周期</text>
 
-            <text x="25" y="232" fill="var(--ink-navy)" font-size="14">Need more than the pool holds?</text>
-            <text x="25" y="252" fill="var(--ink-red)" font-size="14" font-weight="bold">SPILL to "local memory"</text>
-            <text x="25" y="272" fill="var(--ink-navy)" font-size="13">(the name lies — it's out in DRAM)</text>
+            <text x="25" y="232" fill="var(--ink-navy)" font-size="14">用量超出寄存器池上限？</text>
+            <text x="25" y="252" fill="var(--ink-red)" font-size="14" font-weight="bold">溢出至“本地内存”</text>
+            <text x="25" y="272" fill="var(--ink-navy)" font-size="13">（名字骗人 — 物理上在 DRAM）</text>
 
             <!-- spilled registers (red) -->
             <g fill="none" stroke="var(--ink-red)" stroke-width="1.7" filter="url(#hd6)">
@@ -718,13 +642,13 @@
             <line x1="90" y1="301" x2="120" y2="301" stroke="var(--ink-red)" stroke-width="1.5" filter="url(#hd6)"/>
             <line x1="120" y1="301" x2="113" y2="297" stroke="var(--ink-red)" stroke-width="1.5" stroke-linecap="round" filter="url(#hd6)"/>
             <line x1="120" y1="301" x2="113" y2="305" stroke="var(--ink-red)" stroke-width="1.5" stroke-linecap="round" filter="url(#hd6)"/>
-            <text x="195" y="298" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">200+ cycles (slow!)</text>
-            <text x="160" y="344" fill="var(--ink-navy)" font-size="14" font-style="italic" text-anchor="middle">bullet train -> bicycle</text>
+            <text x="195" y="298" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">200+ 周期（极慢!）</text>
+            <text x="160" y="344" fill="var(--ink-navy)" font-size="14" font-style="italic" text-anchor="middle">高铁 -&gt; 自行车</text>
 
             <!-- ===== RIGHT : occupancy table ===== -->
-            <text x="500" y="86" fill="var(--ink-blue)" font-size="15" font-weight="bold" text-anchor="middle">OCCUPANCY: HOW FULL IS THE SM?</text>
-            <text x="340" y="112" fill="var(--ink-navy)" font-size="13">Example SM: <tspan font-weight="bold">65,536</tspan> registers, max <tspan font-weight="bold">64</tspan> warps.</text>
-            <text x="340" y="132" fill="var(--ink-navy)" font-size="13">More registers per thread -> fewer warps fit.</text>
+            <text x="500" y="86" fill="var(--ink-blue)" font-size="15" font-weight="bold" text-anchor="middle">占用率：SM 塞得有多满？</text>
+            <text x="340" y="112" fill="var(--ink-navy)" font-size="13">示例 SM: <tspan font-weight="bold">65,536</tspan> 寄存器，上限 <tspan font-weight="bold">64</tspan> Warp。</text>
+            <text x="340" y="132" fill="var(--ink-navy)" font-size="13">单线程寄存器越多 -&gt; 装下的 Warp 越少。</text>
 
             <!-- table -->
             <rect x="340" y="148" width="340" height="160" fill="none" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#hd6)"/>
@@ -736,76 +660,52 @@
             <line x1="590" y1="148" x2="590" y2="308" stroke="var(--ink-navy)" stroke-width="1" filter="url(#hd6)"/>
 
             <!-- headers -->
-            <text x="385" y="166" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">regs /</text>
-            <text x="385" y="180" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">thread</text>
-            <text x="470" y="166" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">warps</text>
-            <text x="470" y="180" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">that fit</text>
-            <text x="550" y="173" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">occupancy</text>
-            <text x="635" y="173" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">effect</text>
+            <text x="385" y="166" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">寄存器/</text>
+            <text x="385" y="180" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">线程</text>
+            <text x="470" y="166" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">可容纳</text>
+            <text x="470" y="180" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">Warp 数</text>
+            <text x="550" y="173" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">占用率</text>
+            <text x="635" y="173" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">效果</text>
 
             <!-- row1 -->
             <text x="385" y="211" fill="var(--ink-navy)" font-size="14" text-anchor="middle">32</text>
             <text x="470" y="211" fill="var(--ink-navy)" font-size="14" text-anchor="middle">64</text>
             <text x="550" y="211" fill="var(--ink-green)" font-size="14" font-weight="bold" text-anchor="middle">100%</text>
-            <text x="635" y="211" fill="var(--ink-navy)" font-size="12" text-anchor="middle">full speed</text>
+            <text x="635" y="211" fill="var(--ink-navy)" font-size="12" text-anchor="middle">全速运行</text>
             <!-- row2 -->
             <text x="385" y="251" fill="var(--ink-navy)" font-size="14" text-anchor="middle">64</text>
             <text x="470" y="251" fill="var(--ink-navy)" font-size="14" text-anchor="middle">32</text>
             <text x="550" y="251" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">50%</text>
-            <text x="635" y="251" fill="var(--ink-navy)" font-size="12" text-anchor="middle">half idle</text>
+            <text x="635" y="251" fill="var(--ink-navy)" font-size="12" text-anchor="middle">半数空转</text>
             <!-- row3 -->
             <text x="385" y="291" fill="var(--ink-navy)" font-size="14" text-anchor="middle">96</text>
             <text x="470" y="291" fill="var(--ink-navy)" font-size="14" text-anchor="middle">21</text>
             <text x="550" y="291" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">~33%</text>
-            <text x="635" y="291" fill="var(--ink-navy)" font-size="12" text-anchor="middle">mostly idle</text>
+            <text x="635" y="291" fill="var(--ink-navy)" font-size="12" text-anchor="middle">大部空转</text>
 
             <!-- takeaway -->
             <rect x="50" y="382" width="600" height="56" rx="8" fill="none" stroke="var(--ink-red)" stroke-width="2" stroke-dasharray="6,4" filter="url(#hd6)"/>
-            <text x="350" y="406" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">More registers per thread -> fewer warps -></text>
-            <text x="350" y="428" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">lower occupancy -> lower performance.</text>
+            <text x="350" y="406" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">单线程寄存器↑ -&gt; 活跃 Warp↓ -&gt;</text>
+            <text x="350" y="428" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">占用率↓ -&gt; 整体性能暴跌。</text>
           </svg>
-        </div>
-
-
-        <!-- Section 6: Why Auto-Compilation Fails -->
-        <h2><span class="hl-pink">The Answer: Why the Compiler Can't Save You</span></h2>
-
-        <p>
-          So let's go back to the title of this chapter: why can't you just take standard C++ code and let a clever compiler turn it into GPU instructions? 
-        </p>
-
-        <p class="text-blue">
-          Because standard C++ was designed for the "Heavy Engine." The language assumes threads are independent, memory is flat, and branching is practically free. A compiler translating a standard <code>for</code> loop has no way to know how to chop your data into a grid, how to size the blocks to avoid killing register occupancy, or which variables need to sit in the shared scratchpad to avoid melting the memory bus.
-        </p>
-
-        <p>
-          If a compiler simply unrolled a C++ loop and dumped it onto the GPU's "Conveyor Belt", it would shatter the lockstep execution, spill registers to slow memory, and stall out. The compiler lacks the vocabulary to map standard code onto this radically different hardware. 
-        </p>
-
-        <p>
-          To write fast GPU code, you need a way to explicitly tell the hardware about blocks, grids, and shared memory. You need a new vocabulary. That vocabulary is CUDA.
-        </p>
-
-        <!-- Conclusion -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-          <p>
-            So the whole picture comes together. A GPU thread is not a worker, it's an index and a program counter riding one lane of a 32-wide warp. 
-          </p>
-          <p>
-            Blocks exist so the wiring stays sane, the resources stay accountable, and the same code scales from a laptop to a supercomputer. Warps run in lockstep, so branching splits them and slows everything down. And registers quietly govern how much of the chip you actually get to use, where one careless variable can halve your performance.
-          </p>
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            Understand what the thread actually is,<br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;">and you stop fighting the hardware and start working with it.</span>
-          </p>
-        </div>
-
-        <!-- SVG Diagram: The Overall Picture -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 700 400" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
+</div>
+<!-- Section 6: Why Auto-Compilation Fails -->
+<h2><span class="hl-pink">答案：为什么编译器救不了你</span></h2>
+<p>现在回到本章标题提出的问题：为什么不能直接拿一份标准 C++ 代码，交给足够聪明的编译器自动编译成 GPU 指令？</p>
+<p class="text-blue">因为标准 C++ 是为 CPU 那台“重型引擎”量身定做的。这门语言在骨子里假设：线程彼此独立、内存平坦统一、分支跳转几乎免费。编译器面对一个普通的 <code>for</code> 循环时，根本无从得知该如何把你的数据切分成网格、线程块该定多大才不会打爆寄存器占用率，也猜不到哪些变量必须搬进共享暂存器以免把内存总线压垮。</p>
+<p>如果编译器只是机械地把 C++ 循环展开、一股脑倒进 GPU 的“流水线传送带”，它会瞬间击碎步调一致的执行模型、把寄存器溢满到慢速主存，最后让整条流水线彻底停摆。面对架构天差地别的硬件，传统编译器压根缺乏表达映射关系的词汇表。</p>
+<p>想写出高性能 GPU 代码，你必须有一套手段，显式地向硬件交代清楚线程块、线程网格和共享内存的布局。你需要一套全新的工程词汇表——这套词汇表，就是 CUDA。</p>
+<!-- Conclusion -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>到这里，整幅拼图完整合拢了。GPU 线程不是独立干活的工人，它只是一个索引号加一个程序计数器，搭在 32 通道宽的 Warp 顺风车上前进。</p>
+<p>线程块的存在，是为了把布线压在可控范围内、让资源账算得清清楚楚，并让同一份代码从笔记本无缝扩展到超级计算机。Warp 必须步调一致，所以分支跳转会把队伍劈开、拖垮全局效率。而寄存器则在暗处掌控着你究竟能调动多少芯片算力——随手多写一个漫不经心的变量，就足以让性能腰斩。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">看透线程在硬件里的真实面目，<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;">你就能停止与硬件对抗，转而顺着它的物理规律借力。</span></p>
+</div>
+<!-- SVG Diagram: The Overall Picture -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 700 400" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
             <defs>
               <filter id="hd7" filterUnits="userSpaceOnUse" x="0" y="0" width="700" height="400">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="n"/>
@@ -821,22 +721,22 @@
             <text x="350" y="217" fill="var(--ink-navy)" font-size="16" font-style="italic" text-anchor="middle">vs</text>
 
             <!-- ===== LEFT : CPU thread ===== -->
-            <text x="180" y="88" fill="var(--ink-blue)" font-size="17" font-weight="bold" text-anchor="middle">CPU THREAD</text>
-            <text x="180" y="110" fill="var(--ink-navy)" font-size="14" font-style="italic" text-anchor="middle">"the heavy engine"</text>
+            <text x="180" y="88" fill="var(--ink-blue)" font-size="17" font-weight="bold" text-anchor="middle">CPU 线程</text>
+            <text x="180" y="110" fill="var(--ink-navy)" font-size="14" font-style="italic" text-anchor="middle">“重型引擎”</text>
 
             <rect x="85" y="132" width="190" height="184" rx="4" fill="none" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd7)"/>
             <line x1="85" y1="166" x2="275" y2="166" stroke="var(--ink-green)" stroke-width="1.2" filter="url(#hd7)"/>
             <line x1="85" y1="252" x2="275" y2="252" stroke="var(--ink-green)" stroke-width="1.2" filter="url(#hd7)"/>
-            <text x="180" y="154" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">massive logic engine</text>
-            <text x="180" y="196" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">heavy private state</text>
-            <text x="180" y="216" fill="var(--ink-navy)" font-size="12" text-anchor="middle">(stack, registers, PC,</text>
-            <text x="180" y="232" fill="var(--ink-navy)" font-size="12" text-anchor="middle">branch predictor)</text>
-            <text x="180" y="278" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">independent —</text>
-            <text x="180" y="297" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">runs its own path</text>
+            <text x="180" y="154" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">庞大控制逻辑引擎</text>
+            <text x="180" y="196" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">沉重私有状态</text>
+            <text x="180" y="216" fill="var(--ink-navy)" font-size="12" text-anchor="middle">（栈、寄存器、PC、</text>
+            <text x="180" y="232" fill="var(--ink-navy)" font-size="12" text-anchor="middle">分支预测器）</text>
+            <text x="180" y="278" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">完全独立 —</text>
+            <text x="180" y="297" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">各走各的执行路径</text>
 
             <!-- ===== RIGHT : GPU thread ===== -->
-            <text x="525" y="88" fill="var(--ink-blue)" font-size="17" font-weight="bold" text-anchor="middle">GPU THREAD</text>
-            <text x="525" y="110" fill="var(--ink-navy)" font-size="14" font-style="italic" text-anchor="middle">"the conveyor belt"</text>
+            <text x="525" y="88" fill="var(--ink-blue)" font-size="17" font-weight="bold" text-anchor="middle">GPU 线程</text>
+            <text x="525" y="110" fill="var(--ink-navy)" font-size="14" font-style="italic" text-anchor="middle">“流水线传送带”</text>
 
             <!-- lane boxes -->
             <rect x="398" y="132" width="36" height="28" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd7)"/>
@@ -865,7 +765,7 @@
 
             <!-- instruction box -->
             <rect x="398" y="196" width="236" height="34" rx="4" fill="var(--paper-bg)" stroke="var(--ink-green)" stroke-width="2" filter="url(#hd7)"/>
-            <text x="516" y="218" fill="var(--ink-navy)" font-size="13" font-weight="bold" font-style="italic" text-anchor="middle">one instruction (warp broadcast)</text>
+            <text x="516" y="218" fill="var(--ink-navy)" font-size="13" font-weight="bold" font-style="italic" text-anchor="middle">一条指令（Warp 同步广播）</text>
 
             <!-- arrows down from instruction -->
             <line x1="416" y1="234" x2="416" y2="255" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd7)"/>
@@ -881,19 +781,16 @@
             <line x1="613" y1="255" x2="608" y2="249" stroke="var(--ink-navy)" stroke-width="1.4" stroke-linecap="round" filter="url(#hd7)"/>
             <line x1="613" y1="255" x2="618" y2="249" stroke="var(--ink-navy)" stroke-width="1.4" stroke-linecap="round" filter="url(#hd7)"/>
 
-            <text x="516" y="288" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">just an index + a data slot</text>
-            <text x="516" y="308" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">locked in lockstep</text>
+            <text x="516" y="288" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">仅索引号 + 数据槽位</text>
+            <text x="516" y="308" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">步调一致锁死同行</text>
 
             <!-- bottom takeaway strip -->
             <rect x="50" y="346" width="600" height="40" rx="8" fill="none" stroke="var(--ink-red)" stroke-width="2" stroke-dasharray="6,4" filter="url(#hd7)"/>
-            <text x="350" y="371" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">Understand what the thread is, and you stop fighting the hardware.</text>
+            <text x="350" y="371" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">看透线程的真实面目，就不再与硬件对抗。</text>
           </svg>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
+</div>
+</div>
+</div>
+</div>
 </body>
-
 </html>

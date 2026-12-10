@@ -1,0 +1,2620 @@
+{
+  "chapter": 21,
+  "rel_path": "the-hardware-hierarchy/chapter-21.html",
+  "svg_count": 9,
+  "head_title": {
+    "src": "The Hardware Hierarchy - Chapter 21: Why RAM isn't visible to the GPU",
+    "zh": "硬件层次结构 - 第 21 章：为什么主机内存（RAM）对 GPU 不可见"
+  },
+  "nav_prev": {
+    "src": "← Chapter 20: Why shared memory is fast",
+    "zh": "← 第 20 章：为什么共享内存如此之快"
+  },
+  "nav_next": {
+    "src": "Chapter 22: Kernel launch overhead →",
+    "zh": "第 22 章：Kernel 启动开销 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE HARDWARE HIERARCHY — </span>Chapter 21",
+    "zh_html": "<span class=\"title-prefix\">硬件层次结构 — </span>第 21 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Why RAM isn't visible to the GPU</span>",
+      "zh_html": "<span class=\"hl-pink\">为什么主机内存（RAM）对 GPU 不可见</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*two computers, one box, one very narrow bridge*",
+      "zh_html": "*两台计算机，一只机箱，一座极窄的桥*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "People say <strong class=\"hl-yellow\">put it on the GPU</strong> like it's a magic speed button. Sometimes you press it and your code gets slower than a cheap laptop. Understanding why comes down to one fact almost nobody internalizes at first. <strong class=\"hl-red\">Your computer is not one machine</strong>. It's two computers in one box, each with its own separate memory, joined by a single slow bridge. And most of the time the bridge, not the math, decides how fast you go.",
+      "zh_html": "人们常说<strong class=\"hl-yellow\">“扔到 GPU 上跑”</strong>，仿佛按一下就能开启魔法加速。可有时你真按下去，程序反而跑得比廉价笔记本还慢。搞懂背后的原因，全系于一个初学时几乎没人真正吃透的物理事实：<strong class=\"hl-red\">你的电脑根本不是一台机器</strong>。它其实是塞在同一个机箱里的两台独立计算机，各自独占一套物理隔离的内存，中间只靠一座窄慢的桥相连。绝大多数时候，决定你跑多快的不是算术速度，而是这座桥。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Start with the divide itself. The CPU owns one pile of memory, the system RAM. The GPU owns a completely different pile, its own dedicated VRAM. These are <strong class=\"hl-red\">not the same memory with different labels</strong>. They are different technologies built for opposite goals, and that difference is the whole story.",
+      "zh_html": "<span class=\"arrow\">↳</span> 先从这道物理鸿沟本身看起。CPU 独占一堆内存，即主机系统内存（Host RAM）；GPU 独占另一堆截然不同的内存，即专属设备显存（Device VRAM）。它们<strong class=\"hl-red\">绝不是贴了不同标签的同一种内存</strong>，而是为两个相反目标造出来的两套硬件技术——整个故事的根源就在这里。"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Two Memories Built for Opposite Goals</span>",
+      "zh_html": "<span class=\"hl-blue\">为相反目标而造的两套内存</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-green\">System RAM is tuned for low latency.</strong> The CPU mostly does one branchy, sequential thing at a time, so it wants a single item back instantly. <strong class=\"hl-pink\">VRAM is tuned for raw throughput.</strong> The GPU has thousands of cores that all want a flood of data at the same instant, so VRAM is built to deliver a huge gush rather than a quick single hit.",
+      "zh_html": "<strong class=\"hl-green\">系统 RAM 为低延迟而调校。</strong>CPU 大多数时候按顺序处理充满分支判断的单条任务流，它要的是取单个数据时瞬间返回。<strong class=\"hl-pink\">VRAM 则为极致吞吐量而生。</strong>GPU 拥有成千上万个核心，它们在同一瞬间同时张口要海量数据，因此 VRAM 追求的是开闸泄洪般的一次性大流量供给，而不是单次点射的毫秒必争。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And here is the question that exposes why you can't just use the fast one everywhere. If low latency means getting a byte instantly, shouldn't the GPU want that too? Wouldn't its threads compute faster pulling from the snappy CPU memory?",
+      "zh_html": "顺着往下问，就能戳破“为什么不干脆全用更快的那种内存”的幻想：既然低延迟意味着瞬间拿到一个字节，GPU 难道不也想要吗？让 GPU 线程直接从反应灵敏的 CPU 内存里取数，算得岂不是更快？"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "With one thread, yes. But a GPU has <strong class=\"hl-yellow\">ten thousand</strong>. Picture the low-latency memory as a vending machine that drops one snack instantly — wonderful for one person. But line up ten thousand threads at that one machine and thread number ten thousand waits through ten thousand presses. <strong class=\"hl-red\">The instant response is destroyed by the queue.</strong> Now picture the GPU memory as a dump truck that takes longer to arrive but then drops ten thousand snacks on the floor at once, so every thread grabs its own at the same moment. <strong class=\"hl-green\">The slower start wins because the throughput serves everyone together.</strong>",
+      "zh_html": "如果只有一个线程，确实如此。但 GPU 里有<strong class=\"hl-yellow\">一万个线程</strong>。把低延迟内存想象成一台自动售货机：按一下立刻掉出一包零食，一个人用爽极了。可要是让一万个线程排在这台机器前面，第一万号线程就得苦等前面按完一万次。<strong class=\"hl-red\">排起长队后，所谓的瞬间响应彻底荡然无存。</strong>再把 GPU 显存想象成一辆自卸卡车：它开到现场确实要多花点时间，但车斗一翻，一万包零食同时倾泻在地，每个线程在同一瞬间各自抓走自己那份。<strong class=\"hl-green\">起步慢一点反而大获全胜，因为高吞吐量能同时喂饱所有人。</strong>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> You physically cannot build one memory that does both at once, so the two computers keep two different memories. Which also kills the dream of one big shared pool — because the fast GPU memory only hits its enormous speed when it's physically stacked against the GPU die, and you can't put it next to the CPU too.",
+      "zh_html": "<span class=\"arrow\">↳</span> 物理规律决定了你造不出既极致低延迟又极致高吞吐的单一内存，所以这两台计算机必须各守各的内存。这也顺带击碎了“共用一大块统一高速内存池”的美梦——高速显存只有在物理上紧贴 GPU 裸片（Die）封装堆叠时才能跑出恐怖带宽，你不可能同时把它贴在 CPU 旁边。"
+    },
+    {
+      "id": "block_9",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The Bridge — Villain of the Story</span>",
+      "zh_html": "<span class=\"hl-red\">那座桥——整个故事的头号反派</span>"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the bridge between these two worlds, and it is the villain of this whole story. The two memories are joined by a connection called the <strong class=\"hl-pink\">PCIe bus</strong>. Inside the GPU, data moves at well over a <strong class=\"hl-green\">thousand gigabytes per second</strong> — an internal superhighway. The bridge between CPU and GPU moves only a few tens of gigabytes per second. So the bridge is something like <strong class=\"hl-red\">fifteen to thirty times narrower</strong> than the highway it feeds. Every single byte that crosses from the CPU side to the GPU side squeezes through that choke point.",
+      "zh_html": "接下来看看连接这两个世界的桥，它正是全章的头号反派。两套内存之间靠一条叫作 <strong class=\"hl-pink\">PCIe 总线</strong> 的通道相连。在 GPU 内部，数据以远超<strong class=\"hl-green\">每秒一千 GB</strong> 的速度狂奔，堪比片内超级高速公路；而横跨 CPU 与 GPU 之间的这座桥，每秒只能通过区区几十 GB。算下来，这座桥比它所衔接的内部高速路足足<strong class=\"hl-red\">窄了十五到三十倍</strong>。从 CPU 一侧运往 GPU 一侧的每一个字节，都必须硬生生挤过这个咽喉要道。"
+    },
+    {
+      "id": "block_11",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Copy-Compute-Copy Dance</span>",
+      "zh_html": "<span class=\"hl-yellow\">拷贝—计算—拷回三步舞</span>"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Because the two memories are separate, you can't just compute. You have to do a <strong class=\"hl-blue\">three-step dance</strong> every time. First, copy the input data across the narrow bridge into GPU memory. Second, launch the work, which runs on data now sitting in GPU memory. Third, copy the result back across the bridge. <strong class=\"hl-pink\">Copy in, compute, copy out.</strong> And those three steps are serial — you cannot compute on data that's still crossing the bridge.",
+      "zh_html": "正因为主机内存与设备显存物理隔离，你没法上来就直接算，每次都得跳一套<strong class=\"hl-blue\">三步舞</strong>：第一步，把输入数据跨过窄桥拷贝进 GPU 显存；第二步，启动计算任务，让核心处理已经落户显存的数据；第三步，把结果再跨桥拷贝回主机内存。<strong class=\"hl-pink\">拷入、计算、拷出。</strong>而且这三步严格串行——数据还在过桥的半路上，GPU 根本无从下口计算。"
+    },
+    {
+      "id": "block_13",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">Amdahl's Law — The Trap That Catches Everyone</span>",
+      "zh_html": "<span class=\"hl-red\">阿姆达尔定律——人人都会踩中的陷阱</span>"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the trap that catches everyone, and it has a name worth knowing: <strong class=\"hl-red\">Amdahl's Law</strong>. Say the actual GPU math takes 1 millisecond — blazing. But moving the data across the narrow bridge takes 100 milliseconds. Your real wall-clock time is 101 milliseconds, <strong class=\"hl-yellow\">almost entirely bridge</strong>. Meanwhile a plain CPU, with the data already sitting right next to it, might finish the whole job in 20. So the GPU, despite doing the math fifty times faster, <strong class=\"hl-pink\">made the program five times slower</strong>.",
+      "zh_html": "现在来看那个几乎所有人都踩过的坑，它有个值得记住的大名：<strong class=\"hl-red\">阿姆达尔定律（Amdahl's Law）</strong>。假设 GPU 真正做算术只花了 1 毫秒，快如闪电；可把数据搬过那座窄桥花了 100 毫秒。最终墙上时钟走过的真实耗时是 101 毫秒，<strong class=\"hl-yellow\">几乎全耗在了过桥上</strong>。反观普通 CPU，数据原本就躺在手边，20 毫秒就能把整件事干完。结果就是：GPU 尽管算得比 CPU 快了五十倍，却<strong class=\"hl-pink\">把整个程序拖慢了五倍</strong>。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The lesson is brutal and simple. What matters is the <strong class=\"hl-blue\">total time on the clock</strong>, not how fast the math units can theoretically go. A GPU starved for data, waiting on the bridge, is not helping you.",
+      "zh_html": "<span class=\"arrow\">↳</span> 教训残酷而直白：真正算数的是<strong class=\"hl-blue\">端到端的总耗时</strong>，而不是算术单元理论上能飙到多快。一颗守在桥头干等数据的 GPU，帮不上任何忙。"
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">When Is the GPU Actually Worth It?</span>",
+      "zh_html": "<span class=\"hl-green\">GPU 究竟什么时候才值回票价？</span>"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Only when the <strong class=\"hl-green\">compute time dwarfs the transfer time</strong>. If you cross the bridge once and then grind on that data for thousands of steps without going back, the one-time crossing cost becomes a rounding error against all the math. The ratio of math to bytes moved has to be high. And that points straight at the defenses.",
+      "zh_html": "只有当<strong class=\"hl-green\">计算耗时远远压倒传输耗时</strong>时才划算。如果你只过一次桥，随后就地对这批数据反复演算成千上万步，中途不再往返，那么那笔一次性的过桥费在海量计算面前就缩水成了微不足道的零头。核心指标在于“每搬运一个字节能换来多少次运算”——这个比值必须足够高。所有的破局手段，都直指这一点。"
+    },
+    {
+      "id": "block_18",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Defense 1: Reuse — Do Enormous Math Per Byte</span>",
+      "zh_html": "<span class=\"hl-blue\">防线一：复用——榨干每个字节的算力价值</span>"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The first defense is <strong class=\"hl-yellow\">reuse</strong> — do enormous math per byte. The perfect GPU job uploads data once, performs a mountain of operations on every element, and sends back a tiny result. Training a neural network is exactly this: you load the weights and a batch, then run an enormous number of operations on them <strong class=\"hl-green\">without touching the CPU again</strong>. Multiplying two large matrices does work that grows with the <strong class=\"hl-blue\">cube of the size</strong> while the data only grows with the square, so the bigger the problem, the more the math drowns out the transfer. <strong class=\"hl-pink\">High math-to-bytes is what makes the bridge crossing worth it.</strong>",
+      "zh_html": "第一道防线是<strong class=\"hl-yellow\">复用（Reuse）</strong>——为每个搬运过来的字节做足海量运算。最契合 GPU 的任务形态是：数据只上传一次，对每个元素执行铺天盖地的计算，最后只传回一个极小的结果。神经网络训练正是典范：把权重和一批样本送进显存后，就能连续跑完海量运算，<strong class=\"hl-green\">全程不再惊动 CPU</strong>。大矩阵乘法亦然：计算量随矩阵尺寸的<strong class=\"hl-blue\">立方增长</strong>，而数据搬运量只随平方增长；问题规模越大，算力耗时就越能彻底淹没传输耗时。<strong class=\"hl-pink\">高算术字节比，才是让过桥费物有所值的根本。</strong>"
+    },
+    {
+      "id": "block_20",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Defense 2: Overlap — Called Streams</span>",
+      "zh_html": "<span class=\"hl-blue\">防线二：掩盖重叠——流（Streams）</span>"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The second defense is <strong class=\"hl-yellow\">overlap</strong>, called streams. The idea is: why let the bridge sit idle while the GPU computes, and why let the GPU sit idle while the bridge copies? So you chop the data into chunks and <strong class=\"hl-green\">pipeline them</strong>. While the GPU computes on chunk two, the bridge is already hauling chunk three in, and hauling chunk one's result back out. Done well, <strong class=\"hl-blue\">the transfer hides behind the compute</strong>, and your total time becomes the longer of the two instead of their sum.",
+      "zh_html": "第二道防线是<strong class=\"hl-yellow\">重叠（Overlap）</strong>，工程上叫作流（Streams）。思路很直接：GPU 在算的时候，凭什么让 PCIe 桥闲着？桥在搬数据的时候，又凭什么让 GPU 干等？于是你把大块数据切分成若干小块，让它们<strong class=\"hl-green\">流水线化推进</strong>：当 GPU 正在计算第 2 块时，总线已经在同步把第 3 块运进显存，同时把第 1 块的结果运回主机。调度得当时，<strong class=\"hl-blue\">数据传输就被藏在了计算背后</strong>，总耗时从“传输 + 计算”压缩成了两者中的较大值。"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But this only works if the compute per chunk is big enough to cover the next chunk's transfer. If your math is too light, the GPU finishes a chunk and then sits waiting for the next one to arrive anyway. <strong class=\"hl-red\">You didn't hide the transfer — you just chopped your idle time into smaller pieces.</strong>",
+      "zh_html": "但这招有个前提：每一小块的计算时间必须足够长，才能盖住下一块的传输时间。如果单块计算太轻，GPU 算完一块还是得停下来干等下一块过桥。<strong class=\"hl-red\">你并没有把传输时间藏起来——只是把原本一整段空闲切碎成了许多小段。</strong>"
+    },
+    {
+      "id": "block_23",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Defense 3: Unified Memory — Convenience, Not a Fix</span>",
+      "zh_html": "<span class=\"hl-blue\">防线三：统一内存——写代码省心，物理瓶颈照旧</span>"
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The third thing people reach for is <strong class=\"hl-pink\">unified memory</strong>, where you use one pointer that both the CPU and GPU can touch, and the system moves data behind the scenes so you don't write the copies yourself. And the question it begs is: if the system handles it automatically, isn't the problem solved?",
+      "zh_html": "人们常抓起的第三件武器叫<strong class=\"hl-pink\">统一内存（Unified Memory）</strong>：你只需维护一个 CPU 和 GPU 都能访问的指针，由底层系统在幕后自动搬运数据，省去了手写拷贝代码的麻烦。这立刻引出一个问题：既然系统全自动代劳了，过桥瓶颈不就迎刃而解了吗？"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It isn't. Unified memory is a <strong class=\"hl-yellow\">convenience in the code, not a change in the physics</strong>. Under the hood the pages still cross the same narrow bridge. When the GPU touches data still living on the CPU side, the hardware stops dead, faults, and the system scrambles to copy that page across before resuming. If your access pattern jumps around randomly, you trigger a <strong class=\"hl-red\">storm of page faults</strong> and end up slower than if you had just done one clean bulk copy yourself. <strong class=\"hl-pink\">The syntax got easier. The bridge did not get wider.</strong>",
+      "zh_html": "并没有。统一内存只是<strong class=\"hl-yellow\">代码层面的便利，丝毫没有改写物理现实</strong>。在底层，内存页依然得老老实实跨过同一座窄桥。每当 GPU 触碰还留在 CPU 一侧的数据，硬件就会当场停顿、触发缺页异常（Page Fault），系统再手忙脚乱把那一页跨桥拷过来，随后才能恢复执行。如果你的访存模式随机四处乱跳，就会引爆一场<strong class=\"hl-red\">缺页异常风暴</strong>，跑得比你自己做一次干脆利落的整块拷贝还要慢。<strong class=\"hl-pink\">语法确实变轻松了，可那座桥一寸也没变宽。</strong>"
+    },
+    {
+      "id": "block_26",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-red\">The Tempting Shortcut That Makes It Worse</span>",
+      "zh_html": "<span class=\"hl-red\">看似诱人却雪上加霜的捷径</span>"
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And to see the bridge at its absolute worst, consider the tempting shortcut: why copy at all? Why not let the GPU just reach across the bridge for each value as it computes? Because then every single math instruction — something that should take a cycle or two — now <strong class=\"hl-red\">waits on a full round trip across the slowest connection in the machine</strong>. Instead of hiding memory delay, you've wired the slowest bus directly into the math loop, and the cores spend nearly all their time frozen, waiting for signals to crawl across the motherboard. <strong class=\"hl-pink\">The only winning move is to pay the crossing cost once</strong>, get the data into fast GPU memory, and then feast on that internal superhighway.",
+      "zh_html": "想知道这座桥最可怕的一面，不妨设想一条听起来很诱人的捷径：干嘛要提前拷贝呢？直接让 GPU 在每一步计算时伸手跨桥去主机 RAM 拿一个数不行吗？答案是灾难性的：原本只需一两个周期的算术指令，现在每条都得<strong class=\"hl-red\">干等一次横跨整台机器最慢通道的完整往返</strong>。你非但没有隐藏访存延迟，反而把最慢的 PCIe 总线硬接进了计算内循环，核心几乎把所有时间都耗死在了傻等信号爬过主板的过程中。<strong class=\"hl-pink\">唯一能赢的打法，就是一次性付清过桥费</strong>，把数据搬进高速显存，再在片内超级高速路上放开手脚狂奔。"
+    },
+    {
+      "id": "block_28",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Your machine is two computers with two separate memories built for opposite goals, joined by a bridge far narrower than either side's internal speed. Every byte that crosses is expensive, the work is a serial copy-compute-copy dance, and a fast math kernel trapped behind a slow transfer is slower overall than never using the GPU at all.",
+      "zh_html": "你的电脑其实是两台计算机，配着两套为相反目标造出来的物理隔离内存，中间连着一座远比各自内部通道窄得多的桥。跨桥的每一个字节都代价不菲，执行过程是串行的“拷入—计算—拷出”三步舞；一个算力极强的 Kernel 一旦被困在慢速传输身后，整体表现反而不如干脆留在 CPU 上跑。"
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The GPU only wins when the math per byte is huge, or when you cleverly hide the transfer behind compute.",
+      "zh_html": "只有当每字节对应的计算量极其庞大，或者你能巧妙地将传输隐藏在计算背后时，GPU 才能真正胜出。"
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The bottleneck is almost never the math.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">It's moving the data to where the math can happen.</span><br/>\n            The bridge is the real enemy.",
+      "zh_html": "瓶颈几乎从来不是算术本身。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">真正的瓶颈，是把数据搬到能做算术的地方。</span><br/>\n那座桥，才是真正的敌人。"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "74",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "low latency  vs  throughput",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "低延迟 vs. 高吞吐"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "250",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "VS",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "VS"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "110",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "LOW LATENCY = VENDING MACHINE",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "低延迟 = 自动售货机"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "128",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "great for ONE — bad for 10,000",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "单人极爽 — 万人崩溃"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "52",
+        "y": "232",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "instant",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "瞬时"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "202",
+        "y": "208",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "10,000 threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "10,000 线程"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "202",
+        "y": "223",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "line up…",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "排队中…"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "322",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "instant response",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "瞬时响应"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "338",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "destroyed by the queue!",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "被长队彻底摧毁！"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "110",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "HIGH THROUGHPUT = DUMP TRUCK",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "高吞吐 = 自卸卡车"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "128",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "slower to arrive — but feeds EVERYONE",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "起步略慢 — 一次喂饱所有人"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "488",
+        "y": "179",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "VRAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "VRAM"
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "320",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "everyone gets data",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "全员拿到数据"
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "336",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "at the same time",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "同一瞬间"
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "420",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "You can't build one memory that is both low latency AND high throughput —",
+      "keep_as_is": false,
+      "max_cjk_chars": 42,
+      "zh": "物理上造不出同时兼具低延迟与高吞吐的单一内存——"
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "442",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "and the fast GPU memory must sit physically next to the GPU die.",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": "且高速显存必须紧贴 GPU 裸片封装。"
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "102",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU SIDE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "CPU 侧"
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "122",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "owns System RAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "独占系统 RAM"
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "140",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(low latency)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "（低延迟）"
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "88",
+        "y": "196",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU"
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "208",
+        "y": "252",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "System RAM (DDR)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "系统 RAM (DDR)"
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "54",
+        "y": "278",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• small, instant hits",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "• 小批量瞬时命中"
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "54",
+        "y": "298",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• great for branchy,",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "• 擅长多分支、"
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "54",
+        "y": "318",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "   ",
+      "trail_ws": "",
+      "src": "sequential work",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "串行任务"
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "54",
+        "y": "338",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• one thread at a time",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "• 专注单线程响应"
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "196",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "not the same",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "不是同一种"
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "212",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "memory!",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "内存！"
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "254",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "different tech.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "技术不同，"
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "269",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "different goals.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "目标相反。"
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "102",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU SIDE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "GPU 侧"
+    },
+    {
+      "id": "svg_1_t_14_s_0",
+      "svg_idx": 1,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "122",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "owns VRAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "独占 VRAM"
+    },
+    {
+      "id": "svg_1_t_15_s_0",
+      "svg_idx": 1,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "140",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(high throughput)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "（高吞吐）"
+    },
+    {
+      "id": "svg_1_t_16_s_0",
+      "svg_idx": 1,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "438",
+        "y": "196",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "GPU"
+    },
+    {
+      "id": "svg_1_t_17_s_0",
+      "svg_idx": 1,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "558",
+        "y": "252",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "VRAM (GDDR / HBM)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "VRAM (GDDR/HBM)"
+    },
+    {
+      "id": "svg_1_t_18_s_0",
+      "svg_idx": 1,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "406",
+        "y": "278",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• massive bandwidth",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "• 海量内存带宽"
+    },
+    {
+      "id": "svg_1_t_19_s_0",
+      "svg_idx": 1,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "406",
+        "y": "298",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• feeds thousands of",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "• 同时喂饱数千"
+    },
+    {
+      "id": "svg_1_t_20_s_0",
+      "svg_idx": 1,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "406",
+        "y": "318",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "   ",
+      "trail_ws": "",
+      "src": "cores at once",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "并行核心"
+    },
+    {
+      "id": "svg_1_t_21_s_0",
+      "svg_idx": 1,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "406",
+        "y": "338",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• built for parallel flood",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "• 专为并行数据洪流打造"
+    },
+    {
+      "id": "svg_1_t_22_s_0",
+      "svg_idx": 1,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "419.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Two different memories, built for opposite goals.",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": "两套截然不同的内存，服务于相反的设计目标。"
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "76",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "PCIe bus — the narrow bridge",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "PCIe 总线 — 狭窄瓶颈桥"
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "125",
+        "y": "116",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "inside GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "GPU 内部"
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "125",
+        "y": "132",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(superhighway)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "（超级高速）"
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "125",
+        "y": "163",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "> 1000 GB/s",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "> 1000 GB/s"
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "116",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "PCIe bus",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "PCIe 总线"
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "132",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(bridge)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "（窄桥）"
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "163",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "~ 15–30 GB/s",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": "~ 15–30 GB/s"
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "300",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "15–30× narrower!",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "窄 15–30 倍！"
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "116",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "inside CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "CPU 内部"
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "132",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(highway)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "（高速路）"
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "163",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "> 1000 GB/s",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "> 1000 GB/s"
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "379.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Every byte that crosses the bridge is expensive.",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": "跨过这座桥的每一个字节都代价高昂。"
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "85",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. COPY IN",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "1. 拷入"
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "85",
+        "y": "128",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU RAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU RAM"
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "85",
+        "y": "286",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "input data",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "输入数据"
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "85",
+        "y": "302",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "crosses the bridge",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "跨过窄桥"
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "192",
+        "y": "130",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "PCIe",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "PCIe"
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. COMPUTE",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "2. 计算"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "108",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(on GPU)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "（在 GPU）"
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "162",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "GPU"
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "286",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "work happens on",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "核心处理"
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "302",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the data in VRAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "VRAM 中数据"
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "468",
+        "y": "130",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "PCIe",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "PCIe"
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3. COPY OUT",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "3. 拷出"
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "128",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU RAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU RAM"
+    },
+    {
+      "id": "svg_3_t_13_s_0",
+      "svg_idx": 3,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "286",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "results cross",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "计算结果"
+    },
+    {
+      "id": "svg_3_t_14_s_0",
+      "svg_idx": 3,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "302",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the bridge back",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "跨桥返回"
+    },
+    {
+      "id": "svg_3_t_15_s_0",
+      "svg_idx": 3,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "379.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Serial steps: you can't compute on data that is still crossing the bridge.",
+      "keep_as_is": false,
+      "max_cjk_chars": 43,
+      "zh": "严格串行：数据还在过桥时，GPU 无法开始计算。"
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "280",
+        "y": "76",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "only when compute  >>  transfer",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "仅当 计算耗时 >> 传输耗时"
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "66",
+        "y": "115",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "compute",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "计算"
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "151",
+        "y": "115",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "transfer",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "传输"
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "316",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BAD CASE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "反例"
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "332",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "transfer >> compute",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "传输 >> 计算"
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "316",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GOOD CASE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "正例"
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "330",
+        "y": "332",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "compute >> transfer",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "计算 >> 传输"
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "134",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "rule of thumb:",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "经验法则："
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "154",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "high math-to-bytes",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "高算术字节比"
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "172",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ratio wins",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "才能胜出"
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "500",
+        "y": "208",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "examples:",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "典型案例："
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "500",
+        "y": "230",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• neural-net training",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "• 神经网络训练"
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "514",
+        "y": "246",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(many ops, few bytes)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "（重计算、少搬运）"
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "500",
+        "y": "270",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• matrix multiply",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "• 矩阵乘法"
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "514",
+        "y": "286",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(N×N×N ops, N×N bytes)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "（N³ 运算，N² 数据）"
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "379.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Big math per byte hides the bridge cost.",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": "高算术字节比能淹没过桥成本。"
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "92",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "DEFENSE 1 — REUSE : do enormous math per byte",
+      "keep_as_is": false,
+      "max_cjk_chars": 26,
+      "zh": "防线一 — 复用：每字节做海量运算"
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "114",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "upload once  →  do tons of work  →  tiny result back",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "上传一次 → 海量计算 → 传回极小结果"
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "75",
+        "y": "166",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU RAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU RAM"
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "131",
+        "y": "176",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "PCIe",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "PCIe"
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "187",
+        "y": "166",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU VRAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "GPU VRAM"
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "369",
+        "y": "170",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "compute, compute, compute…",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "计算、计算、不停计算…"
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "369",
+        "y": "188",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "compute, compute, compute…",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "计算、计算、不停计算…"
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "369",
+        "y": "206",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "compute, compute, compute…",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "计算、计算、不停计算…"
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "495",
+        "y": "176",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "PCIe",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "PCIe"
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "544",
+        "y": "180",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "tiny",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "极小"
+    },
+    {
+      "id": "svg_5_t_10_s_0",
+      "svg_idx": 5,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "50",
+        "y": "256",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• one-time transfer cost amortized over thousands of operations",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": "• 一次性传输成本均摊到数千次运算中"
+    },
+    {
+      "id": "svg_5_t_11_s_0",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "50",
+        "y": "278",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• more reuse per byte = better",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "• 单字节复用度越高越好"
+    },
+    {
+      "id": "svg_5_t_12_s_0",
+      "svg_idx": 5,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "329.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reuse makes the one-time crossing cheap.",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": "充分复用让一次性过桥变得微不足道。"
+    },
+    {
+      "id": "svg_6_t_0_s_0",
+      "svg_idx": 6,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "DEFENSE 2 — OVERLAP : hide transfer with compute (streams)",
+      "keep_as_is": false,
+      "max_cjk_chars": 34,
+      "zh": "防线二 — 重叠：用计算掩盖传输（流）"
+    },
+    {
+      "id": "svg_6_t_1_s_0",
+      "svg_idx": 6,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "114",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "pipeline chunks — while computing one, move the next",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "分块流水线 — 算当前块，搬下一块"
+    },
+    {
+      "id": "svg_6_t_2_s_0",
+      "svg_idx": 6,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "174",
+        "font-size": "11",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "copy in",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "拷入"
+    },
+    {
+      "id": "svg_6_t_3_s_0",
+      "svg_idx": 6,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "204",
+        "font-size": "11",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "compute",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "计算"
+    },
+    {
+      "id": "svg_6_t_4_s_0",
+      "svg_idx": 6,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "234",
+        "font-size": "11",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "copy out",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "拷出"
+    },
+    {
+      "id": "svg_6_t_5_s_0",
+      "svg_idx": 6,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "151.0",
+        "y": "134",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "chunk 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "分块 1"
+    },
+    {
+      "id": "svg_6_t_6_s_0",
+      "svg_idx": 6,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "239.0",
+        "y": "134",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "chunk 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "分块 2"
+    },
+    {
+      "id": "svg_6_t_7_s_0",
+      "svg_idx": 6,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "327.0",
+        "y": "134",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "chunk 3",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "分块 3"
+    },
+    {
+      "id": "svg_6_t_8_s_0",
+      "svg_idx": 6,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "415.0",
+        "y": "134",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "chunk N",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "分块 N"
+    },
+    {
+      "id": "svg_6_t_9_s_0",
+      "svg_idx": 6,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "648",
+        "y": "266",
+        "font-size": "10",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "time →",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "时间 →"
+    },
+    {
+      "id": "svg_6_t_10_s_0",
+      "svg_idx": 6,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "50",
+        "y": "290",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• bridge and GPU are busy together",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "• 总线与 GPU 同步满载"
+    },
+    {
+      "id": "svg_6_t_11_s_0",
+      "svg_idx": 6,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "50",
+        "y": "310",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• total time = max(transfer, compute), not their sum",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "• 总耗时 = max(传输, 计算)，而非相加"
+    },
+    {
+      "id": "svg_6_t_12_s_0",
+      "svg_idx": 6,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "50",
+        "y": "330",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• needs enough compute per chunk!",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "• 单块计算量必须足够大！"
+    },
+    {
+      "id": "svg_6_t_13_s_0",
+      "svg_idx": 6,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "383.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Overlap turns a serial copy-compute-copy into a pipeline.",
+      "keep_as_is": false,
+      "max_cjk_chars": 33,
+      "zh": "重叠技术将串行“拷-算-拷”变成高效流水线。"
+    },
+    {
+      "id": "svg_7_t_0_s_0",
+      "svg_idx": 7,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "92",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "DEFENSE 3 — UNIFIED MEMORY : convenient, not magic",
+      "keep_as_is": false,
+      "max_cjk_chars": 29,
+      "zh": "防线三 — 统一内存：省心，但不是魔法"
+    },
+    {
+      "id": "svg_7_t_1_s_0",
+      "svg_idx": 7,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "114",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "one pointer — the system moves pages for you",
+      "keep_as_is": false,
+      "max_cjk_chars": 26,
+      "zh": "单一指针 — 系统自动按需迁移内存页"
+    },
+    {
+      "id": "svg_7_t_2_s_0",
+      "svg_idx": 7,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "165",
+        "y": "182",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU"
+    },
+    {
+      "id": "svg_7_t_3_s_0",
+      "svg_idx": 7,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "176",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "UM",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "UM"
+    },
+    {
+      "id": "svg_7_t_4_s_0",
+      "svg_idx": 7,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "194",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(managed by driver)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "（驱动托管）"
+    },
+    {
+      "id": "svg_7_t_5_s_0",
+      "svg_idx": 7,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "535",
+        "y": "182",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "GPU"
+    },
+    {
+      "id": "svg_7_t_6_s_0",
+      "svg_idx": 7,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "80",
+        "y": "246",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• under the hood: pages still cross PCIe",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": "• 底层真相：数据页仍需跨 PCIe 传输"
+    },
+    {
+      "id": "svg_7_t_7_s_0",
+      "svg_idx": 7,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "80",
+        "y": "268",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• random access → page faults → thrashing",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": "• 随机访问 → 缺页异常 → 频繁颠簸"
+    },
+    {
+      "id": "svg_7_t_8_s_0",
+      "svg_idx": 7,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "80",
+        "y": "290",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• often slower than explicit bulk copies",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": "• 往往慢于显式批量整块拷贝"
+    },
+    {
+      "id": "svg_7_t_9_s_0",
+      "svg_idx": 7,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "341.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Easier code is NOT a wider bridge.",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "代码更省事，不代表桥变宽了。"
+    },
+    {
+      "id": "svg_8_t_0_s_0",
+      "svg_idx": 8,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "REMOTE ACCESS: THE WORST IDEA",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "跨桥直读：最糟的主意"
+    },
+    {
+      "id": "svg_8_t_1_s_0",
+      "svg_idx": 8,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "60",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "What if the GPU read a value over PCIe for every instruction?",
+      "keep_as_is": false,
+      "max_cjk_chars": 35,
+      "zh": "若每条指令都跨 PCIe 去主机读数会怎样？"
+    },
+    {
+      "id": "svg_8_t_2_s_0",
+      "svg_idx": 8,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "105",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "GPU"
+    },
+    {
+      "id": "svg_8_t_3_s_0",
+      "svg_idx": 8,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "168",
+        "y": "122",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Core",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "核心"
+    },
+    {
+      "id": "svg_8_t_4_s_0",
+      "svg_idx": 8,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "532",
+        "y": "105",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "CPU"
+    },
+    {
+      "id": "svg_8_t_5_s_0",
+      "svg_idx": 8,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "532",
+        "y": "122",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "RAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "RAM"
+    },
+    {
+      "id": "svg_8_t_6_s_0",
+      "svg_idx": 8,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "100",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "PCIe round trip",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "PCIe 往返"
+    },
+    {
+      "id": "svg_8_t_7_s_0",
+      "svg_idx": 8,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "168",
+        "font-size": "12.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Hundreds of ns - per single trip!",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "单次往返耗时数百纳秒！"
+    },
+    {
+      "id": "svg_8_t_8_s_0",
+      "svg_idx": 8,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "190",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The cores spend all their time just waiting.",
+      "keep_as_is": false,
+      "max_cjk_chars": 26,
+      "zh": "核心把全部时间都耗在干等上。"
+    },
+    {
+      "id": "svg_8_t_9_s_0",
+      "svg_idx": 8,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "242",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Per-instruction remote reads stall every core.",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": "逐条远程读数会让所有核心停摆。"
+    },
+    {
+      "id": "svg_8_t_10_s_0",
+      "svg_idx": 8,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "264",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The only winning move is to bring the data local first.",
+      "keep_as_is": false,
+      "max_cjk_chars": 32,
+      "zh": "唯一胜算：先把数据搬到显存本地再算。"
+    }
+  ]
+}

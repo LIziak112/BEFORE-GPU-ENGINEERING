@@ -1,0 +1,2808 @@
+{
+  "chapter": 20,
+  "rel_path": "the-hardware-hierarchy/chapter-20.html",
+  "svg_count": 6,
+  "head_title": {
+    "src": "The Hardware Hierarchy - Chapter 20: Why shared memory is fast",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 19: Why threads group into blocks",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 21: Why RAM isn't visible to the GPU →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE HARDWARE HIERARCHY — </span>Chapter 20",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Why shared memory is fast</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the scratchpad and the art of data reuse*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The slowest part of GPU code is almost never the math. A multiply finishes in a sliver of a nanosecond. The slow part is going to fetch the numbers in the first place. Pulling a value from the GPU's main memory can cost hundreds of cycles, so a core that does a quick calculation and then waits hundreds of cycles for its next number is mostly just sitting there. The whole art of writing fast GPU code is fighting that data movement, and the single most powerful weapon for it is a tiny patch of memory called the <strong class=\"hl-yellow\">scratchpad</strong>, or shared memory.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with why it is so much faster. It comes down to one trade that runs through all of hardware: <strong class=\"hl-pink\">distance and density against speed</strong>. The GPU's main memory is huge, tens of gigabytes, because it's built from dense, cheap cells packed tightly and sitting <strong class=\"hl-red\">physically far from the cores</strong>. All that distance and density is exactly what makes it slow.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Shared memory is the opposite bet. It's built from fast, power-hungry cells sitting <strong class=\"hl-green\">right next to the cores</strong>, just millimeters away on the silicon. That closeness makes it dramatically faster, on the order of a hundred times, but it also means you only get a tiny amount of it, a few tens of kilobytes per processing unit instead of gigabytes. You <strong class=\"hl-blue\">buy speed with area</strong>, and you can only afford a little.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Control Over the Caches</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the part that makes shared memory special, beyond just being fast. The GPU already has automatic caches that try to keep useful data close. But those are hardware-managed, <strong class=\"hl-red\">guessing on your behalf</strong>. Shared memory is the opposite; <strong class=\"hl-green\">you control it</strong>. You decide exactly which data to stage there and when. That control is the whole point, because it lets you turn a pile of slow, repeated trips to main memory into <strong class=\"hl-blue\">one trip plus many cheap local reuses</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here is the pattern that exploits it, and almost every fast GPU kernel uses some version of it. Imagine you need the same value from main memory not once but many times, say for a long string of multiplications, as happens constantly in matrix work. The naive way is to fetch it from far-off memory every single time, paying the long trip over and over. A hundred uses means a hundred long trips, and <strong class=\"hl-pink\">the cores starve waiting on every one</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Tiling: The Smart Way</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The smart way works in three steps:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"text-blue\">First, load once.</strong> The threads cooperate, and one of them pulls the value from main memory into the shared scratchpad, paying the <strong class=\"hl-red\">long trip a single time</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"text-blue\">Second, a barrier.</strong> All the threads in the team <strong class=\"hl-yellow\">wait until the scratchpad is fully loaded</strong> before anyone reads from it.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"text-blue\">Third, reuse fast.</strong> Now every thread reads that value from the scratchpad as many times as it needs, each read costing <strong class=\"hl-green\">a handful of cycles instead of hundreds</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> You paid the long trip once and amortized it across all the reuses. This is called <strong class=\"hl-yellow\">tiling</strong>, and it's the trick that turns a memory-bound kernel into a compute-bound one, which is exactly what you want.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Barrier and Correctness</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That middle step, the barrier, deserves a closer look, because it raises an obvious worry. What if one thread runs ahead and tries to read from the scratchpad before the others have finished filling it? Wouldn't it grab <strong class=\"hl-red\">half-loaded garbage</strong> and compute a wrong answer?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It would, and that is precisely what the barrier prevents. The barrier is a rule that says <strong class=\"hl-blue\">every thread in the team must arrive at this line</strong> before any thread is allowed past it. So the fast threads that finish loading early are forced to stop and wait until the slowest one has placed its piece into the scratchpad. Only when the whole tile is guaranteed complete does anyone start reading. The hardware stalls the eager threads on purpose, trading a <strong class=\"hl-pink\">tiny wait for correctness</strong>. Without it, tiling would silently corrupt your results.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Two Walls</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the question that always comes up once people see how fast this is: If the scratchpad is so much quicker, why not just put the entire problem in it and skip main memory altogether?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Two walls stop you. The first is the <strong class=\"hl-yellow\">same physics from before</strong>. The scratchpad is built from those fast, bulky cells, and main memory from dense, cheap ones. You simply cannot make the scratchpad gigabytes large without it blowing up the chip area and power, leaving no room for the cores. So it <strong class=\"hl-red\">stays small by nature</strong>, a few tens of kilobytes, and most problems are far bigger than that.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The second wall is subtler and trips up even experienced people, and it is the idea of <strong class=\"hl-red\">occupancy</strong>. The scratchpad is a <strong class=\"hl-blue\">fixed pool shared across all the teams</strong> running on a processing unit. The more of it each team grabs, the fewer teams can fit at once. Say a unit has a certain amount of scratchpad. If each team uses a modest slice, several teams fit together, and the unit has many groups of threads to juggle. That matters enormously, because the way a GPU hides slow memory is by <strong class=\"hl-green\">switching to another ready group</strong> whenever one is stuck waiting. Lots of resident teams means there is always someone ready to run.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now make one team greedy, demanding almost the entire scratchpad. Now <strong class=\"hl-pink\">only one team fits</strong> on the unit. And the moment that single team stalls waiting on main memory, there is no other team to switch to. The cores go idle, because there is no backup work. So you took the fastest memory on the chip, used too much of it, and ended up slower, because you <strong class=\"hl-red\">starved the unit of the parallelism it needs to hide delays</strong>. This is the counterintuitive heart of it: <strong class=\"hl-yellow\">using more of the fast memory can make the whole thing slower.</strong>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the picture comes together. The scratchpad is fast because it's small and physically close, paid for in chip area. You use it by staging data once and reusing it many times locally, with a barrier in the middle to keep any thread from reading a half-built tile.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And you cannot just dump everything into it, partly because physics keeps it tiny, and partly because hogging it strangles the parallelism that lets the GPU hide its own latency.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The deepest lesson is that on a GPU, performance is rarely about doing the math faster.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">It's about arranging your data so the cores almost never have to wait for it.</span><br/>\n            The scratchpad is the sharpest tool you have for exactly that.",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "340",
+        "y": "211",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "vs",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "vs"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "90",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "MAIN MEMORY",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "108",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(global)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "56",
+        "y": "226",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• huge  (GBs)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "56",
+        "y": "246",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• dense, cheap cells",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "56",
+        "y": "266",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• far from the cores",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "56",
+        "y": "286",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• long wires",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "56",
+        "y": "306",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• high latency",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "56",
+        "y": "326",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "   ",
+      "trail_ws": "",
+      "src": "(~200–800 cycles)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "362",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SLOW but BIG",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "90",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SHARED MEMORY",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "108",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(scratchpad)",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "226",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• tiny  (KBs)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "246",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• fast, power-hungry cells",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "266",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• right next to the cores",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "286",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• short wires",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "306",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• very low latency",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_17_s_0",
+      "svg_idx": 0,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "326",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "   ",
+      "trail_ws": "",
+      "src": "(~1–10 cycles)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_18_s_0",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "362",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "FAST but SMALL",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_19_s_0",
+      "svg_idx": 0,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "421.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Closeness = speed. Shared memory buys its speed with chip area.",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "92",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CACHE",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "110",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(hardware-managed)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "142",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the hardware guesses",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "160",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "what to keep",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "192",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "L1 / L2 cache",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "262",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• automatic",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "282",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• the hardware decides",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "302",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• may evict useful data",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "92",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SHARED MEMORY",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "110",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(you manage it)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "142",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "you choose what to",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "160",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "stage, and when",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "192",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "shared memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "262",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• manual",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_14_s_0",
+      "svg_idx": 1,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "282",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• you decide",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_15_s_0",
+      "svg_idx": 1,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "302",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• keep what you will reuse",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_16_s_0",
+      "svg_idx": 1,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "377.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Caches guess. The scratchpad obeys you — and that control is what enables performance.",
+      "keep_as_is": false,
+      "max_cjk_chars": 50,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "70",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Use slow memory ONCE, then reuse fast memory MANY times.",
+      "keep_as_is": false,
+      "max_cjk_chars": 32,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "110",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "NAIVE WAY  (slow)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "132",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "for each use, re-fetch from main memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "115",
+        "y": "165",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "global memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "213",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "use 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "267",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "use 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "321",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "use N",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "95",
+        "y": "290",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋮",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "368",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "N uses = N long trips",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "388",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the cores mostly wait!",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "110",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SMART WAY  (fast)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "372",
+        "y": "138",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "①",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_12_s_0",
+      "svg_idx": 2,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "393",
+        "y": "138",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "LOAD ONCE — cooperative load",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_13_s_0",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "485",
+        "y": "166",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "global memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_14_s_0",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "485",
+        "y": "208",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "shared memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_15_s_0",
+      "svg_idx": 2,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "372",
+        "y": "250",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "②",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_16_s_0",
+      "svg_idx": 2,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "393",
+        "y": "250",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BARRIER — wait until all loaded",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_17_s_0",
+      "svg_idx": 2,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "372",
+        "y": "288",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "③",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_18_s_0",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "393",
+        "y": "288",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "REUSE FAST — all threads reuse",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_19_s_0",
+      "svg_idx": 2,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "438",
+        "y": "335",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "use 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_20_s_0",
+      "svg_idx": 2,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "522",
+        "y": "335",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "use 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_21_s_0",
+      "svg_idx": 2,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "564",
+        "y": "335",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_2_t_22_s_0",
+      "svg_idx": 2,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "606",
+        "y": "335",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "use N",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_23_s_0",
+      "svg_idx": 2,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "372",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 long trip + N fast uses",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_24_s_0",
+      "svg_idx": 2,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "392",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "compute stays busy!",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_25_s_0",
+      "svg_idx": 2,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "469.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Tile it: load once, sync once, then reuse many times.",
+      "keep_as_is": false,
+      "max_cjk_chars": 31,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "92",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WITHOUT BARRIER",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "112",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "some threads run ahead and",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "128",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "read half-loaded data",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "50",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T0"
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "50",
+        "y": "198",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "fast",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "100",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T1"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "100",
+        "y": "198",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "fast",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T2"
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "198",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "slow",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "215",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T3"
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "215",
+        "y": "198",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "slow",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "156",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "265",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Tn",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "Tn"
+    },
+    {
+      "id": "svg_3_t_13_s_0",
+      "svg_idx": 3,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "246",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "shared memory (loading…)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_14_s_0",
+      "svg_idx": 3,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "258",
+        "y": "262",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "????",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "????"
+    },
+    {
+      "id": "svg_3_t_15_s_0",
+      "svg_idx": 3,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "165",
+        "y": "303",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "reads garbage → wrong results",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_16_s_0",
+      "svg_idx": 3,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "92",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WITH BARRIER",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_17_s_0",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "112",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "all threads must arrive before",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_18_s_0",
+      "svg_idx": 3,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "128",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "anyone is allowed past",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_19_s_0",
+      "svg_idx": 3,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T0"
+    },
+    {
+      "id": "svg_3_t_20_s_0",
+      "svg_idx": 3,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T1"
+    },
+    {
+      "id": "svg_3_t_21_s_0",
+      "svg_idx": 3,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "500",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T2"
+    },
+    {
+      "id": "svg_3_t_22_s_0",
+      "svg_idx": 3,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "565",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T3"
+    },
+    {
+      "id": "svg_3_t_23_s_0",
+      "svg_idx": 3,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "535",
+        "y": "156",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "⋯",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "⋯"
+    },
+    {
+      "id": "svg_3_t_24_s_0",
+      "svg_idx": 3,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "156",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Tn",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "Tn"
+    },
+    {
+      "id": "svg_3_t_25_s_0",
+      "svg_idx": 3,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "220",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BARRIER",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_26_s_0",
+      "svg_idx": 3,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "264",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "shared memory (fully loaded)",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_27_s_0",
+      "svg_idx": 3,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "304",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "then all threads read safely",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_28_s_0",
+      "svg_idx": 3,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "431.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The barrier trades a tiny wait for correctness. No barrier → silent data corruption.",
+      "keep_as_is": false,
+      "max_cjk_chars": 49,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "① PHYSICS LIMIT",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "132",
+        "y": "108",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(area & power)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "134",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "fast cells are big — you",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "152",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "can't make the scratchpad",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "170",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "gigabytes without",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "130",
+        "y": "188",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "blowing up the chip",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "62",
+        "y": "270",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "KBs",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "62",
+        "y": "284",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(shared)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "120",
+        "y": "240",
+        "font-size": "20",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "≠",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "282",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GBs (global)",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "480",
+        "y": "92",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "② OCCUPANCY LIMIT  (the real trap)",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "465",
+        "y": "112",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "shared memory is a fixed pool per SM:",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "465",
+        "y": "130",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "more per block → fewer fit → less hiding → slower",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "465",
+        "y": "150",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "example: an SM has 64 KB of shared memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "322",
+        "y": "172",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Case A — 16 KB/block",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "277.0",
+        "y": "196",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "16",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "16"
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "307.0",
+        "y": "196",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "16",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "16"
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "337.0",
+        "y": "196",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "16",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "16"
+    },
+    {
+      "id": "svg_4_t_18_s_0",
+      "svg_idx": 4,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "367.0",
+        "y": "196",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "16",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "16"
+    },
+    {
+      "id": "svg_4_t_19_s_0",
+      "svg_idx": 4,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "322",
+        "y": "224",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4 blocks fit",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_20_s_0",
+      "svg_idx": 4,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "322",
+        "y": "241",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "high occupancy",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_21_s_0",
+      "svg_idx": 4,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "322",
+        "y": "258",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "good hiding",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_22_s_0",
+      "svg_idx": 4,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "467",
+        "y": "172",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Case B — 32 KB/block",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_23_s_0",
+      "svg_idx": 4,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "437.0",
+        "y": "196",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "32"
+    },
+    {
+      "id": "svg_4_t_24_s_0",
+      "svg_idx": 4,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "497.0",
+        "y": "196",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "32"
+    },
+    {
+      "id": "svg_4_t_25_s_0",
+      "svg_idx": 4,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "467",
+        "y": "224",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2 blocks fit",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_26_s_0",
+      "svg_idx": 4,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "467",
+        "y": "241",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "medium",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_27_s_0",
+      "svg_idx": 4,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "467",
+        "y": "258",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "some hiding",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_28_s_0",
+      "svg_idx": 4,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "612",
+        "y": "172",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Case C — 60 KB/block",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_29_s_0",
+      "svg_idx": 4,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "608.4",
+        "y": "196",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "60",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "60"
+    },
+    {
+      "id": "svg_4_t_30_s_0",
+      "svg_idx": 4,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "612",
+        "y": "224",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 block fits",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_31_s_0",
+      "svg_idx": 4,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "612",
+        "y": "241",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "no hiding",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_32_s_0",
+      "svg_idx": 4,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "612",
+        "y": "258",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "cores idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_33_s_0",
+      "svg_idx": 4,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "416",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Using MORE of the fast memory can make the whole program slower —",
+      "keep_as_is": false,
+      "max_cjk_chars": 38,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_34_s_0",
+      "svg_idx": 4,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "438",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "don't starve the SM of the parallelism it needs to hide latency.",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "92",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "MEMORY-BOUND  (bad)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "load from global memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "149",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(200+ cycles)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "196",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "do a little math",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "213",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(1 cycle)",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "260",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "wait again…",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "277",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(stalls dominate)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "340",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "low utilization",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "92",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "COMPUTE-BOUND  (good)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "load once → shared memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_10_s_0",
+      "svg_idx": 5,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "149",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(200+ cycles)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_11_s_0",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "200",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "do many math ops",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_12_s_0",
+      "svg_idx": 5,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "217",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(1 cycle each)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_13_s_0",
+      "svg_idx": 5,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "642",
+        "y": "214",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "reuse",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_14_s_0",
+      "svg_idx": 5,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "642",
+        "y": "228",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "fast!",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_15_s_0",
+      "svg_idx": 5,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "320",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "high utilization",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_16_s_0",
+      "svg_idx": 5,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "415.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Shared memory turns memory-bound code into compute-bound code.",
+      "keep_as_is": false,
+      "max_cjk_chars": 36,
+      "zh": ""
+    }
+  ]
+}

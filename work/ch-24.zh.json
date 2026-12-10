@@ -1,0 +1,3596 @@
+{
+  "chapter": 24,
+  "rel_path": "synchronization-hazards/chapter-24.html",
+  "svg_count": 8,
+  "head_title": {
+    "src": "Synchronization & Hazards - Chapter 24: Why race conditions happen",
+    "zh": "同步与并发冒险 - 第 24 章：为什么会发生竞态条件"
+  },
+  "nav_prev": {
+    "src": "← Chapter 23: What syncthreads protects",
+    "zh": "← 第 23 章：__syncthreads 究竟在保护什么"
+  },
+  "nav_next": {
+    "src": "Chapter 25: What makes CUDA code \"correct\" →",
+    "zh": "第 25 章：什么才算“正确”的 CUDA 代码 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">SYNCHRONIZATION &amp; HAZARDS — </span>Chapter 24",
+    "zh_html": "<span class=\"title-prefix\">同步与并发冒险 — </span>第 24 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Why race conditions happen</span>",
+      "zh_html": "<span class=\"hl-pink\">为什么会发生竞态条件</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the lottery*",
+      "zh_html": "*一场时序抽签*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Launch two threads. Both run the same one line, increment a counter. The counter starts at zero. What is the final value? It feels obvious that it is two, one for each thread. But it might be one. Two increments went in and only one came out, and nothing crashed, nothing warned you. Your program is just quietly wrong. This is a <strong class=\"hl-pink\">race condition</strong>, where correctness depends on the unpredictable timing of who runs when. Understanding it is the difference between a kernel you can trust and a kernel that lies to you on some runs and not others.",
+      "zh_html": "启动两个线程，让它们执行同一行代码：给计数器加 1。计数器初始值为 0，最终结果该是多少？直觉上显然是 2——每个线程各加一次。但结果完全可能是 1。两次自增进了系统，出来的却只有一次；程序没有崩溃，也没有抛出任何警告，只是悄无声息地算错了。这就是<strong class=\"hl-pink\">竞态条件（Race Condition）</strong>——程序的正确性，竟然取决于“谁在何时抢先运行”这种不可预测的时序。搞懂它的根源，是写出“值得信赖的 Kernel”还是写出“有时对、有时骗你的 Kernel”的分界线。"
+    },
+    {
+      "id": "block_3",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Trap: Read-Modify-Write</span>",
+      "zh_html": "<span class=\"hl-yellow\">陷阱：读-改-写（Read-Modify-Write）</span>"
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with why incrementing a counter is dangerous, because it looks harmless. The trap is that increment is not one operation. It is three. First the thread reads the counter's current value out of memory into a private register. Then it adds one to that register. Then it writes the register back to memory. <strong class=\"hl-green\">Read, modify, write.</strong> Three separate steps with real gaps between them, and those gaps are where the disaster lives.",
+      "zh_html": "先看为什么给计数器加 1 会这么危险——毕竟它表面上人畜无害。陷阱在于，自增在硬件上根本不是一步操作，而是三步：线程先从内存里把计数器的当前值读进自己的私有寄存器；再给这个寄存器加 1；最后把寄存器里的结果写回内存。<strong class=\"hl-green\">读、改、写。</strong>这是三个彼此分离的步骤，步骤之间存在实实在在的时间缝隙，而灾难就潜伏在这些缝隙里。"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Walk two threads through it in the unlucky order. Thread A reads the counter and sees zero. Before thread A writes anything back, thread B also reads the counter, and it also sees zero, because A hasn't written yet. Now both threads hold zero in their private registers. Both add one, both compute one. Thread A writes one back. Then thread B writes one back, right on top of A's result.",
+      "zh_html": "让两个线程按最倒霉的时序走一遍。线程 A 先读计数器，看到 0。就在线程 A 还没把结果写回内存之前，线程 B 也去读了计数器——它看到的同样是 0，因为 A 的写入还没落地。现在两个线程的私有寄存器里都揣着 0。接着各自加 1，各自算出 1。线程 A 把 1 写回内存，紧接着线程 B 也把 1 写回内存，直接盖在了 A 的结果上。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The counter ends at one. Thread B never saw A's update, because it read the value before A's write had landed. One of the two increments simply evaporated. Scale this to ten thousand threads and you don't get ten thousand, you get some smaller, random number that changes every run.",
+      "zh_html": "<span class=\"arrow\">↳</span> 计数器最终停在了 1。线程 B 压根没看到 A 的更新，因为它在 A 落笔之前就完成了读取。两次自增里，有一次凭空蒸发了。把规模放大到一万个线程，你得到的绝不是一万，而是一个偏小的随机数——而且每次运行结果都不一样。"
+    },
+    {
+      "id": "block_7",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Is it a bug, or the hardware?</span>",
+      "zh_html": "<span class=\"hl-blue\">是代码的 Bug，还是硬件的问题？</span>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the natural question. Is this just a bug in my code, or is the hardware actually working against me? It is the hardware, by design, for three concrete reasons.",
+      "zh_html": "很自然会冒出一个问题：这究竟是我代码写出了 Bug，还是硬件故意跟我作对？答案是硬件本来就是这么设计的，背后有三个实打实的物理原因。"
+    },
+    {
+      "id": "block_9",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-yellow\">Scheduling is a lottery:</strong> The order threads run in is not predictable. The scheduler on each processing unit runs whichever group of threads happens to have its data ready, and swaps groups in and out as they stall on memory. You cannot know which thread reaches the counter first. The lottery is not an accident, it is the normal way the machine operates.",
+      "zh_html": "<strong class=\"hl-yellow\">调度本身就是抽签：</strong>线程的执行顺序从不可预测。每个处理单元上的调度器，会挑出当前数据就绪的任意一组线程去跑；一旦某组线程因为访存停顿，就立刻把它换下、换另一组上场。你根本无从预知哪个线程会先摸到计数器。这种“抽签”不是硬件故障，而是 GPU 正常运转的常态。"
+    },
+    {
+      "id": "block_10",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-blue\">Multiple steps:</strong> The read-modify-write is genuinely multiple steps, so there is always a window between reading and writing where another thread can slip in and read the same stale value.",
+      "zh_html": "<strong class=\"hl-blue\">操作天然分多步：</strong>读-改-写确确实实拆成多个独立步骤，因此在“读”和“写”之间永远敞开着一扇时间窗口，足够其他线程钻进来读走同一个过期旧值。"
+    },
+    {
+      "id": "block_11",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"hl-pink\">Delayed visibility:</strong> A write does not appear to everyone instantly. It takes time to travel through the layers of memory and caches before other threads can see it. So a reader can grab the old value from its own cache before the new one has propagated across. Even threads close together do not have a perfectly shared, instant view of memory.",
+      "zh_html": "<strong class=\"hl-pink\">可见性存在延迟：</strong>一次写入不会瞬间对全芯片可见，它需要穿越多层缓存和内存路径，其他线程才能看到新值。于是读者完全可能从自己的缓存里抓到一个旧值，而新值还在半路上。哪怕靠得很近的线程，也并不共享一幅瞬间同步的内存全景图。"
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Why the barrier fails here</span>",
+      "zh_html": "<span class=\"hl-pink\">为什么栅栏在这里束手无策</span>"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So how do you fix it? And here is the most important and most misunderstood point in all of this. <strong class=\"hl-red\">The barrier you use to make threads wait for each other does not fix this race.</strong>",
+      "zh_html": "那该怎么修？接下来是整件事里最重要、也最容易被误解的一点：<strong class=\"hl-red\">用来让线程彼此等齐的栅栏（Barrier），修不好这种竞态。</strong>"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It is tempting to think, just make everyone pause between reading and writing. But watch it fail. Every thread reads the counter before the pause, so they all see the same value. Then they all wait at the pause. Then they all write their incremented value, and the last one to write still stomps on everyone else.",
+      "zh_html": "很多人会下意识想：在“读”和“写”之间插一道栅栏，让大家先停一下不就好了？可走一遍就会发现它照样翻车：所有线程在栅栏前一起读计数器，于是所有人读到的都是同一个旧值；接着全员在栅栏处等齐；放行后所有人同时写回加 1 后的结果，最后落笔的那个线程照样把前面所有人的成果一笔勾销。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The pause synchronized the phases, everyone read then everyone wrote, but it did nothing to protect the single update from being overwritten. A barrier orders when things happen, it does not make the three-step increment indivisible.",
+      "zh_html": "<span class=\"arrow\">↳</span> 栅栏确实对齐了执行阶段——“所有人先读，再一起写”——但它完全没能保护那次单独的更新不被覆盖。栅栏管的是“何时发生”的阶段次序，却无法把三步自增捏合成一个不可分割的整体。"
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Real Fix: Atomics</span>",
+      "zh_html": "<span class=\"hl-green\">真正的解法：原子操作</span>"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "What actually fixes it is an <strong class=\"hl-green\">atomic operation</strong>. An atomic increment performs the read, the modify, and the write as one single indivisible hardware transaction.",
+      "zh_html": "真正能根治数据竞争的，是<strong class=\"hl-green\">原子操作（Atomic Operation）</strong>。一次原子自增会把“读、改、写”三步打包成一笔不可分割的硬件事务。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "While one thread is doing it, the hardware locks that memory location so no other thread can read or write it until the whole read-modify-write is complete. The threads are forced to take turns on that one spot. So ten thousand atomic increments correctly produce ten thousand, because none of them can slip into the gap of another, there is no gap.",
+      "zh_html": "当某个线程正在执行原子更新时，硬件会锁住该内存地址，在整套读-改-写彻底完成之前，禁止其他任何线程读写这一位置。所有线程被迫在这个地址前排队轮流上场。因此一万次原子自增能稳稳算出精确的一万——没有任何线程能钻进别人的时间缝隙，因为缝隙已经不复存在。"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The cost is that it is slower than a plain increment, because it serializes access. Threads line up for that location instead of charging in parallel. But slow and correct beats fast and wrong.",
+      "zh_html": "<span class=\"arrow\">↳</span> 代价是速度比普通自增慢，因为它把并发访问强行串行化了——线程们得在同一个地址前排起长队，没法齐头并进。但慢而正确，永远胜过快而错误。"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It is worth being precise about when a barrier is the right tool and when it is not, because both exist for real reasons. A barrier is perfect for a <strong class=\"hl-blue\">single-writer, many-reader</strong> pattern. One thread computes a value and writes it, everyone hits the barrier so that write is guaranteed done and visible, then everyone safely reads it. No race, because only one thread ever writes. The barrier protects readers from seeing a half-finished write.",
+      "zh_html": "有必要划清栅栏与原子操作的适用边界，因为两者各有各的用武之地。栅栏天生适合<strong class=\"hl-blue\">单写多读（Single-Writer, Many-Reader）</strong>的模式：一个线程算出结果写进共享内存，全员撞上栅栏确保写操作彻底完成并可见，然后所有人放心去读。这里没有写写竞争，因为写者只有一个；栅栏保护的是读者，防止它们撞见写了一半的残缺数据。"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Atomics are for the opposite situation, <strong class=\"hl-pink\">many threads all updating the same location</strong>, where you need each update to survive. Use the barrier to separate a writing phase from a reading phase. Use atomics when many writers hit one spot. They solve different problems and are not interchangeable.",
+      "zh_html": "原子操作则专治相反的场景——<strong class=\"hl-pink\">多线程同时更新同一个地址</strong>，且每一次更新都绝不能丢。用栅栏去切分“写阶段”与“读阶段”，用原子操作去处理“多写者撞击同一地址”。它们解决的是截然不同的问题，绝不能混用替代。"
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Warp-Level Sync</span>",
+      "zh_html": "<span class=\"hl-yellow\">Warp 级同步</span>"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is also a finer-grained cousin of the block barrier worth knowing. The full barrier makes every thread in the whole block wait, and it lives in the block's shared memory hardware. But sometimes you only need the 32 threads of a single warp to agree, and for that there is a lighter warp-level sync.",
+      "zh_html": "线程块栅栏还有一位粒度更细的近亲值得一提。完整的线程块栅栏（<code>__syncthreads()</code>）会让整个 Block 里的所有线程停下等待，依赖块级同步硬件。但有时你只需要同一个 Warp 里的 32 个线程对齐脚步，这时就可以动用更轻量的 Warp 级同步。"
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And this raises a fair question. Don't the 32 threads of a warp already run in perfect lockstep, so why sync them at all? They used to, but on modern hardware that is no longer guaranteed.",
+      "zh_html": "这就引出了一个很合理的问题：一个 Warp 里的 32 个线程不是本来就步调一致地跑吗，为什么还要显式同步它们？老架构上确实如此，但在现代 GPU 硬件上，这已经不再是铁板钉钉的保证了。"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Newer architectures let threads within the same warp drift to different points in the program and reconverge, so you can no longer assume that if one thread in a warp wrote something, its neighbor has already seen it. The warp-level sync makes the 32 threads line up and agree on memory, and it is cheaper than the full block barrier because it only involves one warp's worth of hardware, not the whole block. If all you need is agreement inside a warp, reach for the lighter one.",
+      "zh_html": "新一代架构允许同一个 Warp 内的线程走到程序的不同分支位置，稍后再重新汇聚（独立线程调度），因此你不能再想当然地以为“Warp 里一个线程写了数据，它旁边的线程就已经看到了”。Warp 级同步（<code>__syncwarp()</code>）能强迫这 32 个线程重新对齐脚步并达成内存一致，而且它只动用单个 Warp 的硬件资源，开销远低于整块栅栏。只要协作范围不超出一个 Warp，就该优先选用这把更轻巧的工具。"
+    },
+    {
+      "id": "block_26",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture. A race condition is when your answer depends on the accidental timing of threads, and it strikes hardest on read-modify-write, because that trio of steps has gaps that another thread can invade, leaving updates to vanish silently.",
+      "zh_html": "把整幅图景拼在一起：竞态条件就是程序的正确性系于线程偶然的执行时序之上，而“读-改-写”正是重灾区——三步操作之间的缝隙随时会被其他线程趁虚而入，让更新悄无声息地蒸发。"
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The hardware makes this the default through unpredictable scheduling, multi-step updates, and delayed propagation. A barrier does not save you here, it only orders phases, it cannot make an increment indivisible. Atomics are the real fix for many-writer updates, locking the location so each update survives at the cost of serializing.",
+      "zh_html": "不可预测的调度、多步更新与延迟传播，让硬件默认就会触发这种风险。栅栏救不了它，因为栅栏只排序阶段，不能让自增变成不可分割的操作。面对多写者同址更新，唯有原子操作能靠锁住地址、串行化访问来保住每一次写入。"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Shared memory on a GPU is a commons with no automatic protection. <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">The hardware will not stop you from writing wrong code, it will just quietly give you a different wrong answer every time.</span>",
+      "zh_html": "GPU 上的共享内存是一片没有自动护栏的公共草地。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">硬件不会拦着你写出错误的代码，它只会每次安静地递给你一个各不相同的错误答案。</span>"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE SIMPLE PROGRAM THAT LIES TO YOU",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "一段会骗你的极简程序"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "120",
+        "y": "88",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Counter = 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "计数器 = 0"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "118",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Launch two threads.",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "启动两个线程。"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "40",
+        "y": "138",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Both run the SAME line:",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "都执行同一行代码："
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "181",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "counter = counter + 1;",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "counter = counter + 1;"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "90",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "What should the final value be?",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "最终值理应是多少？"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "135",
+        "font-size": "22",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "178",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "What you might get:",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "实际可能得到："
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "223",
+        "font-size": "22",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "520",
+        "y": "264",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...and nothing crashes.",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "……且不会崩溃。"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "520",
+        "y": "282",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Nothing warns you.",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "也没有任何警告。"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "500",
+        "y": "300",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Just quietly wrong.",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "只是静悄悄地错。"
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "366",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A race condition: correctness hinges on the unpredictable timing",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": "竞态条件：正确性取决于不可预测的执行时序——"
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "388",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "of who runs when - the result can change every single run.",
+      "keep_as_is": false,
+      "max_cjk_chars": 34,
+      "zh": "谁先谁后，每次运行结果都可能不同。"
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHY INCREMENT IS DANGEROUS: 3 OPS, NOT 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": "为何自增很危险：3 步操作，非 1 步"
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "76",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. READ",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1. 读取"
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "100",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read the counter",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "从内存读取"
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "116",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "from memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "计数器值"
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "132",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "into a register.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "存入寄存器。"
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "166",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "内存"
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135.0",
+        "y": "194.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "264",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Register",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "寄存器"
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135.0",
+        "y": "292.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "76",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. MODIFY",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "2. 修改"
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "100",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Add one",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "在寄存器"
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "116",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "in the register.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "内执行加 1。"
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360.0",
+        "y": "171.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "392",
+        "y": "226",
+        "font-size": "13",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "+1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "+1"
+    },
+    {
+      "id": "svg_1_t_14_s_0",
+      "svg_idx": 1,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360.0",
+        "y": "279.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_15_s_0",
+      "svg_idx": 1,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "76",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3. WRITE",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "3. 写回"
+    },
+    {
+      "id": "svg_1_t_16_s_0",
+      "svg_idx": 1,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "100",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write the register",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "把寄存器值"
+    },
+    {
+      "id": "svg_1_t_17_s_0",
+      "svg_idx": 1,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "116",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "back to memory.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "写回内存。"
+    },
+    {
+      "id": "svg_1_t_18_s_0",
+      "svg_idx": 1,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "152",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Register",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "寄存器"
+    },
+    {
+      "id": "svg_1_t_19_s_0",
+      "svg_idx": 1,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578.0",
+        "y": "180.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_20_s_0",
+      "svg_idx": 1,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "264",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "内存"
+    },
+    {
+      "id": "svg_1_t_21_s_0",
+      "svg_idx": 1,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578.0",
+        "y": "292.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_22_s_0",
+      "svg_idx": 1,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "359.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read, modify, write - three steps, with real gaps between them.",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": "读、改、写——三个独立步骤，步间皆有缝隙。"
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE UNLUCKY INTERLEAVING (FINAL = 1)",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "倒霉的交错时序（最终值 = 1）"
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "100",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Step",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "步骤"
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread A",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 A"
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread B",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 B"
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "内存"
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "100",
+        "y": "110",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "110",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read → 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "读 → 0"
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "110",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "100",
+        "y": "139",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "139",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read → 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "读 → 0"
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "139",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "100",
+        "y": "168",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_2_t_12_s_0",
+      "svg_idx": 2,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "168",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Add 1 → 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "加 1 → 1"
+    },
+    {
+      "id": "svg_2_t_13_s_0",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "168",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Add 1 → 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "加 1 → 1"
+    },
+    {
+      "id": "svg_2_t_14_s_0",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "168",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_2_t_15_s_0",
+      "svg_idx": 2,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "100",
+        "y": "197",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_2_t_16_s_0",
+      "svg_idx": 2,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "197",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "写 1"
+    },
+    {
+      "id": "svg_2_t_17_s_0",
+      "svg_idx": 2,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "197",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_18_s_0",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "100",
+        "y": "226",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_2_t_19_s_0",
+      "svg_idx": 2,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "226",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "写 1"
+    },
+    {
+      "id": "svg_2_t_20_s_0",
+      "svg_idx": 2,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "575",
+        "y": "226",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_21_s_0",
+      "svg_idx": 2,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "291",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "RESULT: one increment is lost.",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "结果：一次自增凭空丢失。"
+    },
+    {
+      "id": "svg_2_t_22_s_0",
+      "svg_idx": 2,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "308",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Both wrote 1 over the same old value.",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "两者都将 1 写在同一旧值上。"
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHY THE HARDWARE WORKS AGAINST YOU (BY DESIGN)",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": "硬件为何天生会触发竞态（设计使然）"
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "72",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. UNPREDICTABLE",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "1. 执行顺序"
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "88",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ORDER",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "不可预测"
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "110",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Scheduler runs whoever",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "调度器谁就绪就跑谁——"
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "125",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "is ready - you can't know",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "你无法预知"
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "140",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "who goes first.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "谁会抢先。"
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "175",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Scheduler",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "调度器"
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "260",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Warp"
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "271",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "A"
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "260",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Warp"
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "271",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B"
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "260",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Warp",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "Warp"
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "271",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "C",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "C"
+    },
+    {
+      "id": "svg_3_t_13_s_0",
+      "svg_idx": 3,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "300",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Any order!",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "任意顺序！"
+    },
+    {
+      "id": "svg_3_t_14_s_0",
+      "svg_idx": 3,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "72",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. RMW IS",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "2. RMW"
+    },
+    {
+      "id": "svg_3_t_15_s_0",
+      "svg_idx": 3,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "88",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "MULTI-STEP",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "分多步执行"
+    },
+    {
+      "id": "svg_3_t_16_s_0",
+      "svg_idx": 3,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "112",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Always a window",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "读与写之间"
+    },
+    {
+      "id": "svg_3_t_17_s_0",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "127",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "between read and write",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "总留有空窗，"
+    },
+    {
+      "id": "svg_3_t_18_s_0",
+      "svg_idx": 3,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "142",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "for another thread",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "其他线程随时"
+    },
+    {
+      "id": "svg_3_t_19_s_0",
+      "svg_idx": 3,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "157",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "to slip in.",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "趁虚而入。"
+    },
+    {
+      "id": "svg_3_t_20_s_0",
+      "svg_idx": 3,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "298",
+        "y": "206",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "读"
+    },
+    {
+      "id": "svg_3_t_21_s_0",
+      "svg_idx": 3,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "206",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Modify",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "改"
+    },
+    {
+      "id": "svg_3_t_22_s_0",
+      "svg_idx": 3,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "423",
+        "y": "206",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "写"
+    },
+    {
+      "id": "svg_3_t_23_s_0",
+      "svg_idx": 3,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "329",
+        "y": "206",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "--",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "--"
+    },
+    {
+      "id": "svg_3_t_24_s_0",
+      "svg_idx": 3,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "393",
+        "y": "206",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "--",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "--"
+    },
+    {
+      "id": "svg_3_t_25_s_0",
+      "svg_idx": 3,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "285",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE GAP",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "时间缝隙"
+    },
+    {
+      "id": "svg_3_t_26_s_0",
+      "svg_idx": 3,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "72",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3. WRITES ARE",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "3. 写入并非"
+    },
+    {
+      "id": "svg_3_t_27_s_0",
+      "svg_idx": 3,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "88",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "NOT INSTANT",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "瞬间可见"
+    },
+    {
+      "id": "svg_3_t_28_s_0",
+      "svg_idx": 3,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "112",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Writes travel through",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "写入需穿过"
+    },
+    {
+      "id": "svg_3_t_29_s_0",
+      "svg_idx": 3,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "127",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "caches & memory before",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "缓存与内存，"
+    },
+    {
+      "id": "svg_3_t_30_s_0",
+      "svg_idx": 3,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "578",
+        "y": "142",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "others can see them.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "别人才可见。"
+    },
+    {
+      "id": "svg_3_t_31_s_0",
+      "svg_idx": 3,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "170",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Core A (write)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "核心 A（写）"
+    },
+    {
+      "id": "svg_3_t_32_s_0",
+      "svg_idx": 3,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "579",
+        "y": "192",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Cache",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "缓存"
+    },
+    {
+      "id": "svg_3_t_33_s_0",
+      "svg_idx": 3,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "579",
+        "y": "238",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Memory",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "内存"
+    },
+    {
+      "id": "svg_3_t_34_s_0",
+      "svg_idx": 3,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "579",
+        "y": "282",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_3_t_35_s_0",
+      "svg_idx": 3,
+      "text_idx": 35,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "306",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Core B (read)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "核心 B（读）"
+    },
+    {
+      "id": "svg_3_t_36_s_0",
+      "svg_idx": 3,
+      "text_idx": 36,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "648",
+        "y": "240",
+        "font-size": "9",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "time",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "时间"
+    },
+    {
+      "id": "svg_3_t_37_s_0",
+      "svg_idx": 3,
+      "text_idx": 37,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "365.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The lottery is not a bug - it's the normal way the machine runs.",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": "调度抽签不是 Bug——这就是 GPU 的正常工作方式。"
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE BARRIER DOES NOT FIX THIS RACE",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "栅栏修不好这种竞态"
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "52",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "It only orders the phases, not the single operation.",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": "它只对齐阶段，保护不了单次更新。"
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "28",
+        "y": "84",
+        "font-size": "11.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BAD: a barrier between read & write? NOPE.",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": "错误：在读与写之间插栅栏？不行。"
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "108",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "All threads read first (all see 0):",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "所有线程先读（全看到 0）："
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "154",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "读 0"
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "154",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "读 0"
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "230",
+        "y": "154",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "读 0"
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "295",
+        "y": "154",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "189",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "__syncthreads();"
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "218",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...then all write (all write 1):",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "…然后一起写（全写入 1）："
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "264",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "写 1"
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "264",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "写 1"
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "230",
+        "y": "264",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "写 1"
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "295",
+        "y": "264",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "28",
+        "y": "294",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Last writer wins. Others are lost.",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "最后写者胜出，其余全丢。"
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "28",
+        "y": "312",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The barrier ordered the phases,",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "栅栏只排了阶段顺序，"
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "28",
+        "y": "328",
+        "font-size": "10.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "not the single update.",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "保不住单次更新。"
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "90",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Recall (Ch23): a barrier gives",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "回顾（第 23 章）：栅栏提供"
+    },
+    {
+      "id": "svg_4_t_18_s_0",
+      "svg_idx": 4,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "108",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "STOP + FLUSH - order + visibility.",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "停顿 + 刷新（顺序与可见性）。"
+    },
+    {
+      "id": "svg_4_t_19_s_0",
+      "svg_idx": 4,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "535",
+        "y": "152",
+        "font-size": "11.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Great for hand-off:",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "适合数据交接："
+    },
+    {
+      "id": "svg_4_t_20_s_0",
+      "svg_idx": 4,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "535",
+        "y": "172",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "one writer, many readers.",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "单写者、多读者。"
+    },
+    {
+      "id": "svg_4_t_21_s_0",
+      "svg_idx": 4,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "535",
+        "y": "196",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "NOT for many writers.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "不适合多写者。"
+    },
+    {
+      "id": "svg_4_t_22_s_0",
+      "svg_idx": 4,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "372",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A barrier orders WHEN things happen - it does not make",
+      "keep_as_is": false,
+      "max_cjk_chars": 31,
+      "zh": "栅栏只约束事件“何时”发生——无法把"
+    },
+    {
+      "id": "svg_4_t_23_s_0",
+      "svg_idx": 4,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "394",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "the three-step increment indivisible.",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": "三步自增变成不可分割的操作。"
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THE REAL FIX: ATOMIC OPERATIONS",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "真正的解法：原子操作"
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "178",
+        "y": "78",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Without Atomic (broken)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "无原子操作（错误）"
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "88",
+        "y": "129",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "读 0"
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "158",
+        "y": "129",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "读 0"
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "228",
+        "y": "129",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "读 0"
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "178",
+        "y": "156",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "each: +1, then Write 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "各自 +1，再写回 1"
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "216",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "250",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lost updates!",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "更新丢失！"
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "78",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "With Atomic (correct)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "用原子操作（正确）"
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "152",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ATOMIC ADD (counter, 1)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "ATOMIC ADD (counter, 1)"
+    },
+    {
+      "id": "svg_5_t_10_s_0",
+      "svg_idx": 5,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "170",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Hardware locks the location.",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "硬件锁住该内存地址。"
+    },
+    {
+      "id": "svg_5_t_11_s_0",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "186",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Read + Modify + Write as",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "将读 + 改 + 写合并为"
+    },
+    {
+      "id": "svg_5_t_12_s_0",
+      "svg_idx": 5,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "200",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ONE indivisible step.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "单一不可分割步骤。"
+    },
+    {
+      "id": "svg_5_t_13_s_0",
+      "svg_idx": 5,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "242",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0 → 1 → 2 → 3 → ... → N",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "0 → 1 → 2 → 3 → ... → N"
+    },
+    {
+      "id": "svg_5_t_14_s_0",
+      "svg_idx": 5,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "264",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "N = number of threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "N = 线程总数"
+    },
+    {
+      "id": "svg_5_t_15_s_0",
+      "svg_idx": 5,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "366",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Atomics serialize access to one spot: slower, but correct.",
+      "keep_as_is": false,
+      "max_cjk_chars": 34,
+      "zh": "原子操作将同址访问串行化：更慢，但正确。"
+    },
+    {
+      "id": "svg_5_t_16_s_0",
+      "svg_idx": 5,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "388",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Slow and correct beats fast and wrong.",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "慢而正确，胜过快而错误。"
+    },
+    {
+      "id": "svg_6_t_0_s_0",
+      "svg_idx": 6,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHEN TO USE WHAT",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "何时用何种工具"
+    },
+    {
+      "id": "svg_6_t_1_s_0",
+      "svg_idx": 6,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "74",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Use a BARRIER",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "用栅栏"
+    },
+    {
+      "id": "svg_6_t_2_s_0",
+      "svg_idx": 6,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "92",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "single-writer, many-reader",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "单写者，多读者"
+    },
+    {
+      "id": "svg_6_t_3_s_0",
+      "svg_idx": 6,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "120",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 writer computes...",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "1 个写者计算…"
+    },
+    {
+      "id": "svg_6_t_4_s_0",
+      "svg_idx": 6,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "105",
+        "y": "158",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "writes →",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "写入 →"
+    },
+    {
+      "id": "svg_6_t_5_s_0",
+      "svg_idx": 6,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "208",
+        "y": "165",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Shared",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "共享"
+    },
+    {
+      "id": "svg_6_t_6_s_0",
+      "svg_idx": 6,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "208",
+        "y": "178",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Value",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "数据"
+    },
+    {
+      "id": "svg_6_t_7_s_0",
+      "svg_idx": 6,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "219",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncthreads();",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "__syncthreads();"
+    },
+    {
+      "id": "svg_6_t_8_s_0",
+      "svg_idx": 6,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "252",
+        "font-size": "11",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...many readers consume:",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "…多个读者消费："
+    },
+    {
+      "id": "svg_6_t_9_s_0",
+      "svg_idx": 6,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "332",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• only one thread writes",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "• 仅一个线程写入"
+    },
+    {
+      "id": "svg_6_t_10_s_0",
+      "svg_idx": 6,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "350",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• write is done & visible before reads",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "• 读取前写入已完成且可见"
+    },
+    {
+      "id": "svg_6_t_11_s_0",
+      "svg_idx": 6,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "368",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• readers never see half-writes",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "• 读者绝不见半成品写入"
+    },
+    {
+      "id": "svg_6_t_12_s_0",
+      "svg_idx": 6,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "74",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Use ATOMICS",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "用原子操作"
+    },
+    {
+      "id": "svg_6_t_13_s_0",
+      "svg_idx": 6,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "92",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "many-writer, single location",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "多写者，单一地址"
+    },
+    {
+      "id": "svg_6_t_14_s_0",
+      "svg_idx": 6,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "182",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "atomicAdd(counter, 1)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "atomicAdd(counter, 1)"
+    },
+    {
+      "id": "svg_6_t_15_s_0",
+      "svg_idx": 6,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "199",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "each update survives.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "每次更新都保留。"
+    },
+    {
+      "id": "svg_6_t_16_s_0",
+      "svg_idx": 6,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "250",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• many threads, one location",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "• 多线程撞击同一地址"
+    },
+    {
+      "id": "svg_6_t_17_s_0",
+      "svg_idx": 6,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "268",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• each update is indivisible",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "• 每次更新不可分割"
+    },
+    {
+      "id": "svg_6_t_18_s_0",
+      "svg_idx": 6,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "286",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• no updates are lost",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "• 绝不丢失任何更新"
+    },
+    {
+      "id": "svg_6_t_19_s_0",
+      "svg_idx": 6,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "304",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• higher cost (serialization)",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "• 开销更高（串行化）"
+    },
+    {
+      "id": "svg_6_t_20_s_0",
+      "svg_idx": 6,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "437.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Different problems, different tools - they are not interchangeable.",
+      "keep_as_is": false,
+      "max_cjk_chars": 39,
+      "zh": "不同问题配不同工具——两者不可互相替代。"
+    },
+    {
+      "id": "svg_7_t_0_s_0",
+      "svg_idx": 7,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "30",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WARP-LEVEL vs BLOCK-LEVEL SYNC",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "Warp 级 vs 线程块级同步"
+    },
+    {
+      "id": "svg_7_t_1_s_0",
+      "svg_idx": 7,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK-LEVEL",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "块级同步"
+    },
+    {
+      "id": "svg_7_t_2_s_0",
+      "svg_idx": 7,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "90",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(__syncthreads)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "(__syncthreads)"
+    },
+    {
+      "id": "svg_7_t_3_s_0",
+      "svg_idx": 7,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "112",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "All threads in the block.",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "块内全部线程。"
+    },
+    {
+      "id": "svg_7_t_4_s_0",
+      "svg_idx": 7,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "146",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Whole Block",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "整个线程块"
+    },
+    {
+      "id": "svg_7_t_5_s_0",
+      "svg_idx": 7,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "216",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• involves all threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "• 牵动块内所有线程"
+    },
+    {
+      "id": "svg_7_t_6_s_0",
+      "svg_idx": 7,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "234",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• higher cost (more HW)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": "• 开销更高（更多硬件）"
+    },
+    {
+      "id": "svg_7_t_7_s_0",
+      "svg_idx": 7,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "30",
+        "y": "252",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "• needed when threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "• 跨 Warp 线程"
+    },
+    {
+      "id": "svg_7_t_8_s_0",
+      "svg_idx": 7,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "42",
+        "y": "266",
+        "font-size": "10",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "outside the warp must agree",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "需要达成一致时必用"
+    },
+    {
+      "id": "svg_7_t_9_s_0",
+      "svg_idx": 7,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "74",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WARP-LEVEL",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "Warp 级同步"
+    },
+    {
+      "id": "svg_7_t_10_s_0",
+      "svg_idx": 7,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "90",
+        "font-size": "9.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(__syncwarp(mask))",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "(__syncwarp(mask))"
+    },
+    {
+      "id": "svg_7_t_11_s_0",
+      "svg_idx": 7,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "112",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Only the warp's 32 threads.",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "仅限 Warp 内 32 线程。"
+    },
+    {
+      "id": "svg_7_t_12_s_0",
+      "svg_idx": 7,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "143",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "One Warp (32)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "单 Warp (32)"
+    },
+    {
+      "id": "svg_7_t_13_s_0",
+      "svg_idx": 7,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "194",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Why needed?",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "为何需要？"
+    },
+    {
+      "id": "svg_7_t_14_s_0",
+      "svg_idx": 7,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "295",
+        "y": "214",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Old GPUs: warp = strict lockstep.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": "旧 GPU：Warp 严格步调一致。"
+    },
+    {
+      "id": "svg_7_t_15_s_0",
+      "svg_idx": 7,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "295",
+        "y": "230",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "New GPUs: threads can diverge",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "新 GPU：线程可发散"
+    },
+    {
+      "id": "svg_7_t_16_s_0",
+      "svg_idx": 7,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "295",
+        "y": "244",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "& reconverge - visibility not assured.",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": "再重汇聚——可见性无保证。"
+    },
+    {
+      "id": "svg_7_t_17_s_0",
+      "svg_idx": 7,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "295",
+        "y": "264",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "__syncwarp() forces agreement,",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "__syncwarp() 强制对齐一致，"
+    },
+    {
+      "id": "svg_7_t_18_s_0",
+      "svg_idx": 7,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "295",
+        "y": "278",
+        "font-size": "9.5",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "cheaper than a full block barrier.",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": "比整块栅栏更轻量。"
+    },
+    {
+      "id": "svg_7_t_19_s_0",
+      "svg_idx": 7,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "601",
+        "y": "112",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Good Rule",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "好准则"
+    },
+    {
+      "id": "svg_7_t_20_s_0",
+      "svg_idx": 7,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "601",
+        "y": "138",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Use the smallest",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "选用能解决"
+    },
+    {
+      "id": "svg_7_t_21_s_0",
+      "svg_idx": 7,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "601",
+        "y": "154",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "sync that solves",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "问题的最小"
+    },
+    {
+      "id": "svg_7_t_22_s_0",
+      "svg_idx": 7,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "601",
+        "y": "170",
+        "font-size": "10.5",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "your problem.",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "同步范围。"
+    },
+    {
+      "id": "svg_7_t_23_s_0",
+      "svg_idx": 7,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "601",
+        "y": "200",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "warp sync <",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "Warp 同步 <"
+    },
+    {
+      "id": "svg_7_t_24_s_0",
+      "svg_idx": 7,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "601",
+        "y": "216",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block sync",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "块级同步"
+    },
+    {
+      "id": "svg_7_t_25_s_0",
+      "svg_idx": 7,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350.0",
+        "y": "355.0",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reach for the smallest synchronization that solves your problem.",
+      "keep_as_is": false,
+      "max_cjk_chars": 37,
+      "zh": "优先选用能解决问题的最小同步粒度。"
+    }
+  ]
+}

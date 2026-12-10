@@ -1,0 +1,4722 @@
+{
+  "chapter": 16,
+  "rel_path": "the-translation-barrier/chapter-16.html",
+  "svg_count": 7,
+  "head_title": {
+    "src": "The Translation Barrier - Chapter 16: Why C++ won't auto-compile to GPU",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 15: Designing an LLM chip",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 17: A kernel is not a function →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">THE TRANSLATION BARRIER — </span>Chapter 16",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why C++ won't auto-compile into GPU code</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the anatomy of a gpu thread*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "If you write GPU code thinking a thread is a tiny worker the way it is on a CPU, you will be confused by everything the hardware does. Because on a GPU, a thread is not a worker at all. It's an illusion.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Understanding what a thread actually is at the silicon level, and why NVIDIA wraps them in blocks and warps, is the thing that separates people who write fast GPU code from people who write code that mysteriously crawls. Start with the hard truth: there is no physical thing called a thread inside a GPU.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Illusion: What a Thread Actually Is</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "On a CPU, a thread is a heavy object. It has its own stack, its own registers, its own scheduling brain, and the operating system treats it as a real entity.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "On a GPU, a thread is just two things. <span class=\"hl-yellow\">An index number</span>, like a seat number, and a <span class=\"hl-pink\">program counter</span> pointing at which line of code is running. That's it.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "When you launch a kernel with ten thousand threads, you are not creating ten thousand workers. You are issuing one instruction and telling the hardware to run it across ten thousand different pieces of data. The thread is a data lane, not a person.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Structure: Index Math</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So how does a thread find its own data, if it's just an index? With pure arithmetic, no lookup, no scheduling. Every thread runs the identical code, so each one computes its own address from its coordinates.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Its global position is its <strong class=\"hl-yellow\">block number times the size of a block, plus its position inside that block</strong>. Block one, thread two, in blocks of four, lands at global position six, so it grabs the sixth item.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The silicon works this out in a single step. No operating system involved, just math.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Barrier: Why Blocks Exist</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the question that actually matters. If the real work is done by math units inside the chip, why did NVIDIA bother inventing blocks? Why not just launch a flat pile of threads? The answer is that three hard silicon limits would break if they did:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>First, the wiring problem.</strong> Imagine ten thousand workers in one hall who can all talk to each other. To wire every worker to every other worker, the number of connections explodes roughly with the square of the worker count. A million workers would need a trillion wires. The chip would be nothing but copper. So NVIDIA partitions the threads into small cabins, the <span class=\"hl-blue\">blocks</span>. Inside a block, the threads sit together and share a fast scratchpad of memory to talk cheaply. But a thread in one block cannot reach into another block's scratchpad. The wiring only has to be built locally.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Second, the resource problem.</strong> Each processing unit on the chip has a fixed pool of registers. A block acts like a <strong class=\"hl-yellow\">booking ticket</strong>. The hardware looks at a block and knows exactly how many registers and how much scratchpad it needs, so it can ask: <em>do I have room for this whole block right now?</em> If yes, it admits it. If not, it waits in line.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Third, the scaling problem.</strong> You write your code once as a grid of many blocks. A small laptop GPU with two processing units runs those blocks a few at a time. A giant data-center GPU with a hundred units runs a hundred blocks at once. Same code, no changes. The block is the unit that lets one program automatically scale.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Warp: Lockstep and Branching</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now go one level deeper. The real unit the hardware runs is not the thread and not the block. It's the <strong class=\"hl-pink\">warp</strong>, a fixed group of 32 threads. When your block of 256 threads lands on a processing unit, the hardware silently chops it into 8 warps of 32.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "And a warp moves in lockstep. The scheduler fetches one instruction and broadcasts it to all 32 lanes at once, each working its own data. The threads were never independent. They're bolted together in groups of 32.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Why 32 specifically? It's a balance. Make the group too small, and you need more schedulers eating silicon. Make it too big (say 64), and the bigger the group forced to march in step, the more likely some of them want to go different ways.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [
+        "text-red",
+        "bold"
+      ],
+      "src_html": "The Cost of Branching",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "When a warp hits an <code>if/else</code> where some threads go one way and some the other, the hardware cannot run both paths at once. It builds a <strong class=\"hl-yellow\">32-bit mask</strong> (an on/off switch). It runs the <code>if</code>-path with only those threads enabled while the rest sit idle. Then it flips the mask and runs the <code>else</code>-path with the other threads, while the first group sits idle.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The two paths run one after the other instead of together, so the warp does the work in double the time at half the efficiency. This is why branching in GPU code is so costly.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Silent Killers: Registers and Occupancy</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the part that trips up almost everyone writing real kernels: registers. Each thread gets a slice of that fast register pool (1 cycle to access). But the pool is fixed.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "If a thread needs more registers than the hardware can give it, the leftover variables get dumped out to a place misleadingly called <strong class=\"hl-pink\">local memory</strong>. Don't let the name fool you. Local memory physically lives out in the slow main memory. So a variable that took 1 cycle to reach now takes 200 or more. This is <em>register spilling</em>, turning your bullet train into a bicycle.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And registers feed directly into the deepest trap of all: <span class=\"hl-yellow\">occupancy</span>. Occupancy is how full you keep the processing unit with active warps. Here's the math: say a unit can hold 65,536 registers and run at most 64 warps. If each thread uses 32 registers, all 64 warps fit. Full occupancy.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now you add a few variables, and each thread needs 64 registers. Suddenly only half as many threads fit in the pool. Occupancy drops to 50%, and math units sit idle. You didn't change how many threads you launched; you just used more registers, and the hardware choked.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_29",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Answer: Why the Compiler Can't Save You</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So let's go back to the title of this chapter: why can't you just take standard C++ code and let a clever compiler turn it into GPU instructions?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Because standard C++ was designed for the \"Heavy Engine.\" The language assumes threads are independent, memory is flat, and branching is practically free. A compiler translating a standard <code>for</code> loop has no way to know how to chop your data into a grid, how to size the blocks to avoid killing register occupancy, or which variables need to sit in the shared scratchpad to avoid melting the memory bus.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_32",
+      "tag": "p",
+      "classes": [],
+      "src_html": "If a compiler simply unrolled a C++ loop and dumped it onto the GPU's \"Conveyor Belt\", it would shatter the lockstep execution, spill registers to slow memory, and stall out. The compiler lacks the vocabulary to map standard code onto this radically different hardware.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_33",
+      "tag": "p",
+      "classes": [],
+      "src_html": "To write fast GPU code, you need a way to explicitly tell the hardware about blocks, grids, and shared memory. You need a new vocabulary. That vocabulary is CUDA.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_34",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_35",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole picture comes together. A GPU thread is not a worker, it's an index and a program counter riding one lane of a 32-wide warp.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_36",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Blocks exist so the wiring stays sane, the resources stay accountable, and the same code scales from a laptop to a supercomputer. Warps run in lockstep, so branching splits them and slows everything down. And registers quietly govern how much of the chip you actually get to use, where one careless variable can halve your performance.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_37",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Understand what the thread actually is,<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">and you stop fighting the hardware and start working with it.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "80",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU THREAD",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "100",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Real Heavy Object)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "138",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Stack",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "163",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Registers",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "188",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Program Counter",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "213",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Scheduling Logic",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "200",
+        "y": "238",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "OS Managed",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "280",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Independent.",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "300",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Runs its own",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "320",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "separate path.",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "80",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_1",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "525",
+        "y": "80",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "THREAD",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_2",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "525",
+        "y": "80",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Just an Illusion)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "135",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread ID",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "155",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Index / Seat Number)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "190",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Program Counter",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "210",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Which line of code)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "250",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "That's it.",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "270",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A DATA LANE, not a person.",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_17_s_0",
+      "svg_idx": 0,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "315",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Launch 10,000 threads ≠ 10,000 workers.",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_18_s_0",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "335",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "You issue",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_18_s_1",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "525",
+        "y": "335",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ONE",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_18_s_2",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "525",
+        "y": "335",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": "",
+      "src": "instruction and run it across",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_19_s_0",
+      "svg_idx": 0,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "350",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "10,000 pieces of data.",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_0_s_0",
+      "svg_idx": 1,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "28",
+        "y": "90",
+        "font-size": "15"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Every thread computes",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_1_s_0",
+      "svg_idx": 1,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "28",
+        "y": "110",
+        "font-size": "15"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "its own address using",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_2_s_0",
+      "svg_idx": 1,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "28",
+        "y": "130",
+        "font-size": "15"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "pure arithmetic.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_3_s_0",
+      "svg_idx": 1,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "148",
+        "y": "174",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GLOBAL INDEX FORMULA",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_4_s_0",
+      "svg_idx": 1,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "148",
+        "y": "208",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "global_id =",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_5_s_0",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "148",
+        "y": "228",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block_id",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_5_s_1",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "148",
+        "y": "228",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "×",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "×"
+    },
+    {
+      "id": "svg_1_t_5_s_2",
+      "svg_idx": 1,
+      "text_idx": 5,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "148",
+        "y": "228",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block_size",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_6_s_0",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "148",
+        "y": "247",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "+",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "+"
+    },
+    {
+      "id": "svg_1_t_6_s_1",
+      "svg_idx": 1,
+      "text_idx": 6,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "148",
+        "y": "247",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "thread_id",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_7_s_0",
+      "svg_idx": 1,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "48",
+        "y": "295",
+        "font-size": "15"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "No lookup.",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_8_s_0",
+      "svg_idx": 1,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "48",
+        "y": "321",
+        "font-size": "15"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "No scheduling.",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_9_s_0",
+      "svg_idx": 1,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "174",
+        "y": "295",
+        "font-size": "15"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "No OS.",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_10_s_0",
+      "svg_idx": 1,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "174",
+        "y": "321",
+        "font-size": "15"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Just math.",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_11_s_0",
+      "svg_idx": 1,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "86",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "EXAMPLE",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_12_s_0",
+      "svg_idx": 1,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "112",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block size = 4",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_13_s_0",
+      "svg_idx": 1,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "487",
+        "y": "136",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_14_s_0",
+      "svg_idx": 1,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "627",
+        "y": "136",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Block 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_15_s_0",
+      "svg_idx": 1,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "412",
+        "y": "168",
+        "font-size": "13",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block_id",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_16_s_0",
+      "svg_idx": 1,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "412",
+        "y": "200",
+        "font-size": "13",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "thread_id",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_17_s_0",
+      "svg_idx": 1,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "434.5",
+        "y": "168",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_18_s_0",
+      "svg_idx": 1,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "469.5",
+        "y": "168",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_19_s_0",
+      "svg_idx": 1,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "504.5",
+        "y": "168",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_20_s_0",
+      "svg_idx": 1,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "539.5",
+        "y": "168",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_21_s_0",
+      "svg_idx": 1,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "574.5",
+        "y": "168",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_22_s_0",
+      "svg_idx": 1,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "609.5",
+        "y": "168",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_23_s_0",
+      "svg_idx": 1,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "644.5",
+        "y": "168",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_24_s_0",
+      "svg_idx": 1,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "679.5",
+        "y": "168",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_25_s_0",
+      "svg_idx": 1,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "434.5",
+        "y": "200",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_26_s_0",
+      "svg_idx": 1,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "469.5",
+        "y": "200",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_27_s_0",
+      "svg_idx": 1,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "504.5",
+        "y": "200",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_1_t_28_s_0",
+      "svg_idx": 1,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "539.5",
+        "y": "200",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_1_t_29_s_0",
+      "svg_idx": 1,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "574.5",
+        "y": "200",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_30_s_0",
+      "svg_idx": 1,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "609.5",
+        "y": "200",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_31_s_0",
+      "svg_idx": 1,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "644.5",
+        "y": "200",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_1_t_32_s_0",
+      "svg_idx": 1,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "679.5",
+        "y": "200",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_1_t_33_s_0",
+      "svg_idx": 1,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "412",
+        "y": "278",
+        "font-size": "13",
+        "text-anchor": "end"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "global_id",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_34_s_0",
+      "svg_idx": 1,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "434.5",
+        "y": "280",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_1_t_35_s_0",
+      "svg_idx": 1,
+      "text_idx": 35,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "469.5",
+        "y": "280",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_1_t_36_s_0",
+      "svg_idx": 1,
+      "text_idx": 36,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "504.5",
+        "y": "280",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_1_t_37_s_0",
+      "svg_idx": 1,
+      "text_idx": 37,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "539.5",
+        "y": "280",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_1_t_38_s_0",
+      "svg_idx": 1,
+      "text_idx": 38,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "574.5",
+        "y": "280",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "4"
+    },
+    {
+      "id": "svg_1_t_39_s_0",
+      "svg_idx": 1,
+      "text_idx": 39,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "609.5",
+        "y": "280",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "5"
+    },
+    {
+      "id": "svg_1_t_40_s_0",
+      "svg_idx": 1,
+      "text_idx": 40,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "644.5",
+        "y": "280",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "6",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "6"
+    },
+    {
+      "id": "svg_1_t_41_s_0",
+      "svg_idx": 1,
+      "text_idx": 41,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "679.5",
+        "y": "280",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "7",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "7"
+    },
+    {
+      "id": "svg_1_t_42_s_0",
+      "svg_idx": 1,
+      "text_idx": 42,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "500",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "block 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_42_s_1",
+      "svg_idx": 1,
+      "text_idx": 42,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "500",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": ",",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": ","
+    },
+    {
+      "id": "svg_1_t_42_s_2",
+      "svg_idx": 1,
+      "text_idx": 42,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "500",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "thread 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_42_s_3",
+      "svg_idx": 1,
+      "text_idx": 42,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "500",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "  ",
+      "trail_ws": "  ",
+      "src": "→",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "→"
+    },
+    {
+      "id": "svg_1_t_42_s_4",
+      "svg_idx": 1,
+      "text_idx": 42,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "500",
+        "y": "318",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "global_id = 6",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_1_t_43_s_0",
+      "svg_idx": 1,
+      "text_idx": 43,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "500",
+        "y": "338",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "( 1 × 4 ) + 2 = 6",
+      "keep_as_is": true,
+      "max_cjk_chars": 10,
+      "zh": "( 1 × 4 ) + 2 = 6"
+    },
+    {
+      "id": "svg_1_t_44_s_0",
+      "svg_idx": 1,
+      "text_idx": 44,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "422",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The silicon works this out in a single step. No OS, just math.",
+      "keep_as_is": false,
+      "max_cjk_chars": 36,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_0_s_0",
+      "svg_idx": 2,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "72",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A flat pile of threads breaks 3 hard silicon limits.",
+      "keep_as_is": false,
+      "max_cjk_chars": 30,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_1_s_0",
+      "svg_idx": 2,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "115",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_2_t_2_s_0",
+      "svg_idx": 2,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "116",
+        "font-size": "18"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WIRING PROBLEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_3_s_0",
+      "svg_idx": 2,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "144",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "All-to-all wiring explodes ~ N². A million",
+      "keep_as_is": false,
+      "max_cjk_chars": 24,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_4_s_0",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "164",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "workers would need a",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_4_s_1",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "55",
+        "y": "164",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "trillion",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_4_s_2",
+      "svg_idx": 2,
+      "text_idx": 4,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "55",
+        "y": "164",
+        "font-size": "14"
+      },
+      "lead_ws": " ",
+      "trail_ws": "",
+      "src": "wires.",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_5_s_0",
+      "svg_idx": 2,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "192",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Fix: split threads into BLOCKS.",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_6_s_0",
+      "svg_idx": 2,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "212",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Inside a block, threads share a fast",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_7_s_0",
+      "svg_idx": 2,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "232",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "scratchpad (shared memory).",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_8_s_0",
+      "svg_idx": 2,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "252",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Across blocks, no direct sharing.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_9_s_0",
+      "svg_idx": 2,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "480",
+        "y": "118",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_10_s_0",
+      "svg_idx": 2,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "480",
+        "y": "248",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "shared mem (local)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_11_s_0",
+      "svg_idx": 2,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "620",
+        "y": "118",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_12_s_0",
+      "svg_idx": 2,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "620",
+        "y": "248",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "shared mem (local)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_13_s_0",
+      "svg_idx": 2,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "310",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "2"
+    },
+    {
+      "id": "svg_2_t_14_s_0",
+      "svg_idx": 2,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "311",
+        "font-size": "18"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "RESOURCE PROBLEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_15_s_0",
+      "svg_idx": 2,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "339",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Each SM has a fixed pool of registers & shared memory.",
+      "keep_as_is": false,
+      "max_cjk_chars": 31,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_16_s_0",
+      "svg_idx": 2,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "359",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A block is like a booking ticket.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_17_s_0",
+      "svg_idx": 2,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "74",
+        "y": "387",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "Hardware asks:",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_17_s_1",
+      "svg_idx": 2,
+      "text_idx": 17,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "74",
+        "y": "387",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "room for this whole block?",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_18_s_0",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "74",
+        "y": "411",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "yes",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_18_s_1",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "74",
+        "y": "411",
+        "font-size": "14"
+      },
+      "lead_ws": " ",
+      "trail_ws": "   ",
+      "src": "-> admit it.",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_18_s_2",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "74",
+        "y": "411",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "no",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "no"
+    },
+    {
+      "id": "svg_2_t_18_s_3",
+      "svg_idx": 2,
+      "text_idx": 18,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "74",
+        "y": "411",
+        "font-size": "14"
+      },
+      "lead_ws": " ",
+      "trail_ws": "",
+      "src": "-> wait in line.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_19_s_0",
+      "svg_idx": 2,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "120",
+        "y": "448",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "QUEUE (waiting)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_20_s_0",
+      "svg_idx": 2,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "77",
+        "y": "480",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B5",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B5"
+    },
+    {
+      "id": "svg_2_t_21_s_0",
+      "svg_idx": 2,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "123",
+        "y": "480",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B4",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B4"
+    },
+    {
+      "id": "svg_2_t_22_s_0",
+      "svg_idx": 2,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "169",
+        "y": "480",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B3"
+    },
+    {
+      "id": "svg_2_t_23_s_0",
+      "svg_idx": 2,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "215",
+        "y": "480",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B2"
+    },
+    {
+      "id": "svg_2_t_24_s_0",
+      "svg_idx": 2,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "261",
+        "y": "480",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B1"
+    },
+    {
+      "id": "svg_2_t_25_s_0",
+      "svg_idx": 2,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "435",
+        "y": "468",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "SM"
+    },
+    {
+      "id": "svg_2_t_26_s_0",
+      "svg_idx": 2,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "435",
+        "y": "492",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "running",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_26_s_1",
+      "svg_idx": 2,
+      "text_idx": 26,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "435",
+        "y": "492",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B0"
+    },
+    {
+      "id": "svg_2_t_27_s_0",
+      "svg_idx": 2,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "560",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "3"
+    },
+    {
+      "id": "svg_2_t_28_s_0",
+      "svg_idx": 2,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "561",
+        "font-size": "18"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SCALING PROBLEM",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_29_s_0",
+      "svg_idx": 2,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "589",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Write once as a grid of blocks. Hardware grabs",
+      "keep_as_is": false,
+      "max_cjk_chars": 27,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_30_s_0",
+      "svg_idx": 2,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "609",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "as many as it has room for.",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_31_s_0",
+      "svg_idx": 2,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "55",
+        "y": "631",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Same code, laptop to supercomputer.",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_32_s_0",
+      "svg_idx": 2,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "455",
+        "y": "556",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "LAPTOP (2 SM)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_33_s_0",
+      "svg_idx": 2,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "432",
+        "y": "586",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_34_s_0",
+      "svg_idx": 2,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "476",
+        "y": "586",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_35_s_0",
+      "svg_idx": 2,
+      "text_idx": 35,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "595",
+        "y": "556",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "DATA CENTRE (100 SM)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_36_s_0",
+      "svg_idx": 2,
+      "text_idx": 36,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "547",
+        "y": "586",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_2_t_37_s_0",
+      "svg_idx": 2,
+      "text_idx": 37,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "588",
+        "y": "586",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_2_t_38_s_0",
+      "svg_idx": 2,
+      "text_idx": 38,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "635",
+        "y": "586",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SM99",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_0_s_0",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "72",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "The real unit the hardware runs is the",
+      "keep_as_is": false,
+      "max_cjk_chars": 22,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_0_s_1",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "35",
+        "y": "72",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WARP",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_0_s_2",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "35",
+        "y": "72",
+        "font-size": "14"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "— a fixed group of",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_0_s_3",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "35",
+        "y": "72",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32 threads",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_0_s_4",
+      "svg_idx": 3,
+      "text_idx": 0,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "35",
+        "y": "72",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": ".",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "."
+    },
+    {
+      "id": "svg_3_t_1_s_0",
+      "svg_idx": 3,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "112",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "BLOCK OF 256 THREADS",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_2_s_0",
+      "svg_idx": 3,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "152",
+        "y": "244",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "chopped into 8 warps of 32",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_3_s_0",
+      "svg_idx": 3,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "70",
+        "y": "304",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WARP 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_4_s_0",
+      "svg_idx": 3,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "155",
+        "y": "304",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WARP 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_5_s_0",
+      "svg_idx": 3,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "205",
+        "y": "304",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_3_t_6_s_0",
+      "svg_idx": 3,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "240",
+        "y": "304",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WARP 7",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_7_s_0",
+      "svg_idx": 3,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "152",
+        "y": "344",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Each warp = 32 threads,",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_8_s_0",
+      "svg_idx": 3,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "152",
+        "y": "362",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "scheduled as one unit.",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_9_s_0",
+      "svg_idx": 3,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "112",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ONE WARP = 32 LANES",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_10_s_0",
+      "svg_idx": 3,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "409",
+        "y": "143",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_11_s_0",
+      "svg_idx": 3,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "481",
+        "y": "143",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_12_s_0",
+      "svg_idx": 3,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "548",
+        "y": "143",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_3_t_13_s_0",
+      "svg_idx": 3,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "613",
+        "y": "143",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 31",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_14_s_0",
+      "svg_idx": 3,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "512",
+        "y": "213",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "one instruction, broadcast to all",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_15_s_0",
+      "svg_idx": 3,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "409",
+        "y": "283",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "data 0",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_16_s_0",
+      "svg_idx": 3,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "481",
+        "y": "283",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "data 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_17_s_0",
+      "svg_idx": 3,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "548",
+        "y": "283",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_3_t_18_s_0",
+      "svg_idx": 3,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "613",
+        "y": "283",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "data 31",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_19_s_0",
+      "svg_idx": 3,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "512",
+        "y": "332",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "all lanes move in LOCKSTEP",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_20_s_0",
+      "svg_idx": 3,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "512",
+        "y": "354",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "same instruction, different data",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_21_s_0",
+      "svg_idx": 3,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "35",
+        "y": "422",
+        "font-size": "17"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHY 32?",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_22_s_0",
+      "svg_idx": 3,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "422",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "too small -> more schedulers eat silicon",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_23_s_0",
+      "svg_idx": 3,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "446",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "too big (64) -> more divergence,",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_23_s_1",
+      "svg_idx": 3,
+      "text_idx": 23,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "150",
+        "y": "446",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "more idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_3_t_24_s_0",
+      "svg_idx": 3,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "484",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32 is the sweet spot",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_0_s_0",
+      "svg_idx": 4,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "70",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A warp hits an if/else. Some lanes want A, some want B. The hardware can't run both at once.",
+      "keep_as_is": false,
+      "max_cjk_chars": 53,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_1_s_0",
+      "svg_idx": 4,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "100",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ONE WARP — 32 lanes, mixed paths",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_2_s_0",
+      "svg_idx": 4,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "182",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "A"
+    },
+    {
+      "id": "svg_4_t_3_s_0",
+      "svg_idx": 4,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "232",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B"
+    },
+    {
+      "id": "svg_4_t_4_s_0",
+      "svg_idx": 4,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "282",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "A"
+    },
+    {
+      "id": "svg_4_t_5_s_0",
+      "svg_idx": 4,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "332",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B"
+    },
+    {
+      "id": "svg_4_t_6_s_0",
+      "svg_idx": 4,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "382",
+        "y": "132",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_4_t_7_s_0",
+      "svg_idx": 4,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "432",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "A"
+    },
+    {
+      "id": "svg_4_t_8_s_0",
+      "svg_idx": 4,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "482",
+        "y": "132",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B"
+    },
+    {
+      "id": "svg_4_t_9_s_0",
+      "svg_idx": 4,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "172",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "So it serializes — runs one path, then the other:",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_10_s_0",
+      "svg_idx": 4,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90",
+        "y": "208",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CYCLE 1 — run A",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_11_s_0",
+      "svg_idx": 4,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "107",
+        "y": "240",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "A"
+    },
+    {
+      "id": "svg_4_t_12_s_0",
+      "svg_idx": 4,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "145",
+        "y": "240",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_13_s_0",
+      "svg_idx": 4,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "183",
+        "y": "240",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "A"
+    },
+    {
+      "id": "svg_4_t_14_s_0",
+      "svg_idx": 4,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "221",
+        "y": "240",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_15_s_0",
+      "svg_idx": 4,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "258",
+        "y": "240",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_4_t_16_s_0",
+      "svg_idx": 4,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "240",
+        "font-size": "13"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "half the lanes work, half sit idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_17_s_0",
+      "svg_idx": 4,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90",
+        "y": "290",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CYCLE 2 — run B (mask flipped)",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_18_s_0",
+      "svg_idx": 4,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "107",
+        "y": "322",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_19_s_0",
+      "svg_idx": 4,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "145",
+        "y": "322",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B"
+    },
+    {
+      "id": "svg_4_t_20_s_0",
+      "svg_idx": 4,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "183",
+        "y": "322",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_21_s_0",
+      "svg_idx": 4,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "221",
+        "y": "322",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "B"
+    },
+    {
+      "id": "svg_4_t_22_s_0",
+      "svg_idx": 4,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "258",
+        "y": "322",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_4_t_23_s_0",
+      "svg_idx": 4,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "322",
+        "font-size": "13"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "now the first group sits idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_24_s_0",
+      "svg_idx": 4,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "200",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ACTIVE MASK",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_25_s_0",
+      "svg_idx": 4,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "216",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(32-bit on/off)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_26_s_0",
+      "svg_idx": 4,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "248",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "A:",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_27_s_0",
+      "svg_idx": 4,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "588",
+        "y": "249",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_4_t_28_s_0",
+      "svg_idx": 4,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "608",
+        "y": "249",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_4_t_29_s_0",
+      "svg_idx": 4,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "628",
+        "y": "249",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_4_t_30_s_0",
+      "svg_idx": 4,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "648",
+        "y": "249",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_4_t_31_s_0",
+      "svg_idx": 4,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "296",
+        "font-size": "12",
+        "text-anchor": "start"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "B:",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_32_s_0",
+      "svg_idx": 4,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "588",
+        "y": "297",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_4_t_33_s_0",
+      "svg_idx": 4,
+      "text_idx": 33,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "608",
+        "y": "297",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_4_t_34_s_0",
+      "svg_idx": 4,
+      "text_idx": 34,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "628",
+        "y": "297",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "0"
+    },
+    {
+      "id": "svg_4_t_35_s_0",
+      "svg_idx": 4,
+      "text_idx": 35,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "648",
+        "y": "297",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "1"
+    },
+    {
+      "id": "svg_4_t_36_s_0",
+      "svg_idx": 4,
+      "text_idx": 36,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "615",
+        "y": "328",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 = active, 0 = idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_37_s_0",
+      "svg_idx": 4,
+      "text_idx": 37,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "416",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Two paths run one after the other, not together.",
+      "keep_as_is": false,
+      "max_cjk_chars": 28,
+      "zh": ""
+    },
+    {
+      "id": "svg_4_t_38_s_0",
+      "svg_idx": 4,
+      "text_idx": 38,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "438",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Double the time, half the efficiency.",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_0_s_0",
+      "svg_idx": 5,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "86",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "REGISTERS PER THREAD",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_1_s_0",
+      "svg_idx": 5,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "25",
+        "y": "112",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Each thread gets a slice of the",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_2_s_0",
+      "svg_idx": 5,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "25",
+        "y": "130",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "fast register pool (1 cycle).",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_3_s_0",
+      "svg_idx": 5,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "25",
+        "y": "162",
+        "font-size": "13"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "FAST REGISTERS (on-chip)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_4_s_0",
+      "svg_idx": 5,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "220",
+        "y": "190",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "~1 cycle",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_5_s_0",
+      "svg_idx": 5,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "25",
+        "y": "232",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Need more than the pool holds?",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_6_s_0",
+      "svg_idx": 5,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "25",
+        "y": "252",
+        "font-size": "14"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SPILL to \"local memory\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_7_s_0",
+      "svg_idx": 5,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "25",
+        "y": "272",
+        "font-size": "13"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(the name lies — it's out in DRAM)",
+      "keep_as_is": false,
+      "max_cjk_chars": 20,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_8_s_0",
+      "svg_idx": 5,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "195",
+        "y": "298",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "200+ cycles (slow!)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_9_s_0",
+      "svg_idx": 5,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "344",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "bullet train -> bicycle",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_10_s_0",
+      "svg_idx": 5,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "500",
+        "y": "86",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "OCCUPANCY: HOW FULL IS THE SM?",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_11_s_0",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "340",
+        "y": "112",
+        "font-size": "13"
+      },
+      "lead_ws": "",
+      "trail_ws": " ",
+      "src": "Example SM:",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_11_s_1",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 1,
+      "attrs": {
+        "x": "340",
+        "y": "112",
+        "font-size": "13"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "65,536",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "65,536"
+    },
+    {
+      "id": "svg_5_t_11_s_2",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 2,
+      "attrs": {
+        "x": "340",
+        "y": "112",
+        "font-size": "13"
+      },
+      "lead_ws": " ",
+      "trail_ws": " ",
+      "src": "registers, max",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_11_s_3",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 3,
+      "attrs": {
+        "x": "340",
+        "y": "112",
+        "font-size": "13"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "64",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "64"
+    },
+    {
+      "id": "svg_5_t_11_s_4",
+      "svg_idx": 5,
+      "text_idx": 11,
+      "seg_idx": 4,
+      "attrs": {
+        "x": "340",
+        "y": "112",
+        "font-size": "13"
+      },
+      "lead_ws": " ",
+      "trail_ws": "",
+      "src": "warps.",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_12_s_0",
+      "svg_idx": 5,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "340",
+        "y": "132",
+        "font-size": "13"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "More registers per thread -> fewer warps fit.",
+      "keep_as_is": false,
+      "max_cjk_chars": 26,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_13_s_0",
+      "svg_idx": 5,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "385",
+        "y": "166",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "regs /",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_14_s_0",
+      "svg_idx": 5,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "385",
+        "y": "180",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "thread",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_15_s_0",
+      "svg_idx": 5,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "166",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "warps",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_16_s_0",
+      "svg_idx": 5,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "180",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "that fit",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_17_s_0",
+      "svg_idx": 5,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "173",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "occupancy",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_18_s_0",
+      "svg_idx": 5,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "635",
+        "y": "173",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "effect",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_19_s_0",
+      "svg_idx": 5,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "385",
+        "y": "211",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "32"
+    },
+    {
+      "id": "svg_5_t_20_s_0",
+      "svg_idx": 5,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "211",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "64",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "64"
+    },
+    {
+      "id": "svg_5_t_21_s_0",
+      "svg_idx": 5,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "211",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "100%",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "100%"
+    },
+    {
+      "id": "svg_5_t_22_s_0",
+      "svg_idx": 5,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "635",
+        "y": "211",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "full speed",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_23_s_0",
+      "svg_idx": 5,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "385",
+        "y": "251",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "64",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "64"
+    },
+    {
+      "id": "svg_5_t_24_s_0",
+      "svg_idx": 5,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "251",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "32",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "32"
+    },
+    {
+      "id": "svg_5_t_25_s_0",
+      "svg_idx": 5,
+      "text_idx": 25,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "251",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "50%",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "50%"
+    },
+    {
+      "id": "svg_5_t_26_s_0",
+      "svg_idx": 5,
+      "text_idx": 26,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "635",
+        "y": "251",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "half idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_27_s_0",
+      "svg_idx": 5,
+      "text_idx": 27,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "385",
+        "y": "291",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "96",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "96"
+    },
+    {
+      "id": "svg_5_t_28_s_0",
+      "svg_idx": 5,
+      "text_idx": 28,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "291",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "21",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "21"
+    },
+    {
+      "id": "svg_5_t_29_s_0",
+      "svg_idx": 5,
+      "text_idx": 29,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "550",
+        "y": "291",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "~33%",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_30_s_0",
+      "svg_idx": 5,
+      "text_idx": 30,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "635",
+        "y": "291",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "mostly idle",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_31_s_0",
+      "svg_idx": 5,
+      "text_idx": 31,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "406",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "More registers per thread -> fewer warps ->",
+      "keep_as_is": false,
+      "max_cjk_chars": 25,
+      "zh": ""
+    },
+    {
+      "id": "svg_5_t_32_s_0",
+      "svg_idx": 5,
+      "text_idx": 32,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "428",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "lower occupancy -> lower performance.",
+      "keep_as_is": false,
+      "max_cjk_chars": 21,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_0_s_0",
+      "svg_idx": 6,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "217",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "vs",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "vs"
+    },
+    {
+      "id": "svg_6_t_1_s_0",
+      "svg_idx": 6,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "88",
+        "font-size": "17",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU THREAD",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_2_s_0",
+      "svg_idx": 6,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "110",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"the heavy engine\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_3_s_0",
+      "svg_idx": 6,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "154",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "massive logic engine",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_4_s_0",
+      "svg_idx": 6,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "196",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "heavy private state",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_5_s_0",
+      "svg_idx": 6,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "216",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(stack, registers, PC,",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_6_s_0",
+      "svg_idx": 6,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "232",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "branch predictor)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_7_s_0",
+      "svg_idx": 6,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "278",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "independent —",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_8_s_0",
+      "svg_idx": 6,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "297",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "runs its own path",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_9_s_0",
+      "svg_idx": 6,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "88",
+        "font-size": "17",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU THREAD",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_10_s_0",
+      "svg_idx": 6,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "110",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"the conveyor belt\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_11_s_0",
+      "svg_idx": 6,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "416",
+        "y": "151",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "#0",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "#0"
+    },
+    {
+      "id": "svg_6_t_12_s_0",
+      "svg_idx": 6,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "151",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "#1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "#1"
+    },
+    {
+      "id": "svg_6_t_13_s_0",
+      "svg_idx": 6,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "524",
+        "y": "151",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "#2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "#2"
+    },
+    {
+      "id": "svg_6_t_14_s_0",
+      "svg_idx": 6,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "566",
+        "y": "151",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "...",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "..."
+    },
+    {
+      "id": "svg_6_t_15_s_0",
+      "svg_idx": 6,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "613",
+        "y": "151",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "#31",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "#31"
+    },
+    {
+      "id": "svg_6_t_16_s_0",
+      "svg_idx": 6,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "516",
+        "y": "218",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "one instruction (warp broadcast)",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_17_s_0",
+      "svg_idx": 6,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "516",
+        "y": "288",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "just an index + a data slot",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_18_s_0",
+      "svg_idx": 6,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "516",
+        "y": "308",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "locked in lockstep",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_6_t_19_s_0",
+      "svg_idx": 6,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "371",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Understand what the thread is, and you stop fighting the hardware.",
+      "keep_as_is": false,
+      "max_cjk_chars": 38,
+      "zh": ""
+    }
+  ]
+}
