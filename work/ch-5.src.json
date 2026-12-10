@@ -1,0 +1,450 @@
+{
+  "chapter": 5,
+  "rel_path": "feeding-the-beast/chapter-5.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Feeding the Beast - Chapter 5: Compute-bound vs. memory-bound",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 4: Memory Bandwidth",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 6: Memory Hierarchy →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">FEEDING THE BEAST — </span>Chapter 5",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Compute-bound vs. memory-bound</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is a question that decides whether buying a faster chip is worth the money or a <strong class=\"text-red bold\">complete waste of it</strong>: <strong class=\"hl-yellow\">will this expensive new hardware actually make my code faster?</strong>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The answer is sometimes yes, and sometimes nothing changes at all. The <strong class=\"hl-green\">roofline model</strong> is the visual picture that tells you which one it will be.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> To read it, you only need to look at two physical numbers about any chip: <strong class=\"text-blue\">FLOPS</strong> and <strong class=\"text-red\">bandwidth</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The raw metrics: FLOPS and Bandwidth</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "First, let's establish the two players in this game:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"text-blue\">FLOPS (Floating Point Operations Per Second):</strong> <span class=\"hl-yellow\">The math speed.</span> It means how much math all the compute units combined can finish in one second. Think of a factory with workers carving designs into bricks. FLOPS is their total carving speed. A chip might top out at, say, 100 operations a second. That is its hard physical ceiling. No matter how much data you pour in, the workers cannot push past 100.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong class=\"text-red\">Bandwidth:</strong> <span class=\"hl-pink\">The supply speed.</span> The microscopic wires carrying data into the chip. It means how much data can arrive in one second. This is the width of the road feeding the factory.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A workload is held back by one of these two, never a third thing. The roofline graph draws this limit as a <strong class=\"hl-green\">house</strong>, with a sloped wall on the left rising up into a flat roof on top. Where your code lands on that house is the whole story.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*slope = memory-bound (waiting for data), flat roof = compute-bound (maxed out)*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Slope: Memory-Bound Territory</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with the slope. This is where <strong class=\"hl-blue\">memory-bound</strong> code lives.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Memory-bound means the <strong class=\"hl-blue\">data is huge</strong> but the <strong class=\"hl-yellow\">math on it is light</strong>. Picture a job that grabs a number, adds 1, and sends it back, repeating this across a mountain of data. The workers can carve <span class=\"text-blue bold\">100 bricks a second</span>, but the thin road only delivers <span class=\"text-red bold\">20 bricks a second</span>. So the workers finish those 20 instantly and then sit idle, because nothing more has arrived. They are nowhere near their 100 ceiling. The <strong class=\"text-red bold\">road is choking them</strong>, not their own hands.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The punchline of the slope: you buy a new chip with double the FLOPS, so the workers can now carve 200 a second. What changed? Nothing. The road is still delivering 20 bricks a second. The workers just sit idle twice as fast. <strong class=\"hl-pink\">Zero speedup.</strong>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "On the slope, more math power is <strong class=\"text-red\">money set on fire</strong>, because math was never the problem.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Flat Roof: Compute-Bound Territory</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now look at the flat roof. This is where <strong class=\"hl-pink\">compute-bound</strong> code lives.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Compute-bound means the <strong class=\"hl-pink\">data is small</strong> but the <strong class=\"hl-yellow\">math is brutal</strong>. Picture one tiny brick that needs <span class=\"text-red bold\">500 separate carvings</span>. Here, the road is wide enough to deliver <span class=\"text-blue bold\">1000 bricks a second</span>, far more than needed, so there is no traffic jam at all. Data is sitting there ready and waiting.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The workers are running flat out at their full 100 operations a second and cannot go faster. They have <strong class=\"hl-pink\">hit the ceiling</strong>, the flat roof of the graph. It is their own hand speed stopping them now, not the road.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> And the punchline of the roof is the opposite: you buy a chip with double the FLOPS, workers go from 100 to 200, and because the data was already sitting there ready, the whole program runs <span class=\"text-green bold\">genuinely 2x faster</span>. Here, the money was <strong class=\"hl-green\">well spent</strong>, because math was the actual bottleneck.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the same hardware upgrade is either completely useless or transformative, and which one depends entirely on where your code sat on the house before you bought anything.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Trap: Shifting Bottlenecks</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the deepest twist, the one that traps people. You assume your code will always stay on the roof, so faster math always pays off.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But here is what actually happens: when you buy a chip with more FLOPS, the <strong class=\"hl-pink\">roof itself rises higher</strong>. The workers got faster, but the wires carrying data are bound by <span class=\"text-red bold\">physics that did not improve</span>. A program that was compute-bound on the old chip can suddenly become <strong class=\"hl-blue\">memory-bound</strong> on the new one.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The workers raced ahead and left the road behind. You paid for more carving speed and walked straight into a <span class=\"text-red bold\">delivery jam</span> you didn't have before.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That is why raising a chip's math power without thinking about its bandwidth can be the biggest waste of money there is. A chip running at <span class=\"text-red bold\">20 percent utilization</span> isn't a chip that is lazy. It is a chip whose workers are standing around <strong class=\"hl-yellow\">waiting for a jammed road to clear</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Core vs. FLOPS</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "One thing is worth separating cleanly here, because they easily blur together: <strong class=\"hl-green\">a core and FLOPS are not the same</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A core is the <strong class=\"text-blue\">physical worker</strong>, an actual unit etched into the silicon that you could point to. FLOPS is the <strong class=\"text-red\">speed score</strong>, how much math all those workers manage per second. You can raise FLOPS two ways: by adding more workers or by making each worker faster. The worker is the physical object, and FLOPS is its performance.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [],
+      "src_html": "When code hits the flat roof, it means every core is running its hands at full speed and there is simply no faster gear left.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "↳ Core = the worker. FLOPS = the carving speed.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_32",
+      "tag": "p",
+      "classes": [
+        "hl-yellow"
+      ],
+      "src_html": "Upgrade compute on the roof, upgrade bandwidth on the slope.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_33",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_34",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The whole model collapses to one habit. Before you spend a single rupee on faster hardware, find out where your code is standing.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_35",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Stuck on the slope means the road is too thin and you need bandwidth. Pressed against the roof means the workers are maxed and you need compute.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_36",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Diagnose the bottleneck first, then buy the cure... <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">buying the wrong cure changes nothing except your bank balance.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "-135",
+        "y": "45",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Performance (FLOPS)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "325",
+        "y": "275",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Math / Data Ratio (Intensity)",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "195",
+        "font-size": "17",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Memory-Bound",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "185",
+        "y": "212",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(starving workers)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "165",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Compute-Bound",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "185",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(maxed out cores)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "62",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Flat Roof (FLOPS Ceiling)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "190",
+        "y": "62",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Slope (Bandwidth Wall)",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    }
+  ]
+}

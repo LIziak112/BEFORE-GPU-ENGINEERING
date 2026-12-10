@@ -1,0 +1,670 @@
+{
+  "chapter": 9,
+  "rel_path": "inside-the-silicon/chapter-9.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Inside the Silicon - Chapter 9: What is SIMT? (and how it differs from SIMD)",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 8: Branching",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 10: Why occupancy matters →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">INSIDE THE SILICON — </span>Chapter 9",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">What is SIMT? (and how it differs from SIMD)</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Both a CPU and a GPU need to do one thing well: run lots of math at once. And underneath, they both reach for the same basic idea before splitting into two completely different designs.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Understanding where they agree first, and then exactly where they fork, is one of those things that quietly separates people who know hardware from people who just memorized acronyms.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Seed: Decode once, compute many</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start at the bottom, with the one problem all of this exists to solve. Running any instruction takes two kinds of hardware. A <strong class=\"hl-blue\">control unit</strong>, the manager, which fetches the instruction, decodes it, and tells the workers what to do. And an <strong class=\"hl-pink\">ALU</strong>, the worker, which does the actual math. The catch is that the manager is expensive. It eats up chip area and power. The worker is comparatively cheap.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So say you need to add 32 numbers. You have two extremes. One: give every number its own manager and its own worker, 32 of each. That's absurdly wasteful, because all 32 managers are decoding the exact same instruction, paying for the same expensive thing 32 times over. Or two: <strong class=\"hl-yellow\">keep a single manager that decodes the instruction once</strong>, and have it send that one command to 32 workers at the same time.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The second option is obviously smarter, and it's the seed of both designs. <strong class=\"hl-green\">Decode once, compute many.</strong> Share the expensive manager, multiply the cheap workers. SIMD and SIMT both grow out of this exact instinct. They only differ in how they wire the workers up.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here's where they fork.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">SIMD (Single Instruction, Multiple Data)</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "SIMD is the CPU's approach. Its idea is: <strong class=\"hl-yellow\">make the register really wide</strong>. Picture one long 512-bit register where you pack in 16 separate numbers side by side. A single ALU then operates on that whole wide register in one go, hitting all 16 numbers at once.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The key thing to notice is that there are <strong class=\"hl-pink\">no threads here at all</strong>. One CPU thread is driving that entire wide register. The data is just packed lanes inside one big slot.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">SIMT (Single Instruction, Multiple Threads)</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "SIMT is the GPU's approach, and it makes the opposite choice. It says, don't widen the register; instead, <strong class=\"hl-blue\">give every worker its own small private register</strong> and call each worker a thread.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "When a warp of 32 threads runs, the hardware fetches one instruction and broadcasts it to 32 separate scalar workers, each holding its own data in its own register, each with its own ID. They look independent from the programmer's seat, but physically they're all firing the same instruction together.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So SIMD packs many numbers into one wide lane driven by one thread. SIMT gives many threads their own narrow lanes driven by one shared instruction. Same root instinct, mirror-image execution.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Branching Test</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the test that exposes the real difference: what happens when the code branches. Say you write: <code>if the value is over 10, double it, otherwise add 5.</code> And half your data goes one way, half the other. Both designs have to deal with this, and how they do it is the whole point.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>SIMD handles it with <strong class=\"hl-pink\">manual masking</strong>.</strong> The hardware checks all 16 packed values at once and builds a bitmask—a row of 1s and 0s marking which lane passed the test. Then it runs the doubling across everything but only keeps the results in lanes marked 1. Then it runs the add-5 across everything but only keeps the results in lanes marked 0. It does both operations and uses the mask to throw away the half it doesn't want, lane by lane. It works, but it's rigid, and the programmer often has to spell out this masking by hand. For a complex loop, writing that masking yourself is genuinely painful.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>SIMT handles the same branch with <strong class=\"hl-blue\">hardware serialization</strong>.</strong> The warp activates the 16 threads that took the <code>if</code> path, disables the other 16, and runs the first path. Then it flips, disabling the first 16 and enabling the second 16 to run the <code>else</code> path. Half the workers sit idle during each phase, so the warp runs at half efficiency. This is the <strong class=\"hl-yellow\">divergence penalty</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Real Upgrade: Flexibility</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So here's the sharp interview question that follows. If both of them end up running the two branches one after the other anyway, why is SIMT called a better, newer model? What's the actual win?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The answer isn't speed, it's <strong class=\"hl-yellow\">who does the hard work</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "In SIMD, the programmer has to manually pack the vectors, build the masks, and shuffle the lanes themselves. The model is rigid and the code gets ugly fast.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "In SIMT, the hardware gives you the <strong class=\"hl-blue\">illusion that every thread is independent</strong>. You write plain, normal-looking code with an ordinary <code>if/else</code>, and the hardware quietly handles the masking and the serialization behind your back. SIMT takes the painful bookkeeping off the programmer and buries it in silicon. That's the real upgrade: <strong class=\"hl-green\">flexibility</strong>, not raw throughput.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A few other differences fall out of this same split:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "li",
+      "classes": [],
+      "src_html": "SIMD uses one extra-wide vector worker with divided lanes, while SIMT uses an array of separate scalar workers.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "li",
+      "classes": [],
+      "src_html": "SIMD has no real threads, so the data shares one unified register file, while in SIMT <strong class=\"hl-pink\">every thread owns its own private registers</strong> and a unique id.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "li",
+      "classes": [],
+      "src_html": "SIMD wants its data packed tightly and contiguously in memory to load a vector efficiently, while SIMT lets each thread reach for its own address and leans on the hardware to gather those scattered accesses together.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_29",
+      "tag": "li",
+      "classes": [],
+      "src_html": "SIMD hides memory delay through the CPU's cache, while SIMT hides it by <strong class=\"hl-yellow\">juggling a massive number of threads</strong>, switching to ready work whenever some threads are stalled waiting on data.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_30",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Both come from the same frugal instinct: decode an instruction once and spread it across many cheap workers to avoid paying for the expensive manager again and again.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_32",
+      "tag": "p",
+      "classes": [],
+      "src_html": "SIMD spreads it across packed lanes in one wide register and hands the programmer the burden of managing them. SIMT spreads it across many threads with private registers and hides that burden inside the hardware.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_33",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The CPU chose width and control.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">The GPU chose threads and the illusion of independence.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "25",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SIMD (CPU Approach)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "40",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 Thread, 1 Wide Register",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "79",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "65",
+        "y": "145",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "115",
+        "y": "145",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "165",
+        "y": "145",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 3",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "215",
+        "y": "145",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 4",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "195",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Manually packed array of data.",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "215",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Programmer handles the masking.",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "25",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SIMT (GPU Approach)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "40",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Many Threads, Private Registers",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "79",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Instruction Fetch",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "137",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T1"
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "156",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reg",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "137",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T2"
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "156",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reg",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "137",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T3"
+    },
+    {
+      "id": "svg_0_t_17_s_0",
+      "svg_idx": 0,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "156",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reg",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_18_s_0",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "545",
+        "y": "137",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T32",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_19_s_0",
+      "svg_idx": 0,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "545",
+        "y": "156",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reg",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_20_s_0",
+      "svg_idx": 0,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "195",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Separate hardware threads.",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_21_s_0",
+      "svg_idx": 0,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "215",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Hardware automatically handles masking.",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": ""
+    }
+  ]
+}

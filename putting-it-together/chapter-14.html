@@ -1,108 +1,66 @@
 <!DOCTYPE html>
-<html lang="en">
 
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Putting it Together - Chapter 14: The memory wall & HBM</title>
-
-  <!-- Handwriting and casual fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>融会贯通 - 第 14 章：内存墙与 HBM</title>
+<!-- Handwriting and casual fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
-
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-13.html" class="nav-sidebar nav-prev">← Chapter 13: CPU-style caches?</a>
-    <a href="chapter-15.html" class="nav-sidebar nav-next">Chapter 15: Designing an LLM →</a>
-
-    <!-- Notebook Header (Date and Days) -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">28 / jun / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span><span class="active">s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">PUTTING IT TOGETHER — </span>Chapter 14</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow">The memory wall & HBM</span></h1>
-        <span class="annotation">*worked out from first principles*</span>
-
-        <!-- Introduction -->
-        <p>
-          Here's the quiet crisis sitting underneath every AI chip. The compute keeps getting faster, roughly doubling every couple of years, while the memory feeding it barely moves. 
-        </p>
-        
-        <p class="text-blue">
-          The cores race ahead, the data delivery crawls, and the gap between them keeps widening. That growing gap has a name, the <strong class="hl-pink">memory wall</strong>, and it is the single biggest problem in modern hardware. Understanding why memory can't just keep up with compute, and the strange engineering trick used to dodge it, explains the shape of every AI chip being built right now.
-        </p>
-
-        <!-- Section 1 -->
-        <h2><span class="hl-pink">The Problem: Fast Compute vs Slow Memory</span></h2>
-
-        <p>
-          Start with the obvious question. Compute speed keeps climbing, so why can't memory speed climb with it? The answer is that they're limited by two different things.
-        </p>
-
-        <p class="text-blue">
-          Compute gets faster because we keep <span class="hl-yellow">shrinking transistors</span>. A smaller transistor switches faster, so packing more, tinier transistors onto a core makes it quicker. That scaling has held for decades.
-        </p>
-
-        <p>
-          Memory is bound by something that doesn't shrink the same way. The data has to travel out of the memory chip through physical metal wires, and a wire has a hard ceiling on how much it can carry. You cannot shrink a wire endlessly the way you shrink a transistor, because past a point the path just chokes. Picture a factory with a machine inside that can sew ten thousand garments a second, but the only door into the factory fits two rolls of cloth at a time. It doesn't matter how fast the machine is. The door is the limit, and the machine sits half-idle waiting for material.
-        </p>
-
-        <p>
-          There's a second, deeper reason memory itself runs slow, down at the level of how a memory chip stores a bit. Inside, each bit lives in a microscopic capacitor, a tiny bucket of charge. Full bucket is a 1, empty bucket is a 0. 
-        </p>
-
-        <p class="text-blue">
-          Now here's the trap. When we shrink the memory chip to fit more bits, those buckets get tinier too. A tiny bucket holds very little charge, and that charge <span class="hl-pink">leaks out fast</span>. If you try to read and refill these tiny leaky buckets at very high speed, the chip starts confusing whether a bucket held a 1 or a 0. So to keep the data reliable, you simply cannot push the memory's internal speed past a certain point. The memory is slow from the inside out, by physics, not by laziness.
-        </p>
-
-        <!-- Section 2 -->
-        <h2><span class="hl-green">The Escape: High Bandwidth Memory (HBM)</span></h2>
-
-        <p>
-          So you have a machine that won't stop getting faster bolted to a supply line that physically refuses to speed up. And the cruel part is that buying a faster chip makes this worse, not better. Double the core speed and you haven't fixed the supply, you've just doubled how fast the cores starve waiting on it. Faster compute against fixed delivery means more idle silicon, not less.
-        </p>
-
-        <p class="text-blue">
-          Now the clever escape. If you can't make memory run faster, you make a huge crowd of it walk together. That's the whole idea behind <strong class="hl-green">High Bandwidth Memory (HBM)</strong>, and it works by changing the physical layout in three ways.
-        </p>
-
-        <ul>
-          <li><strong>First, it stacks the memory vertically.</strong> Old memory chips were scattered flat across the board, spread out and far away. High Bandwidth Memory takes those chips and stacks them into a tower, one on top of another, like a building instead of a sprawl. That saves space and shortens distances.</li>
-          <li><strong>Second, it moves the tower right next to the compute.</strong> Instead of sitting far off on the board with a long road between them, the memory tower is placed on the same base as the GPU, packed in beside it. The distance the data has to travel collapses to almost nothing.</li>
-          <li><strong>Third, and this is the real trick, it replaces a few long wires with <span class="hl-yellow">thousands of tiny vertical ones</span>.</strong> Ordinary memory talks to the chip through a relatively narrow path. High Bandwidth Memory drills thousands of microscopic vertical channels straight through the stacked silicon, so instead of a thin road you get an absurdly wide one. Each individual wire is still slow, bound by the same physics as before. But when thousands of slow wires carry data side by side, the total flood is enormous. This is the principle in one line: <em>if you can't run faster, walk together in a massive crowd.</em></li>
-        </ul>
-
-        <!-- SVG Diagram: Flat RAM vs HBM -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 700 320" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-13.html">← 第 13 章：如果 GPU 装上 CPU 风格的大缓存会怎样</a>
+<a class="nav-sidebar nav-next" href="chapter-15.html">第 15 章：设计一颗大模型（LLM）训练处理器 →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">28 / jun / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span><span class="active">s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">融会贯通 — </span>第 14 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">内存墙与 HBM</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Introduction -->
+<p>每一颗 AI 芯片背后，都潜伏着一场无声的危机：算力一路狂飙，每隔一两年就能翻上一倍，而给它喂数据的内存却几乎原地踏步。</p>
+<p class="text-blue">计算核心在前面飞奔，数据运送在后面龟爬，两者之间的鸿沟越拉越大。这道不断扩大的裂谷有一个专有名字——<strong class="hl-pink">内存墙</strong>，它是现代硬件面临的最大难题。搞明白为什么内存死活追不上算力，以及工程师们用什么奇招绕开了它，你就能看懂当今每一颗 AI 芯片为何长成这副模样。</p>
+<!-- Section 1 -->
+<h2><span class="hl-pink">核心矛盾：极速算力 vs. 龟速内存</span></h2>
+<p>先从最直白的问题说起：既然算力能节节攀升，为什么内存速度不能跟着一起涨？答案在于，锁死两者的根本不是同一套物理规律。</p>
+<p class="text-blue">算力之所以越跑越快，靠的是我们一直在<span class="hl-yellow">缩小晶体管</span>。晶体管越小，开关翻转就越快，往核心里塞进更多更微小的晶体管，算力自然水涨船高。这条微缩红利已经持续了几十年。</p>
+<p>但内存受制于某种无法同步微缩的东西：数据必须穿过一根根实打实的金属导线，才能从内存芯片里运出来，而单根导线的运载能力存在硬上限。你没法像缩小晶体管那样无止境地缩细导线，因为过了临界点，整条通道就会彻底堵死。想象一座工厂，里面有一台每秒能缝制一万件衣服的超级机器，但厂房唯一的大门每次只容得下两卷布料进出。机器再快也白搭——大门才是瓶颈，机器有一大半时间都在干坐着等原料。</p>
+<p>内存本身跑不快，还有第二层更深的原因，藏在内存芯片存储每一个比特的底层原理里。在芯片内部，每个比特都住在一个微型电容器里，你可以把它看作一只装电荷的小水桶：满桶代表 1，空桶代表 0。</p>
+<p class="text-blue">陷阱就在这里。当我们缩小内存芯片以塞进更多比特时，这些小水桶也跟着变小了。微型水桶装不了多少电荷，而且电荷<span class="hl-pink">漏得非常快</span>。一旦你试图以极高频率去读取和回充这些又小又漏水的桶，芯片就会开始分不清桶里原本装的是 1 还是 0。为了保证数据可靠，你根本无法把内存内部的工作速度推过某个物理红线。内存是由内而外地慢——这是物理学写死的，绝非工程师偷懒。</p>
+<!-- Section 2 -->
+<h2><span class="hl-green">破局之道：高带宽内存（HBM）</span></h2>
+<p>于是局面变成了这样：一台不断提速的算力机器，硬生生绑在一条物理上拒绝提速的补给线上。更残酷的是，换一颗更快的芯片非但解决不了问题，反而让情况更糟——核心速度翻倍后，补给线纹丝不动，你只是让核心饿死的速度也翻了一倍。算力狂飙而运力锁死，换来的不是更高的效率，而是更多在原地空转的硅片。</p>
+<p class="text-blue">精彩的突围思路来了：既然没法让单路内存跑得更快，那就让成千上万路内存并排一起走。这正是<strong class="hl-green">高带宽内存（HBM）</strong>的全部精髓，它通过三重物理布局改造实现了破局：</p>
+<ul>
+<li><strong>第一，把内存垂直堆叠起来。</strong>传统内存芯片像摊大饼一样平铺在电路板上，零散又遥远。HBM 把这些芯片一层层摞成高塔，就像用摩天大楼取代郊区平房，既省下了占地面积，又大幅缩短了传输距离。</li>
+<li><strong>第二，把内存高塔直接搬到计算单元旁边。</strong>不再隔着漫长的电路板走线遥遥相望，HBM 堆叠塔直接和 GPU 坐落在同一块硅底座上，紧挨着计算核心。数据需要跋涉的物理距离瞬间坍缩到几乎为零。</li>
+<li><strong>第三——也是最核心的一招——用<span class="hl-yellow">成千上万根微型垂直导线</span>取代少数几根长导线。</strong>普通内存只靠一条相对狭窄的通道与芯片对话；HBM 则直接在垂直堆叠的硅片内部钻出数千条微米级垂直通道，把原本窄小的乡间小路拓宽成了宽到离谱的超级大道。单看每一根导线，它依然受制于同样的物理定律、跑得一样慢；但当数千根慢导线肩并肩同时输水时，汇聚成的总流量就成了滔天洪流。用一句话总结这条铁律：<em>既然单兵跑不快，那就拉起一支庞大的队伍并排齐步走。</em></li>
+</ul>
+<!-- SVG Diagram: Flat RAM vs HBM -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 700 320" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
             <defs>
               <filter id="handdrawn" filterUnits="userSpaceOnUse" x="0" y="0" width="700" height="320">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
@@ -112,40 +70,40 @@
 
             <!-- Left Side: Traditional Flat RAM -->
             <rect x="20" y="20" width="310" height="280" fill="var(--hl-pink)" opacity="0.1" stroke="var(--ink-red)" stroke-width="1.5" stroke-dasharray="6,4" filter="url(#handdrawn)" rx="10"/>
-            <text x="175" y="45" fill="var(--ink-red)" font-size="18" font-weight="bold" text-anchor="middle">Traditional Flat RAM</text>
-            <text x="175" y="65" fill="var(--ink-black)" font-size="14" font-style="italic" text-anchor="middle">"The Narrow Door"</text>
+            <text x="175" y="45" fill="var(--ink-red)" font-size="18" font-weight="bold" text-anchor="middle">传统平面 RAM</text>
+            <text x="175" y="65" fill="var(--ink-black)" font-size="14" font-style="italic" text-anchor="middle">“狭窄的门”</text>
 
             <!-- GPU Chip -->
             <rect x="50" y="140" width="80" height="80" fill="var(--hl-blue)" opacity="0.4" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
-            <text x="90" y="180" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Fast GPU</text>
+            <text x="90" y="180" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">高速 GPU</text>
 
             <!-- Flat RAM Chips far away -->
             <rect x="230" y="100" width="70" height="20" fill="var(--hl-yellow)" opacity="0.6" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <rect x="230" y="130" width="70" height="20" fill="var(--hl-yellow)" opacity="0.6" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <rect x="230" y="160" width="70" height="20" fill="var(--hl-yellow)" opacity="0.6" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <rect x="230" y="190" width="70" height="20" fill="var(--hl-yellow)" opacity="0.6" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
-            <text x="265" y="230" fill="var(--ink-navy)" font-size="12" text-anchor="middle">Flat Layout</text>
+            <text x="265" y="230" fill="var(--ink-navy)" font-size="12" text-anchor="middle">平面布局</text>
 
             <!-- The Narrow Wire / BottleNeck -->
             <path d="M 130,175 L 230,175" fill="none" stroke="var(--ink-red)" stroke-width="3" filter="url(#handdrawn)" />
             <polygon points="140,170 130,175 140,180" fill="var(--ink-red)" stroke="none" />
             
-            <text x="180" y="165" fill="var(--ink-red)" font-size="12" font-weight="bold" text-anchor="middle">Narrow Bus</text>
-            <text x="175" y="270" fill="var(--ink-black)" font-size="13" text-anchor="middle">Long distance. Low bandwidth.</text>
-            <text x="175" y="285" fill="var(--ink-black)" font-size="13" text-anchor="middle">GPU starves for data.</text>
+            <text x="180" y="165" fill="var(--ink-red)" font-size="12" font-weight="bold" text-anchor="middle">窄总线</text>
+            <text x="175" y="270" fill="var(--ink-black)" font-size="13" text-anchor="middle">距离远，带宽低。</text>
+            <text x="175" y="285" fill="var(--ink-black)" font-size="13" text-anchor="middle">GPU 断粮空转。</text>
 
             <!-- Right Side: High Bandwidth Memory (HBM) -->
             <rect x="370" y="20" width="310" height="280" fill="var(--hl-green)" opacity="0.1" stroke="var(--ink-green)" stroke-width="1.5" stroke-dasharray="6,4" filter="url(#handdrawn)" rx="10"/>
-            <text x="525" y="45" fill="var(--ink-green)" font-size="18" font-weight="bold" text-anchor="middle">High Bandwidth Memory (HBM)</text>
-            <text x="525" y="65" fill="var(--ink-black)" font-size="14" font-style="italic" text-anchor="middle">"The Vertical Crowd"</text>
+            <text x="525" y="45" fill="var(--ink-green)" font-size="18" font-weight="bold" text-anchor="middle">高带宽内存（HBM）</text>
+            <text x="525" y="65" fill="var(--ink-black)" font-size="14" font-style="italic" text-anchor="middle">“垂直并进的人潮”</text>
 
             <!-- Silicon Interposer (Base) -->
             <rect x="420" y="210" width="180" height="20" fill="var(--gray-medium)" opacity="0.3" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
-            <text x="510" y="245" fill="var(--ink-navy)" font-size="12" text-anchor="middle">Silicon Base (Interposer)</text>
+            <text x="510" y="245" fill="var(--ink-navy)" font-size="12" text-anchor="middle">硅中介层底座</text>
 
             <!-- GPU Chip -->
             <rect x="430" y="130" width="80" height="80" fill="var(--hl-blue)" opacity="0.4" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
-            <text x="470" y="175" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Fast GPU</text>
+            <text x="470" y="175" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">高速 GPU</text>
 
             <!-- HBM Stack right next to GPU -->
             <!-- 4 Layers of memory stacked -->
@@ -154,70 +112,36 @@
             <rect x="530" y="160" width="60" height="15" fill="var(--hl-yellow)" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <rect x="530" y="175" width="60" height="15" fill="var(--hl-yellow)" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <rect x="530" y="190" width="60" height="20" fill="var(--ink-navy)" opacity="0.1" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
-            <text x="560" y="203" fill="var(--ink-navy)" font-size="10" text-anchor="middle">Logic Die</text>
+            <text x="560" y="203" fill="var(--ink-navy)" font-size="10" text-anchor="middle">逻辑裸片</text>
 
-            <text x="560" y="120" fill="var(--ink-navy)" font-size="12" font-weight="bold" text-anchor="middle">HBM Stack</text>
+            <text x="560" y="120" fill="var(--ink-navy)" font-size="12" font-weight="bold" text-anchor="middle">HBM 堆叠</text>
 
             <!-- Thousands of vertical wires connection (Through Silicon Vias / Base Routing) -->
             <path d="M 470,210 L 470,220 L 560,220 L 560,210" fill="none" stroke="var(--ink-green)" stroke-width="5" stroke-dasharray="2,2" filter="url(#handdrawn)" />
-            <text x="515" y="265" fill="var(--ink-green)" font-size="12" font-weight="bold" text-anchor="middle">Thousands of vertical wires</text>
+            <text x="515" y="265" fill="var(--ink-green)" font-size="12" font-weight="bold" text-anchor="middle">数千根垂直导线</text>
 
-            <text x="525" y="285" fill="var(--ink-black)" font-size="13" text-anchor="middle">Zero distance. Massive bandwidth.</text>
+            <text x="525" y="285" fill="var(--ink-black)" font-size="13" text-anchor="middle">零距离，海量带宽。</text>
           </svg>
-        </div>
-
-        <!-- Section 3 -->
-        <h2><span class="hl-blue">The AI Catch: Training vs Inference</span></h2>
-
-        <p>
-          And this is exactly why it matters most for AI, specifically for the moment a model answers you. 
-        </p>
-
-        <p class="text-blue">
-          There's a hidden tragedy in how a large language model generates text. To produce each single word, the chip has to pull the model's <strong class="hl-pink">entire set of weights</strong>, an enormous amount of data, from memory into the cores. The math to pick the next word is tiny. The data movement to do it is gigantic. 
-        </p>
-
-        <p>
-          So generating text is brutally memory-bound, the cores do a sliver of math and then sit waiting on a mountain of data to arrive. Without wide memory, those expensive tensor cores would sit mostly idle, starved, and the model would spit out words painfully slowly. The wide memory is the only reason a model can answer you smoothly instead of stalling on every word.
-        </p>
-
-        <p class="text-blue">
-          Worth separating two AI phases here, because the wall hits them differently. <strong class="hl-yellow">Training</strong> a model is often compute-bound. You feed it huge batches of data at once, the cores grab that data and multiply it an enormous number of times, so they're running flat out and the math is the bottleneck. But <strong class="hl-green">Inference</strong>, the answering phase, is memory-bound, because each new word forces another full sweep of the weights out of memory. The same chip, doing two different jobs, gets choked by two different limits.
-        </p>
-
-        <!-- Section 4 -->
-        <h2><span class="hl-yellow">The Footnote: Cost and Rigidity</span></h2>
-
-        <p>
-          One honest footnote, because it explains why this fancy memory isn't in everything. High bandwidth memory is expensive and rigid. Stacking those towers and aligning them onto a shared silicon base beside the GPU is delicate, error-prone manufacturing, and one slip ruins the whole part, which is why it costs several times what ordinary memory does. 
-        </p>
-
-        <p>
-          And because it's fused to the GPU at the factory, you can't upgrade it later the way you swap sticks of RAM in a normal PC. So it lives where the bandwidth is worth the price, in the AI chips fighting the wall, and not in your laptop.
-        </p>
-
-        <!-- Conclusion -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-          <p>
-            The memory wall isn't an engineering failure waiting to be fixed, it's a physics limit baked into wires and capacitors that won't scale like transistors do. 
-          </p>
-
-          <p>
-            Compute will keep sprinting ahead, and memory will keep being the thing that decides whether all that compute actually gets used. The answer wasn't to make memory faster, because we can't. It was to bring it closer, stack it taller, and connect it with thousands of wires at once so a crowd of slow lanes becomes one massive flood.
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;">The chip didn't beat the wall. It learned to walk around it.</span>
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
+</div>
+<!-- Section 3 -->
+<h2><span class="hl-blue">AI 的命门：训练 vs. 推理</span></h2>
+<p>这正是 HBM 对 AI 至关重要的原因——尤其是当大模型开口回答你问题的那一刻。</p>
+<p class="text-blue">大语言模型生成文本的方式里，藏着一个隐秘的悲剧：每吐出区区一个词，芯片就得把模型的<strong class="hl-pink">全部权重参数</strong>——一笔极其庞大的数据——从内存里完整搬进计算核心。用来算出下一个词的算术量微乎其微，可为此搬运的数据量却大得惊人。</p>
+<p>因此，文本生成是极其惨烈的访存受限任务：核心只算了寥寥几步，就得干坐着苦等下一座数据大山运过来。如果没有极宽的内存通道，那些造价昂贵的张量核心绝大部分时间都在挨饿空转，模型蹦字的速度会慢到令人崩溃。正是超宽内存，才让模型能流畅作答，而不是每吐一个词就卡壳一次。</p>
+<p class="text-blue">这里有必要把 AI 的两个阶段拆开来看，因为内存墙对它们的影响截然不同。<strong class="hl-yellow">训练（Training）</strong>阶段往往是算力受限的：你一次性塞进海量批次的数据，核心拿到后反复执行无数次矩阵乘法，算力全速拉满，瓶颈落在计算本身。而<strong class="hl-green">推理（Inference）</strong>——也就是模型作答的阶段——则是典型的访存受限，因为每生成一个新词，都必须把全套权重从内存里重新扫一遍。同一颗芯片，干着两份不同的活，却被两道截然不同的天花板卡住喉咙。</p>
+<!-- Section 4 -->
+<h2><span class="hl-yellow">现实注脚：高昂成本与结构刚性</span></h2>
+<p>最后补上一句大实话，它能解释为什么这种神仙内存没有普及到所有设备里：HBM 又贵又死板。把芯片摞成高塔，再精准对位封装到 GPU 旁边的共用硅底座上，是一门极其精密且极易出错的工艺——只要出一丁点差错，整套组件就彻底报废。正因如此，它的造价是普通内存的好几倍。</p>
+<p>而且，由于它在出厂时就已经和 GPU 焊死在了一起，你根本没法像给普通电脑换内存条那样日后自行升级。所以它只出现在真正配得上这份高价的地方——那些正与内存墙殊死搏斗的 AI 芯片里，而不是你的笔记本电脑中。</p>
+<!-- Conclusion -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>内存墙不是一个等着被修复的工程失误，而是刻在金属导线与微型电容器里的物理铁律——它们天生就无法像晶体管那样不断微缩提速。</p>
+<p>算力还会继续一路狂奔，而决定这些算力究竟能否派上用场的，依然是内存。破局的答案从来不是把内存做得更快——物理不允许我们这么做——而是把它挪得更近、摞得更高，再用成千上万根导线同时接通，让无数条慢车道汇成一股滔天洪流。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);"><span class="hl-yellow" style="font-family: inherit; font-size: inherit;">芯片并没有撞穿这堵墙，而是学会了绕着它走。</span></p>
+</div>
+</div>
+</div>
+</div>
 </body>
-
 </html>

@@ -1,0 +1,709 @@
+{
+  "chapter": 12,
+  "rel_path": "putting-it-together/chapter-12.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Putting it Together - Chapter 12: What is latency hiding",
+    "zh": "融会贯通 - 第 12 章：什么是延迟隐藏"
+  },
+  "nav_prev": {
+    "src": "← Chapter 11: AI vs Databases",
+    "zh": "← 第 11 章：为什么 AI 跑在 GPU 上，而数据库却不行"
+  },
+  "nav_next": {
+    "src": "Chapter 13: Caches? →",
+    "zh": "第 13 章：如果 GPU 装上 CPU 风格的大缓存会怎样 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">PUTTING IT TOGETHER — </span>Chapter 12",
+    "zh_html": "<span class=\"title-prefix\">融会贯通 — </span>第 12 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">What is latency hiding</span>",
+      "zh_html": "<span class=\"hl-yellow\">什么是延迟隐藏</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": "*从第一性原理出发推导*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here's the strangest fact about a GPU. Its individual cores are not smart and they are not fast. Each one is a <strong class=\"hl-green\">dumb little worker</strong> with a slow clock, far weaker than a single CPU core. And yet the GPU as a whole runs circles around the CPU on the right work.",
+      "zh_html": "GPU 身上有一个最反直觉的事实：它的单个核心既不聪明，跑得也不快。每个核心都只是一个主频偏低的<strong class=\"hl-green\">“笨”小工人</strong>，单打独斗远不如一颗 CPU 核心。可在合适的任务上，整块 GPU 却能把 CPU 甩开几条街。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It's like watching someone with no magic skills pull off the biggest magic trick in the room. The secret has a name, <strong class=\"hl-yellow\">latency hiding</strong>, and once you see it you understand why a GPU is built the way it is.",
+      "zh_html": "这就像看着一个毫无魔术功底的人，变出了全场最惊艳的大戏法。这个戏法有个专属名字——<strong class=\"hl-yellow\">延迟隐藏</strong>。看懂了它，你也就彻底明白 GPU 为何长成今天这副模样。"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Delay Problem: Data takes time</span>",
+      "zh_html": "<span class=\"hl-pink\">延迟难题：数据在路上要花时间</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Start with the problem everyone underestimates. <span class=\"hl-pink\">Data takes time to travel.</span>",
+      "zh_html": "先从一个被所有人低估的物理现实说起：<span class=\"hl-pink\">数据在导线里传输需要时间。</span>"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Even on a small chip with expensive wide memory, when a core asks for a number from main memory, that number has to physically make its way across to the core, and that takes a while. Hundreds of clock cycles, sometimes. This delay is latency, and no amount of fancy memory fully erases it. The wire has a length and the trip takes time. So every core, GPU or CPU, constantly faces moments where it has asked for data and simply cannot proceed until it arrives.",
+      "zh_html": "哪怕在寸土寸金的芯片上配了昂贵的超宽内存，每当核心向主存索要一个数字，这个数字都得实打实地穿过物理线路送到核心面前，而这一趟要花不少时间——有时高达几百个时钟周期。这段等待就是延迟（Latency），再高级的内存技术也无法彻底抹除它。导线有物理长度，信号跑完这段路就得耗时。因此，无论是 CPU 还是 GPU，每个核心都频繁撞上同一个窘境：请求已经发出，但数据还没到，手头的活只能卡住干等。"
+    },
+    {
+      "id": "block_7",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Two Philosophies: Erasing vs. Embracing</span>",
+      "zh_html": "<span class=\"hl-blue\">两种哲学：抹除延迟 vs. 拥抱延迟</span>"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Now the two designs answer this in completely opposite ways, and that's the whole story.",
+      "zh_html": "面对同一道难题，两种芯片架构给出了截然相反的解法——全部故事就藏在这里。"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "A CPU hates the wait. Its entire philosophy is, do not let the core sit idle, not for a microsecond. So it spends enormous resources making the wait disappear. Big caches keep data parked right next to the core so it rarely has to reach far. A branch predictor guesses what data will be needed next and fetches it early. Out-of-order execution lets it grab whatever work is ready and do that first instead of stalling. All of this is the CPU trying to <strong class=\"hl-blue\">erase the delay entirely</strong> so its one precious core never stops.",
+      "zh_html": "CPU 痛恨等待。它的整套设计哲学只有一句话：绝不让核心闲着，哪怕一微秒也不行。于是它不惜血本地砸入硅片资源，千方百计让等待消失：用硕大的缓存把数据停在核心触手可及的地方，尽量少跑远路；用分支预测提前猜下一步要什么数据并预先取回；用乱序执行顺手抓起任何已经就绪的指令先算，绝不原地干等。所做的一切，都是为了<strong class=\"hl-blue\">彻底抹除延迟</strong>，好让这颗金贵的核心永不停摆。"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU does the opposite. It doesn't try to erase the wait. It <strong class=\"hl-yellow\">embraces it</strong>. The GPU shrugs and says, fine, the data will take a while, so I'll just go do something else in the meantime. It doesn't guess, it doesn't predict, it doesn't build big caches. <strong class=\"hl-pink\">It switches.</strong>",
+      "zh_html": "GPU 的思路恰恰相反。它不试图抹除等待，而是<strong class=\"hl-yellow\">主动拥抱等待</strong>。GPU 耸耸肩说：行吧，数据在路上要走一会儿，那我趁这功夫先干点别的。它不猜、不预测、也不修大缓存。<strong class=\"hl-pink\">它直接切换任务。</strong>"
+    },
+    {
+      "id": "block_11",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Dhaba Analogy</span>",
+      "zh_html": "<span class=\"hl-green\">烤饼小馆（Dhaba）的比喻</span>"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Picture a dhaba where rotis take five minutes in the tandoor. That five minutes is the latency.",
+      "zh_html": "想象一家路边烤饼小馆（Dhaba），每张烤饼放进土窑（Tandoor）里都要烤上五分钟。这五分钟，就是延迟。"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A <strong>CPU-style dhaba</strong> with one VIP table would have the customer sitting there fuming while the table stays empty for five minutes, so the CPU works frantically to pre-bake rotis so the wait never happens.",
+      "zh_html": "一家 <strong>CPU 风格的烤饼小馆</strong>里只有一张 VIP 餐桌：要是让客人干等五分钟，客人早就急得冒火了。为了绝不让等待发生，CPU 只能拼命提前预烤一堆饼备着。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "But a <strong>GPU-style dhaba</strong> has ten tables. Table one orders, and the roti will take five minutes. So the manager tells table one to wait, and instantly turns to table two whose order is ready and gets them going. Then table three. Then four. By the time he's worked through the other tables, table one's roti is done, and he swaps right back to them.",
+      "zh_html": "但一家 <strong>GPU 风格的烤饼小馆</strong>摆了十张桌子。1 号桌刚点完单，烤饼得等五分钟，掌柜二话不说让 1 号桌先歇着，转身立刻伺候已经准备好的 2 号桌，接着 3 号桌、4 号桌。等把其他几桌都打理完，1 号桌的饼刚好出炉，掌柜立刻无缝切回去上菜。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"hl-green\">The kitchen, the part that actually cooks, never stops for a single second.</span> It just keeps changing which table it's serving.",
+      "zh_html": "<span class=\"hl-green\">真正干活的后厨，一秒钟都没停下来过。</span>它只是不停地切换当前服务的桌号而已。"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "That's <strong class=\"hl-yellow\">latency hiding</strong> exactly. The delay did not get smaller. Table one still waited its full five minutes. But because there were always other tables with ready work to switch to, the cook stayed busy the entire time.",
+      "zh_html": "这就是如假包换的<strong class=\"hl-yellow\">延迟隐藏</strong>。单次等待并没有变短——1 号桌依然老老实实等足了五分钟。但因为总有其他就绪的餐桌可以立刻切过去伺候，厨师从头到尾都没闲着。"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "On a GPU, when one warp asks for data and has to wait hundreds of cycles, the scheduler puts it to sleep and instantly wakes another warp that has work ready. By the time it cycles back, the first warp's data has arrived. This swapping is so fast it costs almost nothing, and the math units, the only part that matters, never go idle. The GPU hid the delay behind other work instead of erasing it.",
+      "zh_html": "放到 GPU 上也是完全一样的道理：当一个 Warp（线程束）发出访存请求、必须苦等几百个周期时，调度器直接让它休眠，瞬间唤醒另一个手头有活可干的 Warp。等轮转一圈回来，第一个 Warp 等的数据早已送达。这种切换快到几乎零开销，于是真正决定产出的算术单元始终满载运转。GPU 没有消除延迟，而是把延迟藏在了其他任务的背后。"
+    },
+    {
+      "id": "block_18",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Why not thousands of smart cores?</span>",
+      "zh_html": "<span class=\"hl-blue\">为什么不干脆造几千个聪明核心？</span>"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This also answers a question that should be nagging you. If a single smart CPU core is so good at avoiding delay, why doesn't a GPU just use thousands of those smart cores? Wouldn't that be the best of both worlds?",
+      "zh_html": "顺带也能回答一个你心里多半一直在打转的疑问：既然一颗聪明的 CPU 核心这么擅长规避延迟，GPU 为什么不直接堆上几千个这样的聪明核心？那岂不是两全其美？"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It would be a disaster, because of what makes a core smart in the first place. All that cleverness—the big caches, the guessing engines, the complex routing—takes up enormous space on the chip, and none of it does any actual math. <strong class=\"hl-pink\">It's all management.</strong>",
+      "zh_html": "真这么干会是一场灾难，根源就在于“聪明”的代价。大缓存、推测引擎、复杂路由——所有让核心变聪明的电路都要吃掉惊人的硅片面积，偏偏它们自己一行算术都不算。<strong class=\"hl-pink\">全都是管理开销。</strong>"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "If you filled a GPU with thousands of those bloated smart cores, the <strong class=\"hl-blue\">smart managers</strong> would eat nearly all the silicon and leave almost no room for the workers that do the multiplication. So the GPU does the ruthless thing. It throws the smart managers out, fills the freed space with thousands of cheap <strong class=\"hl-green\">dumb math units</strong>, and recovers the lost cleverness through the <strong class=\"hl-yellow\">switching trick</strong> instead. It doesn't need predictors when it can just hide the wait behind more warps.",
+      "zh_html": "要是往 GPU 里塞进几千个臃肿的聪明核心，那些<strong class=\"hl-blue\">聪明的大管家</strong>几乎会把硅片吞噬殆尽，根本腾不出地方给真正做乘法的工人。所以 GPU 做出了最冷酷的取舍：把大管家统统清出门，把省下的硅片塞满成千上万个廉价的<strong class=\"hl-green\">“笨”算术单元</strong>，再靠<strong class=\"hl-yellow\">切换戏法</strong>把省掉的“聪明劲”找补回来。只要能把等待藏在更多 Warp 背后，它根本不需要什么预测器。"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And you can't escape this by just making one core faster either, because physics puts a ceiling on that. Push a single core's clock past a point and it generates so much heat and draws so much power that it would cook itself. So instead of betting everything on one genius core racing against a thermal wall, the GPU builds a factory of ten thousand basic workers. For work like AI and graphics, which is millions of simple identical multiplications, you don't need one brilliant mind making hard decisions. You need a <strong class=\"hl-green\">huge crowd of ordinary hands</strong> lifting together. At that scale the crowd wins, every time.",
+      "zh_html": "指望把单核主频越拉越高同样行不通，因为物理定律早已划下硬天花板：把单个核心的频率推过临界点，发热量和功耗就会飙升到把芯片自己烤化。与其把全部筹码押在一颗顶着功耗墙狂奔的天才核心上，GPU 宁可建起一座拥有上万名普通工人的大工厂。对于 AI 和图形渲染这种由数百万次相同简单乘法构成的负载，你不需要一个绝顶聪明的大脑去拍板难题，你需要的是<strong class=\"hl-green\">成千上万双普通的手</strong>一起发力。到了这个规模，人海战术每次都赢。"
+    },
+    {
+      "id": "block_23",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Catch: The Memory Pipe</span>",
+      "zh_html": "<span class=\"hl-pink\">唯一的前提：足够宽的内存管道</span>"
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There's one catch worth naming, because the whole trick depends on it.",
+      "zh_html": "这套戏法有一个必须挑明的前提，因为整套机制全靠它撑着。"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Latency hiding only works if there's always fresh work to switch to. And fresh work means fresh data arriving. If the pipe feeding the chip is too narrow, the new data never shows up, every warp ends up waiting on the same starved supply, and there is nothing left to switch to.",
+      "zh_html": "延迟隐藏成立的前提，是随时都有新活可以切过去干；而有新活，就意味着源源不断的新数据正在送达。如果通往芯片的内存管道太窄，新数据迟迟流不进来，所有 Warp 最终都会卡在同一条枯竭的补给线上干等，手里再也没有可切换的候补任务。"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "When that happens, all the tables fall asleep at once and the magic collapses into idle cores starving. So the switching trick and a <strong class=\"hl-pink\">wide memory pipe</strong> are partners. One hides the wait, the other guarantees there's always something to wait with.",
+      "zh_html": "一旦走到这一步，所有餐桌同时陷入沉睡，戏法瞬间穿帮，核心集体停摆挨饿。所以，切换戏法与<strong class=\"hl-pink\">超宽内存管道</strong>天生是一对搭档：前者负责藏起等待，后者保证在等待期间永远有新活顶上。"
+    },
+    {
+      "id": "block_27",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the takeaway is almost philosophical. The CPU fights delay by trying to never wait. The GPU accepts delay and stays busy through everything else it could be doing instead.",
+      "zh_html": "这一章的结论几乎带着几分哲学意味：CPU 对抗延迟的方式是拼命避免等待；GPU 则坦然接受等待，转而靠源源不断的其他任务让自己始终满负荷运转。"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The CPU bets on one genius who refuses to be idle. The GPU bets on a crowd so large that someone is always ready to work.",
+      "zh_html": "CPU 把赌注押在一位绝不肯停歇的天才身上；GPU 把赌注押在一支庞大到永远有人随时待命的大军身上。"
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "And for the kind of massive, repetitive math that AI is made of...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">the crowd that embraces the wait beats the genius that fears it.</span>",
+      "zh_html": "面对 AI 这种海量、高度重复的数学运算……<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">拥抱等待的人海大军，完胜畏惧等待的孤胆天才。</span>"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "35",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "CPU Dhaba",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "CPU 小馆"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "55",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(1 VIP Table)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "（1 张 VIP 桌）"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "75",
+        "y": "125",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Tandoor",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "土窑"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "75",
+        "y": "140",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Math Unit)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（算术单元）"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "220",
+        "y": "115",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "VIP Table",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "VIP 餐桌"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "220",
+        "y": "135",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting (Angry)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "干等（发火）"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "135",
+        "y": "95",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5m Wait",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "等 5 分钟"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "180",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Kitchen is IDLE.",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "后厨在空转。"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "200",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Has to pre-bake everything",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "被迫提前预烤所有饼"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "220",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "to avoid the wait.",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "只为避免等待。"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "35",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU Dhaba",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "GPU 小馆"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "55",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(10 Normal Tables)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "（10 张普通桌）"
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "355",
+        "y": "125",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Tandoor",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "土窑"
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "355",
+        "y": "140",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Math Unit)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（算术单元）"
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "85",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Table 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "1 号桌"
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "100",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting 5m",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "等 5 分钟"
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "145",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Table 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "2 号桌"
+    },
+    {
+      "id": "svg_0_t_17_s_0",
+      "svg_idx": 0,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "160",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Eating!",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "开吃！"
+    },
+    {
+      "id": "svg_0_t_18_s_0",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "85",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Table 3",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "3 号桌"
+    },
+    {
+      "id": "svg_0_t_19_s_0",
+      "svg_idx": 0,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "100",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Ready next",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "下一桌就绪"
+    },
+    {
+      "id": "svg_0_t_20_s_0",
+      "svg_idx": 0,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "145",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Table 4",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "4 号桌"
+    },
+    {
+      "id": "svg_0_t_21_s_0",
+      "svg_idx": 0,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "530",
+        "y": "160",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Ordering...",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "点单中……"
+    },
+    {
+      "id": "svg_0_t_22_s_0",
+      "svg_idx": 0,
+      "text_idx": 22,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "195",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Kitchen NEVER stops.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "后厨永不停歇。"
+    },
+    {
+      "id": "svg_0_t_23_s_0",
+      "svg_idx": 0,
+      "text_idx": 23,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "215",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Switches to T2 while T1 waits,",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "1 号桌等待时切去伺候 2 号桌，"
+    },
+    {
+      "id": "svg_0_t_24_s_0",
+      "svg_idx": 0,
+      "text_idx": 24,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "230",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "hiding the delay entirely.",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "把延迟彻底藏在背后。"
+    }
+  ]
+}

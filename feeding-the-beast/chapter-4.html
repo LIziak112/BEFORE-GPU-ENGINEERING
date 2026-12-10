@@ -1,140 +1,77 @@
 <!DOCTYPE html>
-<html lang="en">
 
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Feeding the Beast - Chapter 4: Why GPUs care so much about memory bandwidth</title>
-
-  <!-- Handwriting and casual fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喂饱算力巨兽 - 第 4 章：为什么 GPU 如此看重内存带宽</title>
+<!-- Handwriting and casual fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
-
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="../architecture/chapter-3.html" class="nav-sidebar nav-prev">← Chapter 3: Parallelizable</a>
-    <a href="chapter-5.html" class="nav-sidebar nav-next">Chapter 5: Compute-bound vs. memory-bound →</a>
-
-    <!-- Notebook Header (Date and Days) -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">18 / jun / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span>w</span><span class="active">t</span><span>f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">FEEDING THE BEAST — </span>Chapter 4</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow">Why GPUs care so much about memory bandwidth</span></h1>
-        <span class="annotation">*worked out from first principles*</span>
-
-        <!-- Introduction -->
-        <p>
-          A GPU core does math blindingly fast. Billions of operations a second. But most of the time it isn't doing math at all. It is sitting <strong class="hl-yellow">idle</strong>, waiting for data to show up. That one fact, more than core count, more than FLOPS, decides how fast a chip actually runs.
-        </p>
-
-        <p>
-          It is easy to say thousands of cores run at once. But they don't, not really, not unless something keeps feeding them. That something is <strong class="hl-green">bandwidth</strong>.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> So the real story isn't the cores. It's what feeds them. Let's build it from the bottom.
-        </p>
-
-        <!-- Section 1 -->
-        <h2><span class="hl-blue">First, why does a core starve?</span></h2>
-
-        <p>
-          It's a speed gap, and the numbers are brutal. A GPU core finishes one piece of math in roughly <span class="text-blue bold">1 unit of time</span>, but fetching fresh data from main memory takes closer to <span class="text-red bold">100 or 200 units</span>. The data lives on the far side of the chip, and getting it across takes forever in core-time. So the worker finishes, looks up, and there is nothing in his hands. He sits. That gap between a fast core and slow memory has a name: <strong class="hl-yellow">the memory wall</strong>.
-        </p>
-
-        <p>
-          And this isn't bad engineering, it's physics. Inside the chip, data travels through microscopic wires. The math inside a core happens at basically the speed of electricity, but pushing data through those thin wires has a <strong class="hl-pink">hard physical ceiling</strong>. Only so much can flow through at once, and you can't just wish more through. That is the wall, and it is built into the silicon.
-        </p>
-
-        <!-- Section 2 -->
-        <h2><span class="hl-pink">Scaling it up</span></h2>
-
-        <p>
-          Now multiply that by scale. A CPU has a few cores, so its modest appetite is easy to feed. A GPU has thousands of cores, all screaming for data at the exact same instant, all shouting <span class="text-blue bold">"give me numbers, give me numbers."</span>
-        </p>
-
-        <p>
-          If the pipe feeding them is narrow, a handful get fed and the other thousands starve. The more cores you add, the worse the starvation gets unless the pipe grows with them. Raw core count without bandwidth is just a <strong class="hl-yellow">factory full of idle workers</strong>.
-        </p>
-
-        <!-- Section 3 -->
-        <h2><span class="hl-yellow">So what's the fix? You widen the road.</span></h2>
-
-        <p>
-          Ordinary RAM feeds data through a narrow pipe, which is fine for a CPU but useless for thousands of hungry cores. So GPUs use special memory built for width, specifically <strong class="hl-blue">HBM</strong> or <strong class="hl-pink">GDDR</strong>.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> Think of it as swapping a garden hose for a <strong class="hl-green">firehose</strong>. Now data arrives in a flood, the workers always have something in their hands, and they actually feast instead of starve.
-        </p>
-
-        <p>
-          That flood of supply is what bandwidth really means: not how fast one delivery is, but how much total data arrives per second.
-        </p>
-
-        <!-- Section 4 -->
-        <h2><span class="hl-blue">The second trick: Latency Hiding</span></h2>
-
-        <p>
-          There is a clever second trick stacked on top: <strong class="hl-yellow">latency hiding</strong>.
-        </p>
-
-        <p>
-          Fetching a specific piece of data still takes a long time. But a GPU core doesn't fold its arms and wait for it. The moment its data is delayed, it <strong class="hl-yellow">grabs a different ready piece of work</strong> and starts on that instead. By the time the slow data finally lands, the core has already done useful work on something else, meaning the delay got <strong class="hl-green">hidden behind other work</strong>.
-        </p>
-
-        <p class="text-red">
-          <span class="arrow">↳</span> The catch is that this only works if the wide pipe keeps a steady flood of fresh work arriving. Starve the pipe and there is nothing to switch to, and latency hiding dies.
-        </p>
-
-        <!-- Section 5 -->
-        <h2><span class="hl-pink">Which chip do you actually need?</span></h2>
-
-        <p>
-          Every workload is bottlenecked by one of two things, and they want opposite hardware:
-        </p>
-
-        <ol>
-          <li><span class="text-blue bold">Memory-bound:</span> The math is easy but the data is enormous. Imagine <strong class="hl-blue">copying a massive database</strong> of user profiles. There is no calculation, just endless hauling of files from memory to the processor. Here, faster compute cores buy you nothing because the math unit was never the problem. The connection road was. You need more bandwidth. Throwing FLOPS at this is wasted money.</li>
-          <li><span class="text-red bold">Compute-bound:</span> The data is tiny but the math is brutal. Imagine <strong class="hl-pink">decrypting a password</strong>. The input is just a single 8-character string, but you have to run it through millions of complex mathematical equations. Here, widening the memory highway does nothing because there is barely any data to move. You need faster processors and more raw compute. Throwing bandwidth at this is wasted money.</li>
-        </ol>
-
-        <p>
-          This is why "which GPU is best" has no single answer. A job hauling oceans of data wants <strong class="hl-yellow">HBM-class bandwidth</strong>. A job grinding heavy math on little data wants <strong class="hl-green">raw compute power</strong>. You match the hardware to the bottleneck, not to the spec sheet.
-        </p>
-
-        <!-- Hand-drawn Memory Routing Diagram -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 600 260" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="../architecture/chapter-3.html">← 第 3 章：“可并行化”究竟意味着什么</a>
+<a class="nav-sidebar nav-next" href="chapter-5.html">第 5 章：算力受限 vs. 访存受限 →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">18 / jun / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span class="active">t</span><span>f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">喂饱算力巨兽 — </span>第 4 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">为什么 GPU 如此看重内存带宽</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Introduction -->
+<p>GPU 核心算得快到惊人，每秒能完成数十亿次运算。但绝大多数时间里，它根本没在做算术，而是处于<strong class="hl-yellow">空转</strong>状态，干等着数据送上门。比起核心数量和峰值 FLOPS，恰恰是这一事实决定了芯片在实际运行中到底有多快。</p>
+<p>嘴上说“几千个核心同时运转”很容易，但现实远非如此——除非有东西源源不断地给它们供料，否则它们根本跑不起来。负责供料的，就是<strong class="hl-green">内存带宽</strong>。</p>
+<p class="text-blue"><span class="arrow">↳</span> 所以，真正的主角从来不是核心本身，而是喂饱核心的通道。我们从底层一步步拆开看。</p>
+<!-- Section 1 -->
+<h2><span class="hl-blue">首先，核心为什么会“挨饿”？</span></h2>
+<p>根源在于一道触目惊心的速度鸿沟。GPU 核心做完一次算术运算大概只需要 <span class="text-blue bold">1 个时间单位</span>，而从主存里取一笔新数据，却要花上接近 <span class="text-red bold">100 到 200 个单位</span>。数据住在芯片另一头，按核心的时间尺度来看，把数据运过来简直漫长如一个世纪。于是工人干完手头的活一抬头，发现手里空空如也，只能坐着干等。极速核心与缓慢内存之间的这道鸿沟，有一个专门的名字：<strong class="hl-yellow">内存墙</strong>。</p>
+<p>这并非工程水平不行，而是物理定律使然。芯片内部的数据靠微米级金属导线传输。核心内部的运算几乎以电信号速度完成，但往这些极细的导线里塞数据，存在一道<strong class="hl-pink">无法逾越的物理上限</strong>。同一瞬间能流过去的数据量就这么多，靠一厢情愿是挤不出更多的。这就是内存墙，它从一开始就焊死在硅片里。</p>
+<!-- Section 2 -->
+<h2><span class="hl-pink">把规模放大之后</span></h2>
+<p>现在把这个矛盾按规模放大。CPU 只有区区几个核心，胃口不大，喂饱它并不费劲；GPU 却有成千上万个核心，它们在同一瞬间齐声索要数据，异口同声地喊着<span class="text-blue bold">“给我数据，快给我数据！”</span></p>
+<p>如果供料管道很窄，只有寥寥几个核心能吃上饭，剩下几千个只能饿肚子。核心堆得越多，如果管道不跟着加宽，饥饿就会越严重。没有带宽撑腰的纯核心数量，不过是一座<strong class="hl-yellow">挤满闲散工人的工厂</strong>。</p>
+<!-- Section 3 -->
+<h2><span class="hl-yellow">解法是什么？把路拓宽。</span></h2>
+<p>普通 RAM 的数据通道很窄，对 CPU 来说够用，面对几千个嗷嗷待哺的 GPU 核心却无济于事。因此，GPU 采用了专为超宽位宽打造的专用显存——也就是 <strong class="hl-blue">HBM</strong> 或 <strong class="hl-pink">GDDR</strong>。</p>
+<p class="text-blue"><span class="arrow">↳</span> 你可以把它想象成把浇花水管换成了一根<strong class="hl-green">消防水龙带</strong>。现在数据像洪流一样涌来，工人手里随时都有料可算，终于能放开肚皮干活，不再挨饿。</p>
+<p>这股源源不断的补给洪流，才是带宽的真正含义：它衡量的不是单次送货有多快，而是每秒总共能送达多少数据。</p>
+<!-- Section 4 -->
+<h2><span class="hl-blue">第二招：延迟隐藏</span></h2>
+<p>在这之上，GPU 还叠加了第二套巧妙机制：<strong class="hl-yellow">延迟隐藏</strong>。</p>
+<p>去内存取某笔特定数据依然很耗时，但 GPU 核心绝不会抱着胳膊干等。只要当前任务的数据还没到，它立刻<strong class="hl-yellow">切去抓起另一份已经就绪的任务</strong>继续算。等那笔慢吞吞的数据终于送达时，核心早就利用这段空档干完了别的有效计算——也就是说，等待延迟被<strong class="hl-green">藏在了其他计算任务背后</strong>。</p>
+<p class="text-red"><span class="arrow">↳</span> 但这招有个硬前提：那根宽管道必须持续不断地把新任务送进来。一旦管道断流，核心手里无活可切，延迟隐藏就会彻底失灵。</p>
+<!-- Section 5 -->
+<h2><span class="hl-pink">你到底需要哪一种芯片？</span></h2>
+<p>任何计算负载的瓶颈都逃不出下面两种，而它们渴求的硬件截然相反：</p>
+<ol>
+<li><span class="text-blue bold">访存受限：</span>计算很简单，但数据量极其庞大。想象一下<strong class="hl-blue">拷贝一座庞大的用户档案数据库</strong>——几乎没有任何算术，只是没完没了地把数据从内存搬进处理器。在这种场景下，更快的计算核心毫无用处，因为算术单元从来不是瓶颈，瓶颈在于搬运数据的通道。你需要的是更高的内存带宽，往里堆 FLOPS 纯属白花钱。</li>
+<li><span class="text-red bold">算力受限：</span>数据微乎其微，但算术极其繁重。想象一下<strong class="hl-pink">暴力破解密码</strong>——输入不过是一个 8 字符的字符串，却要拿它跑上数百万轮复杂运算。这时就算把内存高速公路拓得再宽也无济于事，因为根本没多少数据需要搬运。你需要的是更快的处理器和更猛的原始算力，往里堆带宽纯属浪费钱。</li>
+</ol>
+<p>正因如此，“哪块 GPU 最好”从来没有标准答案。需要搬运海量数据的任务渴求 <strong class="hl-yellow">HBM 级别的超高带宽</strong>；对着少量数据死磕重度运算的任务则渴求<strong class="hl-green">原始算力</strong>。选硬件要对齐真正的瓶颈，而不是对着参数表盲买。</p>
+<!-- Hand-drawn Memory Routing Diagram -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 600 260" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
             <defs>
               <filter id="handdrawn" filterUnits="userSpaceOnUse" x="0" y="0" width="600" height="260">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
@@ -193,79 +130,43 @@
             
             
             <!-- Text Labels (crisp, no filter) -->
-            <text x="160" y="28" fill="var(--ink-navy)" font-size="15" font-weight="bold" text-anchor="middle">GDDR SETUP</text>
-            <text x="160" y="125" fill="var(--ink-navy)" font-size="11" text-anchor="middle">narrow connection road</text>
-            <text x="160" y="140" fill="var(--ink-black)" font-size="11" font-style="italic" text-anchor="middle">thin PCB traces</text>
+            <text x="160" y="28" fill="var(--ink-navy)" font-size="15" font-weight="bold" text-anchor="middle">GDDR 架构</text>
+            <text x="160" y="125" fill="var(--ink-navy)" font-size="11" text-anchor="middle">狭窄的连接通道</text>
+            <text x="160" y="140" fill="var(--ink-black)" font-size="11" font-style="italic" text-anchor="middle">细窄 PCB 走线</text>
             <text x="110" y="177" fill="var(--ink-black)" font-size="13" font-weight="bold" text-anchor="middle">GPU</text>
             <text x="210" y="177" fill="var(--ink-black)" font-size="13" font-weight="bold" text-anchor="middle">GDDR</text>
-            <text x="160" y="228" fill="var(--ink-navy)" font-size="12" text-anchor="middle">PCB Motherboard</text>
+            <text x="160" y="228" fill="var(--ink-navy)" font-size="12" text-anchor="middle">PCB 主板</text>
             
-            <text x="440" y="28" fill="var(--ink-navy)" font-size="15" font-weight="bold" text-anchor="middle">HBM SETUP</text>
-            <text x="440" y="60" fill="var(--ink-navy)" font-size="11" font-weight="bold" text-anchor="middle">ultra-wide bus (1024+ lines)</text>
-            <text x="485" y="82" fill="var(--ink-black)" font-size="11" font-style="italic" text-anchor="middle">HBM Stack</text>
+            <text x="440" y="28" fill="var(--ink-navy)" font-size="15" font-weight="bold" text-anchor="middle">HBM 架构</text>
+            <text x="440" y="60" fill="var(--ink-navy)" font-size="11" font-weight="bold" text-anchor="middle">超宽总线（1024+ 线）</text>
+            <text x="485" y="82" fill="var(--ink-black)" font-size="11" font-style="italic" text-anchor="middle">HBM 堆叠</text>
             <text x="491" y="142" fill="var(--ink-navy)" font-size="9" font-style="italic">TSVs</text>
             <text x="390" y="172" fill="var(--ink-black)" font-size="13" font-weight="bold" text-anchor="middle">GPU</text>
-            <text x="440" y="228" fill="var(--ink-navy)" font-size="12" text-anchor="middle">Silicon Interposer</text>
+            <text x="440" y="228" fill="var(--ink-navy)" font-size="12" text-anchor="middle">硅中介层</text>
           </svg>
-          <span class="annotation" style="margin-top: 8px; display: block; font-size: 13px;">*gddr: separate memory chips on a board with narrow bus traces. hbm: vertically stacked memory dies connected by a huge highway.*</span>
-        </div>
-
-        <!-- Section 6 -->
-        <h2><span class="hl-yellow">GDDR vs. HBM: Speed vs. Width</span></h2>
-
-        <p>
-          Which brings up the next question: GPUs use HBM or GDDR, so what is the actual difference? They are both the GPU's memory, but they bet on opposite things. One bets on speed, the other on width.
-        </p>
-
-        <p>
-          <strong>GDDR is the <span class="hl-blue" style="padding: 0 4px;">fast lone delivery boy</span>.</strong> It sits as separate little chips on the board around the main GPU, and it rides a relatively narrow road. But it cycles that road at a very high frequency. It is cheap, widely available, and perfect for gaming, where the data isn't huge but it needs to arrive quickly. One fast rider on a thin street.
-        </p>
-
-        <p>
-          <strong>HBM is the <span class="hl-pink" style="padding: 0 4px;">massive cargo train</span>.</strong> Instead of scattering chips around the board, HBM stacks them vertically, one on top of another like a tower, and parks that tower right next to the GPU core. It runs on an absurdly wide road, thousands of microscopic wires moving data side by side. Any single lane may be slower than GDDR, but the road is so wide it dumps an entire truckload in one pass.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> That is why every serious AI chip (like the H100s and A100s training large models) uses HBM. LLMs need <strong class="hl-yellow">oceans of data moved in bulk</strong> with no traffic jam, and width is the only thing that delivers that.
-        </p>
-
-        <p>
-          The cost is that HBM is expensive and hard to manufacture, which is exactly why it lives in data centers and not your gaming PC.
-        </p>
-
-        <div style="margin-bottom: var(--grid-size); text-align: center;">
-          <p class="handwritten-highlight text-blue" style="margin-bottom: 0; text-align: center;">
-            ↳ The cleanest way to feel the difference:
-          </p>
-          <p class="hl-yellow" style="font-family: 'Space Mono', monospace; font-size: 15px; display: inline-block; padding: 0 10px; margin-top: 0; margin-bottom: 0; line-height: var(--grid-size); height: var(--grid-size); border-radius: 4px; letter-spacing: normal;">
-            GDDR = thin pipe at insane pressure. HBM = giant slow firehose.
-          </p>
-        </div>
-
-        <!-- Takeaway -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-
-          <p>
-            Cores don't make a GPU fast: fed cores do. A GPU core spends most of its life waiting on the memory wall, and the only thing that saves it is a road wide enough to keep the flood coming.
-          </p>
-
-          <p>
-            Before you ever count cores or FLOPS, ask what the work is actually starving for. Drowning in data with simple math wants bandwidth. Tiny data with brutal math wants compute.
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            The hardware was never the point... <br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;">the bottleneck always was.</span>
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
+<span class="annotation" style="margin-top: 8px; display: block; font-size: 13px;">*GDDR：分散焊在主板上的独立显存颗粒，靠细窄走线相连；HBM：垂直堆叠的显存裸片，通过超宽高速公路直连。*</span>
+</div>
+<!-- Section 6 -->
+<h2><span class="hl-yellow">GDDR vs. HBM：拼频率还是拼位宽</span></h2>
+<p>这就引出了下一个问题：GPU 用的 HBM 和 GDDR，到底差在哪儿？它们都是 GPU 的显存，但押注的方向截然相反——一个押注高频速度，另一个押注超宽位宽。</p>
+<p><strong>GDDR 就像<span class="hl-blue" style="padding: 0 4px;">单枪匹马的极速外卖员</span>。</strong>它是一颗颗独立焊在 GPU 周围主板上的小芯片，跑在一条相对狭窄的路上，但时钟频率飙得极高。它成本低、供货广，非常适合游戏场景——数据体量不算极端，但要求送得够快。窄街上跑个飞毛腿，正好合拍。</p>
+<p><strong>HBM 则像<span class="hl-pink" style="padding: 0 4px;">庞大的货运专列</span>。</strong>它不再把显存颗粒散铺在主板上，而是像盖高楼一样把多片裸片垂直堆叠起来，紧贴着 GPU 核心安家。它走的是宽到离谱的通道——数千根微型导线并排同步传数据。单条车道的频率或许比 GDDR 慢，但车道实在太宽，一趟就能倾泻出一整卡车的数据。</p>
+<p class="text-blue"><span class="arrow">↳</span> 这就是为什么每一颗正经的 AI 芯片（比如用来训练大模型的 H100 和 A100）全都上了 HBM。LLM 需要<strong class="hl-yellow">成片成海地批量搬运数据</strong>且绝不能堵车，唯有超宽位宽能扛得住。</p>
+<p>代价则是 HBM 造价高昂、工艺极难，所以它只驻扎在数据中心里，而不会出现在你的游戏主机上。</p>
+<div style="margin-bottom: var(--grid-size); text-align: center;">
+<p class="handwritten-highlight text-blue" style="margin-bottom: 0; text-align: center;">↳ 感受两者差异最直观的画面：</p>
+<p class="hl-yellow" style="font-family: 'Space Mono', monospace; font-size: 15px; display: inline-block; padding: 0 10px; margin-top: 0; margin-bottom: 0; line-height: var(--grid-size); height: var(--grid-size); border-radius: 4px; letter-spacing: normal;">GDDR = 极高水压的细水管；HBM = 流速平缓的巨型消防水龙带。</p>
+</div>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>让 GPU 跑得快的不是核心本身，而是吃饱了数据的核心。GPU 核心大半辈子都在内存墙前苦等，唯一能救它的，是一条宽到足以维持数据洪流的通道。</p>
+<p>在去数核心数量或 FLOPS 之前，先问清楚你的任务究竟饿的是什么：数据如山、算术简单，饿的是带宽；数据极少、算术繁重，饿的是算力。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">重点从来不在硬件参数本身……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;">瓶颈在哪里，重点就在哪里。</span></p>
+</div>
+</div>
+</div>
+</div>
 </body>
-
 </html>

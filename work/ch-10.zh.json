@@ -1,0 +1,449 @@
+{
+  "chapter": 10,
+  "rel_path": "inside-the-silicon/chapter-10.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Inside the Silicon - Chapter 10: Why occupancy matters",
+    "zh": "深入硅片内部 - 第 10 章：为什么占用率如此重要"
+  },
+  "nav_prev": {
+    "src": "← Chapter 9: What is SIMT?",
+    "zh": "← 第 9 章：什么是 SIMT？（以及它与 SIMD 的区别）"
+  },
+  "nav_next": {
+    "src": "Chapter 11: Deep Learning →",
+    "zh": "第 11 章：为什么 AI 跑在 GPU 上，而数据库却不行 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">INSIDE THE SILICON — </span>Chapter 10",
+    "zh_html": "<span class=\"title-prefix\">深入硅片内部 — </span>第 10 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why occupancy matters</span>",
+      "zh_html": "<span class=\"hl-yellow\">为什么占用率如此重要</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": "*从第一性原理出发推导*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There's a number GPU programmers obsess over called <strong class=\"hl-blue\">occupancy</strong>, basically how full the chip is with active work. And the trap almost everyone falls into is thinking more of it is always better. Fill the chip to 100 percent and surely it runs fastest.",
+      "zh_html": "GPU 程序员总对一个指标念念不忘，叫作<strong class=\"hl-blue\">占用率</strong>——说白了，就是芯片里塞进了多少活跃任务。几乎所有人都会踩进同一个陷阱：觉得这个数越高就一定越好，只要把芯片塞满到 100%，跑起来肯定最快。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The truth is messier, and getting why is one of the sharper things you can understand about how a GPU actually performs.",
+      "zh_html": "真相要微妙得多。想透这背后的道理，是你真正看懂 GPU 性能本质的关键一步。"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Backup Bench: Hiding Latency</span>",
+      "zh_html": "<span class=\"hl-green\">替补席：用并发隐藏延迟</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with how a GPU deals with slow memory, because that decision shapes everything else.",
+      "zh_html": "先从 GPU 如何应付慢速内存说起——正是这个根本决策，塑造了后面的一切。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A CPU and a GPU face the same problem: data from memory takes ages to arrive. But they solve it in opposite ways. A CPU tries to <strong class=\"hl-pink\">minimize the wait</strong>. It spends a lot of silicon on big caches so the data is already sitting close by when it's needed.",
+      "zh_html": "CPU 和 GPU 面对的是同一道难题：从内存里搬数据实在太慢。但它们的解法截然相反。CPU 试图<strong class=\"hl-pink\">缩短等待时间</strong>，不惜砸下大片硅片修建巨型缓存，好让数据在需要时就已经近在手边。"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU refuses to spend silicon that way. Instead it <strong class=\"hl-yellow\">hides the wait</strong>. When one warp asks memory for data that won't land for hundreds of cycles, the GPU doesn't sit there. It shoves that warp aside and instantly <strong class=\"hl-blue\">swaps in another warp</strong> that has work ready to go. The math units never stop; the GPU just keeps changing which worker is at the bench.",
+      "zh_html": "GPU 拒绝这样挥霍硅片，它选择<strong class=\"hl-yellow\">隐藏等待时间</strong>。当某个 Warp（线程束）向内存发起请求、数据得等几百个周期才能送到时，GPU 绝不会原地干等，而是立刻把这个 Warp 挪到一旁，瞬间<strong class=\"hl-blue\">换上另一个已经就绪的 Warp</strong> 顶上来干活。算术单元片刻不停，GPU 只是在工作台前不断轮换上场的工人。"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That's <strong class=\"hl-yellow\">latency hiding</strong>, and it's the whole reason a GPU wants lots of warps loaded up. The spare warps are the backup bench that keeps the chip busy while others wait on data.",
+      "zh_html": "这就是<strong class=\"hl-yellow\">延迟隐藏</strong>，也是 GPU 希望尽量多驻留一些 Warp 的根本原因。这些候补的 Warp 就像一支深厚的替补席，每当场上的线程停下来等数据时，替补立刻顶上，让芯片始终满负荷运转。"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Now you can see why high occupancy looks good. More warps loaded means more backup, more ready work to switch to, more chances to hide the waiting. So far the instinct holds.",
+      "zh_html": "<span class=\"arrow\">↳</span> 到这里，高占用率看起来确实很香：驻留的 Warp 越多，替补席就越厚，随时能切过去干的就绪任务就越多，藏住访存等待的机会也越大。到这一步为止，直觉还是成立的。"
+    },
+    {
+      "id": "block_10",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Trap of 100% Occupancy</span>",
+      "zh_html": "<span class=\"hl-pink\">100% 占用率的陷阱</span>"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here's where it breaks. Picture a restaurant with one very fast chef. The <strong class=\"hl-blue\">chef is the math unit</strong>, the <strong class=\"hl-green\">customers waiting to order are the warps</strong>, and the <strong class=\"hl-pink\">supplier bringing potatoes from the market is memory</strong>.",
+      "zh_html": "但下面就是这套直觉失效的地方。想象一家餐厅里有一位手脚极快的厨师：<strong class=\"hl-blue\">厨师就是计算单元</strong>，<strong class=\"hl-green\">等着点菜的顾客就是各个 Warp</strong>，而<strong class=\"hl-pink\">从市场送土豆来的供货商就是内存</strong>。"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now fill the place completely, every seat taken, <strong class=\"hl-yellow\">100 percent occupancy</strong>. Looks perfect, tons of backup. But the market is out of potatoes. The first customer says \"I want a burger but we have to wait for potatoes.\" Fine, the chef moves to the next customer, who says the same thing. And the next. Every single customer is waiting on the exact same delivery.",
+      "zh_html": "现在把整家店坐得满满当当，座无虚席——<strong class=\"hl-yellow\">100% 占用率</strong>。表面看简直完美，替补管够。可偏偏市场断了土豆。第一位顾客说：“我要汉堡，但得等土豆送到。”行，厨师转向下一位顾客，结果对方说的是一模一样的话；再下一位，还是如此。全场每一位顾客都在等同一趟还没影的货。"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The chef has a hundred people in the room and not one of them can be served, because they all need the one thing that hasn't arrived.",
+      "zh_html": "屋里乌泱泱坐了一百号人，厨师却一道菜都做不出来，因为所有人都在等那唯一一样还没送到的食材。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That's a GPU stalled on memory. When every warp on the bench is waiting on the same slow memory, the scheduler has nobody to switch to. There is no ready work anywhere. So the math unit sits idle even at 100 percent occupancy. The chip was full, and full bought you nothing.",
+      "zh_html": "这就是 GPU 卡死在访存上的真实写照。当替补席上每一个 Warp 都在等同一块慢速内存时，调度器根本找不到任何能切换的对象，全场没有一份就绪的工作。于是哪怕占用率飙到 100%，算术单元依然只能原地空转。芯片是塞满了，可“塞满”本身什么也没换来。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-pink\">Occupancy was never the goal.</strong> It was only ever a tool to hide latency, and here there's no latency left to hide, just a universal wait.",
+      "zh_html": "<strong class=\"hl-pink\">占用率从来都不是最终目标。</strong>它自始至终只是用来隐藏延迟的手段；而在这里，已经没有延迟可藏了，只剩下全员齐刷刷干等。"
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Fix: Do More with Less</span>",
+      "zh_html": "<span class=\"hl-blue\">破局之道：以少胜多</span>"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So what actually fixes it? You flip the usual advice and do less, per a strange logic.",
+      "zh_html": "那到底怎么破局？答案看似反直觉：反其道而行之，主动少开一些线程。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Instead of a thousand threads each fetching one number, you use far fewer threads, say a quarter as many, and have <strong class=\"hl-yellow\">each one fetch four numbers at once</strong> and work on all of them. Occupancy drops, maybe to 25 percent, which sounds like a downgrade. But two good things happen.",
+      "zh_html": "与其派出一千个线程、每人只搬一个数，不如大幅缩减线程数量——比如只留四分之一，让<strong class=\"hl-yellow\">每个线程一次搬回四个数</strong>并把它们全处理掉。占用率确实掉了，可能降到 25%，听上去像是在开倒车，但两件好事会立刻发生："
+    },
+    {
+      "id": "block_19",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>First, the traffic to memory drops.</strong> A thousand separate little requests jamming the memory controller becomes a few hundred bigger ones, so the bus is less congested and data comes back sooner.",
+      "zh_html": "<strong>第一，访存拥堵减轻了。</strong>原本堵死内存控制器的上千个零碎小请求，合并成了几百个更规整的大请求，总线不再塞车，数据回来得更快。"
+    },
+    {
+      "id": "block_20",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Second, each thread now has independent work to chew on.</strong> While the first of its four numbers is still in transit from memory, the thread can already be doing math on instructions queued for the others. It keeps its own pipeline busy instead of just waiting.",
+      "zh_html": "<strong>第二，每个线程手里都有了彼此独立的活可以嚼。</strong>当这四个数里的第一个还在从内存往回搬的路上时，这个线程就已经可以对排在后面的其他数据执行运算，靠自己就把流水线喂得饱饱的，不必傻等。"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This is <strong class=\"hl-blue\">instruction-level parallelism</strong>, and it means a thread hides latency inside itself rather than relying on the scheduler to find another warp. So lower occupancy, but higher actual performance, because the work got denser.",
+      "zh_html": "这就是<strong class=\"hl-blue\">指令级并行（ILP）</strong>——单个线程在自己内部就能把延迟藏掉，不再一味指望调度器去切别的 Warp。结果占用率虽然变低了，实际性能反而更高，因为每个线程干的活更扎实、更密集了。"
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">Hardware Limits: Registers &amp; Shared Memory</span>",
+      "zh_html": "<span class=\"hl-green\">硬件硬上限：寄存器与共享内存</span>"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There's a second reason occupancy isn't something you simply crank to the max. You don't fully control it; the hardware does, based on resources.",
+      "zh_html": "占用率不能想拉满就拉满，还有第二个原因：决定权并不完全在你手里，硬件会根据片上资源的余量来拍板。"
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Each Streaming Multiprocessor (SM) has a <strong class=\"hl-yellow\">fixed pool of registers</strong> and a <strong class=\"hl-pink\">fixed amount of fast on-chip shared memory</strong>, and the threads have to split those pools.",
+      "zh_html": "每个 SM（流式多处理器）内部都只有<strong class=\"hl-yellow\">容量固定的寄存器池</strong>和<strong class=\"hl-pink\">大小固定的高速片上共享内存</strong>，所有驻留在上面的线程都得平分这几块固定蛋糕。"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Take registers. Say an SM has a fixed budget of them. If each thread uses few registers, loads of threads fit and occupancy is high. But the moment your code gets complex and each thread needs more variables, each thread eats more registers, and suddenly <strong class=\"hl-red bold\">only half as many threads fit on the SM</strong>. The rest wait in line. Your occupancy just got cut in half, not by choice but because you ran out of register space.",
+      "zh_html": "拿寄存器举例。一颗 SM 的寄存器总预算是一定的。如果每个线程只占很少几个寄存器，SM 里就能塞进一大批线程，占用率自然高；可一旦你的代码变复杂、每个线程需要存放更多局部变量，单线程吃掉的寄存器翻倍，瞬间就<strong class=\"hl-red bold\">只能塞下原来一半的线程</strong>，剩下的只能在门外排队。你的占用率就这样腰斩了——不是你主动调低的，而是寄存器池已经被分完了。"
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The same trap exists with shared memory. If a block reserves a big chunk of the on-chip scratchpad, then even if registers are free, no new block can move onto the SM because there's simply no room left. You ran out of space, so occupancy fell.",
+      "zh_html": "共享内存里也藏着一模一样的坑。如果一个线程块（Block）一口气划走了大片片上暂存器（Scratchpad），哪怕寄存器还剩一大把，新的线程块也照样进不了这颗 SM，因为共享内存已经没地方了。空间见底，占用率自然跟着掉下来。"
+    },
+    {
+      "id": "block_27",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Occupancy is a safety net for hiding memory delay, <strong class=\"hl-pink\">not a score to maximize</strong>.",
+      "zh_html": "占用率是用来隐藏访存延迟的安全网，<strong class=\"hl-pink\">而不是一个非得刷到满分的跑分指标</strong>。"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "If your work is badly memory-bound and every warp is stuck waiting on the same data, stuffing the chip to 100 percent does nothing, because a full bench of tired players is still a bench with nobody who can play. Sometimes the smarter move is to lower occupancy on purpose, give each thread more independent work so it hides latency on its own, and ease the pressure on memory at the same time.",
+      "zh_html": "如果你的任务严重访存受限，所有 Warp 都卡在等同一批数据上，把芯片硬塞到 100% 毫无用处——坐满疲惫队员的替补席，照样派不出一个能上场打球的人。很多时候，更聪明的做法反而是刻意压低占用率，给每个线程多塞一些彼此独立的计算任务，让它在内部自行消化延迟，顺手给内存总线减减压。"
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The real skill isn't chasing a percentage...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">it's understanding what the chip is waiting for and arranging the work so it almost never has to wait at all.</span>",
+      "zh_html": "真正的功力，从来不是盲目追逐那个百分比……<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">而是看清芯片究竟卡在等什么，再把计算安排妥当，让它几乎永远不必空等。</span>"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90",
+        "y": "115",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Chef",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "厨师"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90",
+        "y": "135",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Math Unit)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（计算单元）"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "55",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "100% Occupied Tables",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "100% 坐满的餐桌"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "84",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting for potatoes",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "都在等土豆"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "114",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting for potatoes",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "都在等土豆"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "144",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting for potatoes",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "都在等土豆"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "174",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting for potatoes",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": "都在等土豆"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "385",
+        "y": "112",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Late Delivery",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "配送延迟"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "505",
+        "y": "115",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The Market",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "农贸市场"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "505",
+        "y": "135",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Global Memory)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": "（全局内存）"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "240",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"100% occupancy buys you nothing if everyone is stuck.\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 32,
+      "zh": "“如果全员都在干等，100% 占用率毫无意义。”"
+    }
+  ]
+}

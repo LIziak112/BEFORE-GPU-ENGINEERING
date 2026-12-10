@@ -1,88 +1,59 @@
 <!DOCTYPE html>
-<html lang="en">
 
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Feeding the Beast - Chapter 5: Compute-bound vs. memory-bound</title>
-
-  <!-- Handwriting and casual fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喂饱算力巨兽 - 第 5 章：算力受限 vs. 访存受限</title>
+<!-- Handwriting and casual fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
-
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-4.html" class="nav-sidebar nav-prev">← Chapter 4: Memory Bandwidth</a>
-    <a href="chapter-6.html" class="nav-sidebar nav-next">Chapter 6: Memory Hierarchy →</a>
-
-    <!-- Notebook Header (Date and Days) -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">19 / jun / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">FEEDING THE BEAST — </span>Chapter 5</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow">Compute-bound vs. memory-bound</span></h1>
-        <span class="annotation">*worked out from first principles*</span>
-
-        <!-- Introduction -->
-        <p>
-          There is a question that decides whether buying a faster chip is worth the money or a <strong class="text-red bold">complete waste of it</strong>: <strong class="hl-yellow">will this expensive new hardware actually make my code faster?</strong>
-        </p>
-
-        <p>
-          The answer is sometimes yes, and sometimes nothing changes at all. The <strong class="hl-green">roofline model</strong> is the visual picture that tells you which one it will be.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> To read it, you only need to look at two physical numbers about any chip: <strong class="text-blue">FLOPS</strong> and <strong class="text-red">bandwidth</strong>.
-        </p>
-
-        <!-- Section 1 -->
-        <h2><span class="hl-blue">The raw metrics: FLOPS and Bandwidth</span></h2>
-
-        <p>
-          First, let's establish the two players in this game:
-        </p>
-
-        <ul>
-          <li><strong class="text-blue">FLOPS (Floating Point Operations Per Second):</strong> <span class="hl-yellow">The math speed.</span> It means how much math all the compute units combined can finish in one second. Think of a factory with workers carving designs into bricks. FLOPS is their total carving speed. A chip might top out at, say, 100 operations a second. That is its hard physical ceiling. No matter how much data you pour in, the workers cannot push past 100.</li>
-          <li><strong class="text-red">Bandwidth:</strong> <span class="hl-pink">The supply speed.</span> The microscopic wires carrying data into the chip. It means how much data can arrive in one second. This is the width of the road feeding the factory.</li>
-        </ul>
-
-        <p>
-          A workload is held back by one of these two, never a third thing. The roofline graph draws this limit as a <strong class="hl-green">house</strong>, with a sloped wall on the left rising up into a flat roof on top. Where your code lands on that house is the whole story.
-        </p>
-
-        <!-- Hand-drawn Coded Diagram -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 600 320" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-4.html">← 第 4 章：为什么 GPU 如此看重内存带宽</a>
+<a class="nav-sidebar nav-next" href="chapter-6.html">第 6 章：GPU 的内存层次结构 →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">19 / jun / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">喂饱算力巨兽 — </span>第 5 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">算力受限 vs. 访存受限</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Introduction -->
+<p>有一个问题，直接决定了花钱买更快的芯片究竟是物有所值，还是<strong class="text-red bold">彻底打水漂</strong>：<strong class="hl-yellow">这块昂贵的新硬件，真的能让我的代码跑得更快吗？</strong></p>
+<p>答案有时是肯定的，有时却丝毫不会改变。<strong class="hl-green">屋顶线模型（Roofline Model）</strong>正是一张能一眼告诉你答案的直观图谱。</p>
+<p class="text-blue"><span class="arrow">↳</span> 要读懂这张图，你只需要盯紧任何芯片都有的两个物理指标：<strong class="text-blue">FLOPS</strong> 与<strong class="text-red">带宽</strong>。</p>
+<!-- Section 1 -->
+<h2><span class="hl-blue">底层指标：FLOPS 与带宽</span></h2>
+<p>先把这场博弈里的两位主角拎出来：</p>
+<ul>
+<li><strong class="text-blue">FLOPS（每秒浮点运算次数）：</strong><span class="hl-yellow">算术速度。</span>它代表芯片上所有计算单元加在一起，每秒总共能完成多少次运算。想象一座由工人给砖块雕花的工厂，FLOPS 就是所有工人的总雕刻速度。假设一块芯片的极限是每秒 100 次运算，这就是它的硬物理天花板——无论你往里灌多少数据，工人们都不可能突破 100。</li>
+<li><strong class="text-red">带宽：</strong><span class="hl-pink">供料速度。</span>也就是把数据送进芯片的那些微型导线的运力，代表每秒能送达多少数据。它对应着通往工厂的马路宽度。</li>
+</ul>
+<p>任何计算负载都只会被这两者之一卡住脖子，绝无第三种可能。屋顶线图把这两道限制画成了一座<strong class="hl-green">房子</strong>：左侧是一道向上攀升的斜坡，顶端接上一块水平屋顶。你的代码落在这座房子的哪个位置，就决定了全部命运。</p>
+<!-- Hand-drawn Coded Diagram -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 600 320" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
             <defs>
               <!-- Wobbly hand-drawn filter with userSpaceOnUse to prevent straight-line clipping -->
               <filter id="handdrawn" filterUnits="userSpaceOnUse" x="0" y="0" width="600" height="320">
@@ -118,144 +89,72 @@
 
             <!-- Labels (No wobbly filter applied to text for 100% crisp readability) -->
             <!-- Y-Axis Label -->
-            <text x="-135" y="45" transform="rotate(-90)" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle" letter-spacing="0.5">Performance (FLOPS)</text>
+            <text x="-135" y="45" transform="rotate(-90)" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle" letter-spacing="0.5">性能（FLOPS）</text>
             <!-- X-Axis Label -->
-            <text x="325" y="275" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle" letter-spacing="0.5">Math / Data Ratio (Intensity)</text>
+            <text x="325" y="275" fill="var(--ink-navy)" font-size="16" font-weight="bold" text-anchor="middle" letter-spacing="0.5">计算 / 数据比（算术强度）</text>
 
             <!-- Region Labels inside the shaded zones (no overlap, rotated parallel to slope in memory-bound) -->
             <!-- Memory Bound Area -->
-            <text x="185" y="195" transform="rotate(-38 185 195)" fill="var(--ink-blue)" font-size="17" font-weight="bold" text-anchor="middle">Memory-Bound</text>
-            <text x="185" y="212" transform="rotate(-38 185 212)" fill="var(--ink-navy)" font-size="12" font-weight="bold" text-anchor="middle">(starving workers)</text>
+            <text x="185" y="195" transform="rotate(-38 185 195)" fill="var(--ink-blue)" font-size="17" font-weight="bold" text-anchor="middle">访存受限</text>
+            <text x="185" y="212" transform="rotate(-38 185 212)" fill="var(--ink-navy)" font-size="12" font-weight="bold" text-anchor="middle">（工人挨饿）</text>
             
             <!-- Compute Bound Area -->
-            <text x="400" y="165" fill="var(--ink-red)" font-size="18" font-weight="bold" text-anchor="middle">Compute-Bound</text>
-            <text x="400" y="185" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">(maxed out cores)</text>
+            <text x="400" y="165" fill="var(--ink-red)" font-size="18" font-weight="bold" text-anchor="middle">算力受限</text>
+            <text x="400" y="185" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">（核心满载）</text>
 
             <!-- Ceilings with Hand-drawn Arrows -->
             <!-- Flat Roof -->
-            <text x="400" y="62" fill="var(--ink-navy)" font-size="15" font-weight="bold" text-anchor="middle">Flat Roof (FLOPS Ceiling)</text>
+            <text x="400" y="62" fill="var(--ink-navy)" font-size="15" font-weight="bold" text-anchor="middle">平顶（FLOPS 上限）</text>
             <!-- Arrow pointing straight down -->
             <path d="M 400,70 L 400,90" fill="none" stroke="var(--ink-red)" stroke-width="1.5" filter="url(#handdrawn)" />
             <path d="M 396,86 L 400,94 L 404,86 Z" fill="var(--ink-red)" filter="url(#handdrawn)" />
 
             <!-- Slope -->
-            <text x="190" y="62" fill="var(--ink-navy)" font-size="15" font-weight="bold" text-anchor="middle">Slope (Bandwidth Wall)</text>
+            <text x="190" y="62" fill="var(--ink-navy)" font-size="15" font-weight="bold" text-anchor="middle">斜坡（带宽墙）</text>
             <!-- Curved Arrow pointing to the slope -->
             <path d="M 195,70 Q 215,85 205,130" fill="none" stroke="var(--ink-red)" stroke-width="1.5" filter="url(#handdrawn)" />
             <path d="M 201,124 L 205,134 L 209,124 Z" fill="var(--ink-red)" filter="url(#handdrawn)" />
           </svg>
-          <span class="annotation" style="margin-top: 8px; display: block; font-size: 13px;">*slope = memory-bound (waiting for data), flat roof = compute-bound (maxed out)*</span>
-        </div>
-
-        <!-- Section 2 -->
-        <h2><span class="hl-pink">The Slope: Memory-Bound Territory</span></h2>
-
-        <p>
-          Start with the slope. This is where <strong class="hl-blue">memory-bound</strong> code lives.
-        </p>
-
-        <p>
-          Memory-bound means the <strong class="hl-blue">data is huge</strong> but the <strong class="hl-yellow">math on it is light</strong>. Picture a job that grabs a number, adds 1, and sends it back, repeating this across a mountain of data. The workers can carve <span class="text-blue bold">100 bricks a second</span>, but the thin road only delivers <span class="text-red bold">20 bricks a second</span>. So the workers finish those 20 instantly and then sit idle, because nothing more has arrived. They are nowhere near their 100 ceiling. The <strong class="text-red bold">road is choking them</strong>, not their own hands.
-        </p>
-
-        <p class="text-red">
-          <span class="arrow">↳</span> The punchline of the slope: you buy a new chip with double the FLOPS, so the workers can now carve 200 a second. What changed? Nothing. The road is still delivering 20 bricks a second. The workers just sit idle twice as fast. <strong class="hl-pink">Zero speedup.</strong>
-        </p>
-
-        <p>
-          On the slope, more math power is <strong class="text-red">money set on fire</strong>, because math was never the problem.
-        </p>
-
-        <!-- Section 3 -->
-        <h2><span class="hl-yellow">The Flat Roof: Compute-Bound Territory</span></h2>
-
-        <p>
-          Now look at the flat roof. This is where <strong class="hl-pink">compute-bound</strong> code lives.
-        </p>
-
-        <p>
-          Compute-bound means the <strong class="hl-pink">data is small</strong> but the <strong class="hl-yellow">math is brutal</strong>. Picture one tiny brick that needs <span class="text-red bold">500 separate carvings</span>. Here, the road is wide enough to deliver <span class="text-blue bold">1000 bricks a second</span>, far more than needed, so there is no traffic jam at all. Data is sitting there ready and waiting.
-        </p>
-
-        <p>
-          The workers are running flat out at their full 100 operations a second and cannot go faster. They have <strong class="hl-pink">hit the ceiling</strong>, the flat roof of the graph. It is their own hand speed stopping them now, not the road.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> And the punchline of the roof is the opposite: you buy a chip with double the FLOPS, workers go from 100 to 200, and because the data was already sitting there ready, the whole program runs <span class="text-green bold">genuinely 2x faster</span>. Here, the money was <strong class="hl-green">well spent</strong>, because math was the actual bottleneck.
-        </p>
-
-        <p>
-          So the same hardware upgrade is either completely useless or transformative, and which one depends entirely on where your code sat on the house before you bought anything.
-        </p>
-
-        <!-- Section 4 -->
-        <h2><span class="hl-blue">The Trap: Shifting Bottlenecks</span></h2>
-
-        <p>
-          Now the deepest twist, the one that traps people. You assume your code will always stay on the roof, so faster math always pays off.
-        </p>
-
-        <p>
-          But here is what actually happens: when you buy a chip with more FLOPS, the <strong class="hl-pink">roof itself rises higher</strong>. The workers got faster, but the wires carrying data are bound by <span class="text-red bold">physics that did not improve</span>. A program that was compute-bound on the old chip can suddenly become <strong class="hl-blue">memory-bound</strong> on the new one.
-        </p>
-
-        <p class="text-red">
-          <span class="arrow">↳</span> The workers raced ahead and left the road behind. You paid for more carving speed and walked straight into a <span class="text-red bold">delivery jam</span> you didn't have before.
-        </p>
-
-        <p>
-          That is why raising a chip's math power without thinking about its bandwidth can be the biggest waste of money there is. A chip running at <span class="text-red bold">20 percent utilization</span> isn't a chip that is lazy. It is a chip whose workers are standing around <strong class="hl-yellow">waiting for a jammed road to clear</strong>.
-        </p>
-
-        <!-- Section 5 -->
-        <h2><span class="hl-pink">Core vs. FLOPS</span></h2>
-
-        <p>
-          One thing is worth separating cleanly here, because they easily blur together: <strong class="hl-green">a core and FLOPS are not the same</strong>.
-        </p>
-
-        <p>
-          A core is the <strong class="text-blue">physical worker</strong>, an actual unit etched into the silicon that you could point to. FLOPS is the <strong class="text-red">speed score</strong>, how much math all those workers manage per second. You can raise FLOPS two ways: by adding more workers or by making each worker faster. The worker is the physical object, and FLOPS is its performance.
-        </p>
-
-        <p>
-          When code hits the flat roof, it means every core is running its hands at full speed and there is simply no faster gear left.
-        </p>
-
-        <div style="margin-bottom: var(--grid-size); text-align: center;">
-          <p class="handwritten-highlight text-blue" style="margin-bottom: 0; text-align: center;">
-            ↳ Core = the worker. FLOPS = the carving speed.
-          </p>
-          <p class="hl-yellow" style="font-family: 'Space Mono', monospace; font-size: 15px; display: inline-block; padding: 0 10px; margin-top: 0; margin-bottom: 0; line-height: var(--grid-size); height: var(--grid-size); border-radius: 4px; letter-spacing: normal;">
-            Upgrade compute on the roof, upgrade bandwidth on the slope.
-          </p>
-        </div>
-
-        <!-- Takeaway -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-
-          <p>
-            The whole model collapses to one habit. Before you spend a single rupee on faster hardware, find out where your code is standing.
-          </p>
-
-          <p>
-            Stuck on the slope means the road is too thin and you need bandwidth. Pressed against the roof means the workers are maxed and you need compute.
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            Diagnose the bottleneck first, then buy the cure... <br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;">buying the wrong cure changes nothing except your bank balance.</span>
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
+<span class="annotation" style="margin-top: 8px; display: block; font-size: 13px;">*斜坡 = 访存受限（干等数据），平顶 = 算力受限（算力跑满）*</span>
+</div>
+<!-- Section 2 -->
+<h2><span class="hl-pink">斜坡区：访存受限领地</span></h2>
+<p>先看斜坡区，这里是<strong class="hl-blue">访存受限</strong>代码的栖息地。</p>
+<p>访存受限意味着<strong class="hl-blue">数据体量庞大</strong>，但落在数据上的<strong class="hl-yellow">运算很轻</strong>。想象一个任务：抓一个数过来加 1 再写回去，对着堆积如山的数据把这件事重复亿万遍。工人们每秒能雕 <span class="text-blue bold">100 块砖</span>，可那条窄路每秒只送得进 <span class="text-red bold">20 块砖</span>。于是工人眨眼干完这 20 块就只能干坐着发呆，因为后面没货了。他们离 100 的上限还差得远——<strong class="text-red bold">卡住他们的是窄路</strong>，而不是手速。</p>
+<p class="text-red"><span class="arrow">↳</span> 斜坡区最扎心的真相就在这儿：你花大价钱买了块 FLOPS 翻倍的新芯片，工人现在每秒能雕 200 块砖。结果呢？什么也没变。马路每秒依然只送来 20 块砖，工人只是以两倍的速度干完、然后更早开始发呆。<strong class="hl-pink">零加速。</strong></p>
+<p>落在斜坡区时，加买算力无异于<strong class="text-red">拿钞票点篝火</strong>，因为算术从来就不是症结所在。</p>
+<!-- Section 3 -->
+<h2><span class="hl-yellow">平顶区：算力受限领地</span></h2>
+<p>再看平顶区，这里是<strong class="hl-pink">算力受限</strong>代码的领地。</p>
+<p>算力受限意味着<strong class="hl-pink">数据量很小</strong>，但<strong class="hl-yellow">算术极其繁重</strong>。想象一块小砖头上要雕出 <span class="text-red bold">500 道独立花纹</span>。这时马路足够宽，每秒能运来 <span class="text-blue bold">1000 块砖</span>，远远超出需求，路上畅通无阻，数据早就整齐码在手边等着被处理。</p>
+<p>工人们正以每秒 100 次运算的全速狂奔，已经压榨不出半点余力。他们<strong class="hl-pink">撞上了天花板</strong>——也就是图上那道平顶。此刻拖住进度的，是他们自己的手速，而非道路。</p>
+<p class="text-blue"><span class="arrow">↳</span> 平顶区的结论截然相反：你换上一块 FLOPS 翻倍的芯片，工人手速从 100 涨到 200，由于数据原本就备齐在手边，整个程序实打实地跑出了 <span class="text-green bold">2 倍加速</span>。在这里，钱<strong class="hl-green">花在了刀刃上</strong>，因为算术正是真正的瓶颈。</p>
+<p>同样一次硬件升级，可能毫无波澜，也可能脱胎换骨——究竟是哪一种，完全取决于你在掏钱之前，代码落在屋顶线房子的哪一侧。</p>
+<!-- Section 4 -->
+<h2><span class="hl-blue">陷阱：会漂移的瓶颈</span></h2>
+<p>接下来是最容易让人栽跟头的深层转折：你以为代码会永远待在平顶上，所以堆算力永远划算。</p>
+<p>但现实是：当你换上 FLOPS 更高的芯片，<strong class="hl-pink">屋顶本身被抬高了</strong>。工人手速飙升，可负责运送数据的导线依然受制于<span class="text-red bold">原地踏步的物理极限</span>。原本在老芯片上算力受限的程序，换到新芯片上可能瞬间掉进<strong class="hl-blue">访存受限</strong>区。</p>
+<p class="text-red"><span class="arrow">↳</span> 工人一路狂飙，把马路远远甩在了身后。你花钱买了更高的雕刻速度，结果一头撞进了过去从未遇到过的<span class="text-red bold">供料大堵车</span>。</p>
+<p>这就是为什么只顾着拉高芯片算力、却不看带宽，往往是最大的冤枉钱。一块利用率只有 <span class="text-red bold">20%</span> 的芯片并不是在偷懒，而是满屋子工人都站在那儿，<strong class="hl-yellow">干等着堵死的马路疏通</strong>。</p>
+<!-- Section 5 -->
+<h2><span class="hl-pink">核心 vs. FLOPS</span></h2>
+<p>这里有两个概念很容易混为一谈，必须划清界限：<strong class="hl-green">核心与 FLOPS 不是一回事</strong>。</p>
+<p>核心是<strong class="text-blue">物理实体工人</strong>，是光刻在硅片上、你伸手能指出来的真实电路单元；FLOPS 则是<strong class="text-red">速度指标</strong>，衡量所有工人合起来每秒能干多少算术活。提升 FLOPS 有两条路：要么多招工人，要么让每个工人手脚更快。工人是物理对象，FLOPS 是它的产出速率。</p>
+<p>当代码顶到平顶时，意味着每一颗核心都已经把双手抡到了极限，再也找不到更高的挡位。</p>
+<div style="margin-bottom: var(--grid-size); text-align: center;">
+<p class="handwritten-highlight text-blue" style="margin-bottom: 0; text-align: center;">↳ 核心 = 工人；FLOPS = 雕刻速度。</p>
+<p class="hl-yellow" style="font-family: 'Space Mono', monospace; font-size: 15px; display: inline-block; padding: 0 10px; margin-top: 0; margin-bottom: 0; line-height: var(--grid-size); height: var(--grid-size); border-radius: 4px; letter-spacing: normal;">在平顶区升级算力，在斜坡区升级带宽。</p>
+</div>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>整个模型归结为一条铁打的工程习惯：在为更快的硬件花出一分钱之前，先查清楚你的代码究竟站在哪个区。</p>
+<p>卡在斜坡上，说明马路太窄，你需要带宽；顶在平顶上，说明工人已经满载，你需要算力。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">先诊断瓶颈，再对症买单……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;">开错药方唯一能改变的，只有你的银行余额。</span></p>
+</div>
+</div>
+</div>
+</div>
 </body>
-
 </html>

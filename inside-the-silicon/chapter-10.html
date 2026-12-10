@@ -1,102 +1,61 @@
 <!DOCTYPE html>
-<html lang="en">
 
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Inside the Silicon - Chapter 10: Why occupancy matters</title>
-
-  <!-- Handwriting and casual fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>深入硅片内部 - 第 10 章：为什么占用率如此重要</title>
+<!-- Handwriting and casual fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
-
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-9.html" class="nav-sidebar nav-prev">← Chapter 9: What is SIMT?</a>
-    <a href="../putting-it-together/chapter-11.html" class="nav-sidebar nav-next">Chapter 11: Deep Learning →</a>
-
-    <!-- Notebook Header (Date and Days) -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">24 / jun / 26</span>
-      </div>
-      <div class="days-row">
-        <span>m</span><span>t</span><span class="active">w</span><span>t</span><span>f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">INSIDE THE SILICON — </span>Chapter 10</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow">Why occupancy matters</span></h1>
-        <span class="annotation">*worked out from first principles*</span>
-
-        <!-- Introduction -->
-        <p>
-          There's a number GPU programmers obsess over called <strong class="hl-blue">occupancy</strong>, basically how full the chip is with active work. And the trap almost everyone falls into is thinking more of it is always better. Fill the chip to 100 percent and surely it runs fastest. 
-        </p>
-
-        <p>
-          The truth is messier, and getting why is one of the sharper things you can understand about how a GPU actually performs.
-        </p>
-
-        <!-- Section 1 -->
-        <h2><span class="hl-green">The Backup Bench: Hiding Latency</span></h2>
-
-        <p>
-          Start with how a GPU deals with slow memory, because that decision shapes everything else. 
-        </p>
-
-        <p>
-          A CPU and a GPU face the same problem: data from memory takes ages to arrive. But they solve it in opposite ways. A CPU tries to <strong class="hl-pink">minimize the wait</strong>. It spends a lot of silicon on big caches so the data is already sitting close by when it's needed. 
-        </p>
-
-        <p>
-          A GPU refuses to spend silicon that way. Instead it <strong class="hl-yellow">hides the wait</strong>. When one warp asks memory for data that won't land for hundreds of cycles, the GPU doesn't sit there. It shoves that warp aside and instantly <strong class="hl-blue">swaps in another warp</strong> that has work ready to go. The math units never stop; the GPU just keeps changing which worker is at the bench. 
-        </p>
-
-        <p>
-          That's <strong class="hl-yellow">latency hiding</strong>, and it's the whole reason a GPU wants lots of warps loaded up. The spare warps are the backup bench that keeps the chip busy while others wait on data.
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> Now you can see why high occupancy looks good. More warps loaded means more backup, more ready work to switch to, more chances to hide the waiting. So far the instinct holds.
-        </p>
-
-        <!-- Section 2 -->
-        <h2><span class="hl-pink">The Trap of 100% Occupancy</span></h2>
-
-        <p>
-          Here's where it breaks. Picture a restaurant with one very fast chef. The <strong class="hl-blue">chef is the math unit</strong>, the <strong class="hl-green">customers waiting to order are the warps</strong>, and the <strong class="hl-pink">supplier bringing potatoes from the market is memory</strong>. 
-        </p>
-
-        <p>
-          Now fill the place completely, every seat taken, <strong class="hl-yellow">100 percent occupancy</strong>. Looks perfect, tons of backup. But the market is out of potatoes. The first customer says "I want a burger but we have to wait for potatoes." Fine, the chef moves to the next customer, who says the same thing. And the next. Every single customer is waiting on the exact same delivery. 
-        </p>
-
-        <!-- Hand-drawn SVG Diagram -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 600 280" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-9.html">← 第 9 章：什么是 SIMT？（以及它与 SIMD 的区别）</a>
+<a class="nav-sidebar nav-next" href="../putting-it-together/chapter-11.html">第 11 章：为什么 AI 跑在 GPU 上，而数据库却不行 →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">24 / jun / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span class="active">w</span><span>t</span><span>f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">深入硅片内部 — </span>第 10 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">为什么占用率如此重要</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Introduction -->
+<p>GPU 程序员总对一个指标念念不忘，叫作<strong class="hl-blue">占用率</strong>——说白了，就是芯片里塞进了多少活跃任务。几乎所有人都会踩进同一个陷阱：觉得这个数越高就一定越好，只要把芯片塞满到 100%，跑起来肯定最快。</p>
+<p>真相要微妙得多。想透这背后的道理，是你真正看懂 GPU 性能本质的关键一步。</p>
+<!-- Section 1 -->
+<h2><span class="hl-green">替补席：用并发隐藏延迟</span></h2>
+<p>先从 GPU 如何应付慢速内存说起——正是这个根本决策，塑造了后面的一切。</p>
+<p>CPU 和 GPU 面对的是同一道难题：从内存里搬数据实在太慢。但它们的解法截然相反。CPU 试图<strong class="hl-pink">缩短等待时间</strong>，不惜砸下大片硅片修建巨型缓存，好让数据在需要时就已经近在手边。</p>
+<p>GPU 拒绝这样挥霍硅片，它选择<strong class="hl-yellow">隐藏等待时间</strong>。当某个 Warp（线程束）向内存发起请求、数据得等几百个周期才能送到时，GPU 绝不会原地干等，而是立刻把这个 Warp 挪到一旁，瞬间<strong class="hl-blue">换上另一个已经就绪的 Warp</strong> 顶上来干活。算术单元片刻不停，GPU 只是在工作台前不断轮换上场的工人。</p>
+<p>这就是<strong class="hl-yellow">延迟隐藏</strong>，也是 GPU 希望尽量多驻留一些 Warp 的根本原因。这些候补的 Warp 就像一支深厚的替补席，每当场上的线程停下来等数据时，替补立刻顶上，让芯片始终满负荷运转。</p>
+<p class="text-blue"><span class="arrow">↳</span> 到这里，高占用率看起来确实很香：驻留的 Warp 越多，替补席就越厚，随时能切过去干的就绪任务就越多，藏住访存等待的机会也越大。到这一步为止，直觉还是成立的。</p>
+<!-- Section 2 -->
+<h2><span class="hl-pink">100% 占用率的陷阱</span></h2>
+<p>但下面就是这套直觉失效的地方。想象一家餐厅里有一位手脚极快的厨师：<strong class="hl-blue">厨师就是计算单元</strong>，<strong class="hl-green">等着点菜的顾客就是各个 Warp</strong>，而<strong class="hl-pink">从市场送土豆来的供货商就是内存</strong>。</p>
+<p>现在把整家店坐得满满当当，座无虚席——<strong class="hl-yellow">100% 占用率</strong>。表面看简直完美，替补管够。可偏偏市场断了土豆。第一位顾客说：“我要汉堡，但得等土豆送到。”行，厨师转向下一位顾客，结果对方说的是一模一样的话；再下一位，还是如此。全场每一位顾客都在等同一趟还没影的货。</p>
+<!-- Hand-drawn SVG Diagram -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 600 280" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
             <defs>
               <filter id="handdrawn" filterUnits="userSpaceOnUse" x="0" y="0" width="600" height="280">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
@@ -107,116 +66,69 @@
             <!-- Left Side: The Restaurant (Core) -->
             <!-- The Chef (ALU) -->
             <rect x="50" y="60" width="80" height="120" fill="var(--hl-yellow)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
-            <text x="90" y="115" fill="var(--ink-black)" font-size="16" font-weight="bold" text-anchor="middle">Chef</text>
-            <text x="90" y="135" fill="var(--ink-black)" font-size="12" font-style="italic" text-anchor="middle">(Math Unit)</text>
+            <text x="90" y="115" fill="var(--ink-black)" font-size="16" font-weight="bold" text-anchor="middle">厨师</text>
+            <text x="90" y="135" fill="var(--ink-black)" font-size="12" font-style="italic" text-anchor="middle">（计算单元）</text>
 
             <!-- The Customers (Warps) -->
             <rect x="180" y="30" width="140" height="180" fill="var(--hl-blue)" opacity="0.2" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
-            <text x="250" y="55" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">100% Occupied Tables</text>
+            <text x="250" y="55" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">100% 坐满的餐桌</text>
             
             <!-- Individual tables -->
             <!-- Table 1 -->
             <rect x="200" y="70" width="100" height="20" fill="var(--hl-blue)" opacity="0.5" stroke="var(--ink-navy)" stroke-width="1" filter="url(#handdrawn)" />
-            <text x="250" y="84" fill="var(--ink-black)" font-size="11" text-anchor="middle">Waiting for potatoes</text>
+            <text x="250" y="84" fill="var(--ink-black)" font-size="11" text-anchor="middle">都在等土豆</text>
             <!-- Table 2 -->
             <rect x="200" y="100" width="100" height="20" fill="var(--hl-blue)" opacity="0.5" stroke="var(--ink-navy)" stroke-width="1" filter="url(#handdrawn)" />
-            <text x="250" y="114" fill="var(--ink-black)" font-size="11" text-anchor="middle">Waiting for potatoes</text>
+            <text x="250" y="114" fill="var(--ink-black)" font-size="11" text-anchor="middle">都在等土豆</text>
             <!-- Table 3 -->
             <rect x="200" y="130" width="100" height="20" fill="var(--hl-blue)" opacity="0.5" stroke="var(--ink-navy)" stroke-width="1" filter="url(#handdrawn)" />
-            <text x="250" y="144" fill="var(--ink-black)" font-size="11" text-anchor="middle">Waiting for potatoes</text>
+            <text x="250" y="144" fill="var(--ink-black)" font-size="11" text-anchor="middle">都在等土豆</text>
             <!-- Table N -->
             <rect x="200" y="160" width="100" height="20" fill="var(--hl-blue)" opacity="0.5" stroke="var(--ink-navy)" stroke-width="1" filter="url(#handdrawn)" />
-            <text x="250" y="174" fill="var(--ink-black)" font-size="11" text-anchor="middle">Waiting for potatoes</text>
+            <text x="250" y="174" fill="var(--ink-black)" font-size="11" text-anchor="middle">都在等土豆</text>
 
             <!-- Arrows to memory -->
             <path d="M 320,120 L 450,120" fill="none" stroke="var(--ink-red)" stroke-width="1.5" stroke-dasharray="4,4" filter="url(#handdrawn)" />
             <path d="M 445,115 L 455,120 L 445,125 Z" fill="var(--ink-red)" filter="url(#handdrawn)" />
-            <text x="385" y="112" fill="var(--ink-red)" font-size="12" font-style="italic" text-anchor="middle">Late Delivery</text>
+            <text x="385" y="112" fill="var(--ink-red)" font-size="12" font-style="italic" text-anchor="middle">配送延迟</text>
 
             <!-- Right Side: Market (Memory) -->
             <rect x="460" y="60" width="90" height="120" fill="var(--hl-pink)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
-            <text x="505" y="115" fill="var(--ink-black)" font-size="16" font-weight="bold" text-anchor="middle">The Market</text>
-            <text x="505" y="135" fill="var(--ink-black)" font-size="12" font-style="italic" text-anchor="middle">(Global Memory)</text>
+            <text x="505" y="115" fill="var(--ink-black)" font-size="16" font-weight="bold" text-anchor="middle">农贸市场</text>
+            <text x="505" y="135" fill="var(--ink-black)" font-size="12" font-style="italic" text-anchor="middle">（全局内存）</text>
 
             <!-- Bottom Note -->
-            <text x="300" y="240" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">"100% occupancy buys you nothing if everyone is stuck."</text>
+            <text x="300" y="240" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">“如果全员都在干等，100% 占用率毫无意义。”</text>
           </svg>
-        </div>
-
-        <p>
-          The chef has a hundred people in the room and not one of them can be served, because they all need the one thing that hasn't arrived.
-        </p>
-
-        <p>
-          That's a GPU stalled on memory. When every warp on the bench is waiting on the same slow memory, the scheduler has nobody to switch to. There is no ready work anywhere. So the math unit sits idle even at 100 percent occupancy. The chip was full, and full bought you nothing. 
-        </p>
-
-        <p>
-          <strong class="hl-pink">Occupancy was never the goal.</strong> It was only ever a tool to hide latency, and here there's no latency left to hide, just a universal wait.
-        </p>
-
-        <!-- Section 3 -->
-        <h2><span class="hl-blue">The Fix: Do More with Less</span></h2>
-
-        <p>
-          So what actually fixes it? You flip the usual advice and do less, per a strange logic. 
-        </p>
-
-        <p>
-          Instead of a thousand threads each fetching one number, you use far fewer threads, say a quarter as many, and have <strong class="hl-yellow">each one fetch four numbers at once</strong> and work on all of them. Occupancy drops, maybe to 25 percent, which sounds like a downgrade. But two good things happen.
-        </p>
-
-        <ul>
-          <li><strong>First, the traffic to memory drops.</strong> A thousand separate little requests jamming the memory controller becomes a few hundred bigger ones, so the bus is less congested and data comes back sooner.</li>
-          <li><strong>Second, each thread now has independent work to chew on.</strong> While the first of its four numbers is still in transit from memory, the thread can already be doing math on instructions queued for the others. It keeps its own pipeline busy instead of just waiting.</li>
-        </ul>
-
-        <p>
-          This is <strong class="hl-blue">instruction-level parallelism</strong>, and it means a thread hides latency inside itself rather than relying on the scheduler to find another warp. So lower occupancy, but higher actual performance, because the work got denser.
-        </p>
-
-        <!-- Section 4 -->
-        <h2><span class="hl-green">Hardware Limits: Registers & Shared Memory</span></h2>
-
-        <p>
-          There's a second reason occupancy isn't something you simply crank to the max. You don't fully control it; the hardware does, based on resources. 
-        </p>
-
-        <p>
-          Each Streaming Multiprocessor (SM) has a <strong class="hl-yellow">fixed pool of registers</strong> and a <strong class="hl-pink">fixed amount of fast on-chip shared memory</strong>, and the threads have to split those pools.
-        </p>
-
-        <p>
-          Take registers. Say an SM has a fixed budget of them. If each thread uses few registers, loads of threads fit and occupancy is high. But the moment your code gets complex and each thread needs more variables, each thread eats more registers, and suddenly <strong class="hl-red bold">only half as many threads fit on the SM</strong>. The rest wait in line. Your occupancy just got cut in half, not by choice but because you ran out of register space.
-        </p>
-
-        <p>
-          The same trap exists with shared memory. If a block reserves a big chunk of the on-chip scratchpad, then even if registers are free, no new block can move onto the SM because there's simply no room left. You ran out of space, so occupancy fell.
-        </p>
-
-        <!-- Conclusion -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-          <p>
-            Occupancy is a safety net for hiding memory delay, <strong class="hl-pink">not a score to maximize</strong>. 
-          </p>
-
-          <p>
-            If your work is badly memory-bound and every warp is stuck waiting on the same data, stuffing the chip to 100 percent does nothing, because a full bench of tired players is still a bench with nobody who can play. Sometimes the smarter move is to lower occupancy on purpose, give each thread more independent work so it hides latency on its own, and ease the pressure on memory at the same time.
-          </p>
-
-          <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">
-            The real skill isn't chasing a percentage...<br>
-            <span class="hl-yellow" style="font-family: inherit; font-size: inherit;">it's understanding what the chip is waiting for and arranging the work so it almost never has to wait at all.</span>
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
+</div>
+<p>屋里乌泱泱坐了一百号人，厨师却一道菜都做不出来，因为所有人都在等那唯一一样还没送到的食材。</p>
+<p>这就是 GPU 卡死在访存上的真实写照。当替补席上每一个 Warp 都在等同一块慢速内存时，调度器根本找不到任何能切换的对象，全场没有一份就绪的工作。于是哪怕占用率飙到 100%，算术单元依然只能原地空转。芯片是塞满了，可“塞满”本身什么也没换来。</p>
+<p><strong class="hl-pink">占用率从来都不是最终目标。</strong>它自始至终只是用来隐藏延迟的手段；而在这里，已经没有延迟可藏了，只剩下全员齐刷刷干等。</p>
+<!-- Section 3 -->
+<h2><span class="hl-blue">破局之道：以少胜多</span></h2>
+<p>那到底怎么破局？答案看似反直觉：反其道而行之，主动少开一些线程。</p>
+<p>与其派出一千个线程、每人只搬一个数，不如大幅缩减线程数量——比如只留四分之一，让<strong class="hl-yellow">每个线程一次搬回四个数</strong>并把它们全处理掉。占用率确实掉了，可能降到 25%，听上去像是在开倒车，但两件好事会立刻发生：</p>
+<ul>
+<li><strong>第一，访存拥堵减轻了。</strong>原本堵死内存控制器的上千个零碎小请求，合并成了几百个更规整的大请求，总线不再塞车，数据回来得更快。</li>
+<li><strong>第二，每个线程手里都有了彼此独立的活可以嚼。</strong>当这四个数里的第一个还在从内存往回搬的路上时，这个线程就已经可以对排在后面的其他数据执行运算，靠自己就把流水线喂得饱饱的，不必傻等。</li>
+</ul>
+<p>这就是<strong class="hl-blue">指令级并行（ILP）</strong>——单个线程在自己内部就能把延迟藏掉，不再一味指望调度器去切别的 Warp。结果占用率虽然变低了，实际性能反而更高，因为每个线程干的活更扎实、更密集了。</p>
+<!-- Section 4 -->
+<h2><span class="hl-green">硬件硬上限：寄存器与共享内存</span></h2>
+<p>占用率不能想拉满就拉满，还有第二个原因：决定权并不完全在你手里，硬件会根据片上资源的余量来拍板。</p>
+<p>每个 SM（流式多处理器）内部都只有<strong class="hl-yellow">容量固定的寄存器池</strong>和<strong class="hl-pink">大小固定的高速片上共享内存</strong>，所有驻留在上面的线程都得平分这几块固定蛋糕。</p>
+<p>拿寄存器举例。一颗 SM 的寄存器总预算是一定的。如果每个线程只占很少几个寄存器，SM 里就能塞进一大批线程，占用率自然高；可一旦你的代码变复杂、每个线程需要存放更多局部变量，单线程吃掉的寄存器翻倍，瞬间就<strong class="hl-red bold">只能塞下原来一半的线程</strong>，剩下的只能在门外排队。你的占用率就这样腰斩了——不是你主动调低的，而是寄存器池已经被分完了。</p>
+<p>共享内存里也藏着一模一样的坑。如果一个线程块（Block）一口气划走了大片片上暂存器（Scratchpad），哪怕寄存器还剩一大把，新的线程块也照样进不了这颗 SM，因为共享内存已经没地方了。空间见底，占用率自然跟着掉下来。</p>
+<!-- Conclusion -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>占用率是用来隐藏访存延迟的安全网，<strong class="hl-pink">而不是一个非得刷到满分的跑分指标</strong>。</p>
+<p>如果你的任务严重访存受限，所有 Warp 都卡在等同一批数据上，把芯片硬塞到 100% 毫无用处——坐满疲惫队员的替补席，照样派不出一个能上场打球的人。很多时候，更聪明的做法反而是刻意压低占用率，给每个线程多塞一些彼此独立的计算任务，让它在内部自行消化延迟，顺手给内存总线减减压。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">真正的功力，从来不是盲目追逐那个百分比……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;">而是看清芯片究竟卡在等什么，再把计算安排妥当，让它几乎永远不必空等。</span></p>
+</div>
+</div>
+</div>
+</div>
 </body>
-
 </html>

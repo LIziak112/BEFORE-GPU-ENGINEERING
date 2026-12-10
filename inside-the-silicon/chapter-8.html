@@ -1,90 +1,58 @@
 <!DOCTYPE html>
-<html lang="en">
 
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Inside the Silicon - Chapter 8: Why branching is bad on GPUs</title>
-
-  <!-- Handwriting and casual fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Space+Mono&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="../style.css">
-  <script src="../script.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>深入硅片内部 - 第 8 章：为什么分支语句对 GPU 不友好</title>
+<!-- Handwriting and casual fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" rel="stylesheet"/>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
 </head>
-
 <body>
-
-  <div class="notebook-wrapper">
-
-    <!-- Sidebar Navigation -->
-    <a href="chapter-7.html" class="nav-sidebar nav-prev">← Chapter 7: Warps</a>
-    <a href="chapter-9.html" class="nav-sidebar nav-next">Chapter 9: What is SIMT? →</a>
-
-    <!-- Notebook Header (Date and Days) -->
-    <div class="notebook-header">
-      <div class="date-row">
-        <span class="date-label">date</span>
-        <span class="date-value">22 / jun / 26</span>
-      </div>
-      <div class="days-row">
-        <span class="active">m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span><span>s</span>
-      </div>
-    </div>
-
-    <!-- Notebook Bordered Box -->
-    <div class="notebook-box">
-
-      <div class="notebook-title-row">
-        <span><span class="title-prefix">INSIDE THE SILICON — </span>Chapter 8</span>
-        <a href="../toc.html" class="index-link">index</a>
-        <a href="../index.html" class="index-link" style="margin-left: 12px;">home</a>
-      </div>
-
-      <div class="notebook-grid-content">
-
-        <!-- Title -->
-        <h1><span class="hl-yellow">Why branching is bad on GPUs</span></h1>
-        <span class="annotation">*worked out from first principles*</span>
-
-        <!-- Introduction -->
-        <p>
-          A GPU's whole speed trick rests on <strong class="hl-green">one rule</strong>. A group of 32 threads moves together, takes one order at a time, and does the exact same thing <strong class="hl-yellow">in lockstep</strong>. That works beautifully until the code asks a question: an <code>if/else</code>.
-        </p>
-
-        <p>
-          The moment a warp hits a decision that splits its threads down two different paths, that speed advantage doesn't just shrink. It gets <strong class="hl-pink">cut in half</strong>. This is <strong class="hl-yellow">warp divergence</strong>, and it is the <strong class="hl-pink">single most expensive mistake</strong> in GPU code.
-        </p>
-
-        <!-- Section 1 -->
-        <h2><span class="hl-blue">The classroom analogy: A split path</span></h2>
-
-        <p>
-          Start with the picture that makes it obvious. Think of a classroom with one teacher and 32 students. The teacher is the control unit, the single brain. The 32 students are the threads. The whole class together is one <strong class="hl-blue">warp</strong>. 
-        </p>
-        
-        <p>
-          The teacher has one hand, so they can write only one instruction on the board at a time, and all 32 students do that same task on their own paper. One order, 32 workers, perfect harmony.
-        </p>
-
-        <p>
-          Now the code introduces a split. The teacher writes a condition on the board: <em>If you're in Group A, solve the math problem. If you're in Group B, solve the science problem.</em> Say 16 students fall into A and 16 into B. The road just forked, and the teacher can still only teach one subject at a time.
-        </p>
-
-        <!-- Section 2 -->
-        <h2><span class="hl-pink">The cost of divergence</span></h2>
-
-        <p>
-          So here is what actually happens, and it's painful. The teacher says: <em>"Group A, do your math now. Group B, sit still and do nothing."</em> So 16 students work while the other 16 sit frozen, idle, wasting their time. Then once Group A finishes, the teacher flips it: <em>"Group A freeze, Group B do your science now."</em> The first half goes idle while the second half works.
-        </p>
-
-        <!-- Hand-drawn Warp Divergence Diagram -->
-        <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
-          <svg viewBox="0 0 600 240" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-7.html">← 第 7 章：Warp 究竟解决了什么问题？</a>
+<a class="nav-sidebar nav-next" href="chapter-9.html">第 9 章：什么是 SIMT？（以及它与 SIMD 的区别） →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">22 / jun / 26</span>
+</div>
+<div class="days-row">
+<span class="active">m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">深入硅片内部 — </span>第 8 章</span>
+<a class="index-link" href="../toc.html">目录</a>
+<a class="index-link" href="../index.html" style="margin-left: 12px;">首页</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">为什么分支语句对 GPU 不友好</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Introduction -->
+<p>GPU 跑得飞快的全部秘诀，都押在<strong class="hl-green">一条铁律</strong>上：32 个线程结成一组，每次只领一条指令，然后<strong class="hl-yellow">步调一致（Lockstep）</strong>地执行完全相同的动作。这套机制原本运转得天衣无缝——直到代码里冒出一个条件判断：<code>if/else</code>。</p>
+<p>只要一个 Warp（线程束）撞上分支判断、把组内线程劈成两条不同的路径，GPU 的速度优势可不只是打点折扣，而是直接<strong class="hl-pink">拦腰砍半</strong>。这就是 <strong class="hl-yellow">Warp 发散</strong>，也是 GPU 编程里<strong class="hl-pink">代价最惨重的一类失误</strong>。</p>
+<!-- Section 1 -->
+<h2><span class="hl-blue">教室类比：分道扬镳的课堂</span></h2>
+<p>先用一幅画面把这件事讲透。想象一间教室里有一位老师和 32 名学生：老师就是控制单元，整间教室唯一的大脑；32 名学生就是线程；全班合起来就是一个 <strong class="hl-blue">Warp</strong>。</p>
+<p>老师只有一只手，黑板上同一时刻只能写下一道题目指令，32 名学生各自在自己的草稿纸上照着做。一道指令，32 个工人，严丝合缝。</p>
+<p>现在，代码里塞进了一个分叉。老师在黑板上写下一条条件指令：<em>如果你在 A 组，就做数学题；如果你在 B 组，就做科学题。</em>假设 16 名学生落进 A 组，另外 16 名落进 B 组。路在这里分了叉，可老师同一时间依然只能讲一门课。</p>
+<!-- Section 2 -->
+<h2><span class="hl-pink">发散的代价</span></h2>
+<p>接下来发生的一幕非常扎心。老师先下令：<em>“A 组，现在开始算数学题；B 组，原地坐好别动。”</em>于是 16 名学生埋头计算，另外 16 名只能僵在座位上干等、白白浪费时间。等 A 组全部做完，老师再掉转指令：<em>“A 组停笔别动，B 组现在开始做科学题。”</em>前半班彻底闲置，换后半班上场。</p>
+<!-- Hand-drawn Warp Divergence Diagram -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 600 240" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
             <defs>
               <filter id="handdrawn" filterUnits="userSpaceOnUse" x="0" y="0" width="600" height="240">
                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
@@ -93,8 +61,8 @@
             </defs>
             
             <!-- Timeline Headers -->
-            <text x="210" y="20" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Time Step 1 (If Path)</text>
-            <text x="410" y="20" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Time Step 2 (Else Path)</text>
+            <text x="210" y="20" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">时间步 1（If 分支）</text>
+            <text x="410" y="20" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">时间步 2（Else 分支）</text>
             
             <!-- Timeline vertical separators -->
             <line x1="120" y1="25" x2="120" y2="185" stroke="var(--ink-navy)" stroke-width="1" stroke-dasharray="3,3" opacity="0.4" filter="url(#handdrawn)" />
@@ -102,89 +70,59 @@
             <line x1="500" y1="25" x2="500" y2="185" stroke="var(--ink-navy)" stroke-width="1" stroke-dasharray="3,3" opacity="0.4" filter="url(#handdrawn)" />
             
             <!-- Group A Row (Top) -->
-            <text x="60" y="62" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Group A</text>
-            <text x="60" y="78" fill="var(--ink-black)" font-size="11" text-anchor="middle">(16 threads)</text>
+            <text x="60" y="62" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">A 组</text>
+            <text x="60" y="78" fill="var(--ink-black)" font-size="11" text-anchor="middle">（16 线程）</text>
             
             <!-- Group A: Step 1 (Working) -->
             <path d="M 130,45 L 290,45 L 290,85 L 130,85 Z" fill="var(--hl-blue)" opacity="0.45" filter="url(#handdrawn)" />
             <path d="M 130,45 L 290,45 L 290,85 L 130,85 Z" fill="none" stroke="var(--ink-navy)" stroke-width="1.5" stroke-linecap="round" filter="url(#handdrawn)" />
-            <text x="210" y="70" fill="var(--ink-black)" font-size="13" font-weight="bold" text-anchor="middle">Running Math</text>
+            <text x="210" y="70" fill="var(--ink-black)" font-size="13" font-weight="bold" text-anchor="middle">算数学题</text>
             
             <!-- Group A: Step 2 (Idle) -->
             <path d="M 330,45 L 490,45 L 490,85 L 330,85 Z" fill="none" stroke="var(--ink-red)" stroke-width="1" stroke-dasharray="4,4" filter="url(#handdrawn)" />
-            <text x="410" y="70" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">Frozen / Idle</text>
+            <text x="410" y="70" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">冻结 / 空转</text>
             
             <!-- Group B Row (Bottom) -->
-            <text x="60" y="132" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">Group B</text>
-            <text x="60" y="148" fill="var(--ink-black)" font-size="11" text-anchor="middle">(16 threads)</text>
+            <text x="60" y="132" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">B 组</text>
+            <text x="60" y="148" fill="var(--ink-black)" font-size="11" text-anchor="middle">（16 线程）</text>
             
             <!-- Group B: Step 1 (Idle) -->
             <path d="M 130,115 L 290,115 L 290,155 L 130,155 Z" fill="none" stroke="var(--ink-red)" stroke-width="1" stroke-dasharray="4,4" filter="url(#handdrawn)" />
-            <text x="210" y="140" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">Frozen / Idle</text>
+            <text x="210" y="140" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">冻结 / 空转</text>
             
             <!-- Group B: Step 2 (Working) -->
             <path d="M 330,115 L 490,115 L 490,155 L 330,155 Z" fill="var(--hl-pink)" opacity="0.45" filter="url(#handdrawn)" />
             <path d="M 330,115 L 490,115 L 490,155 L 330,155 Z" fill="none" stroke="var(--ink-navy)" stroke-width="1.5" stroke-linecap="round" filter="url(#handdrawn)" />
-            <text x="410" y="140" fill="var(--ink-black)" font-size="13" font-weight="bold" text-anchor="middle">Running Science</text>
+            <text x="410" y="140" fill="var(--ink-black)" font-size="13" font-weight="bold" text-anchor="middle">做科学题</text>
             
             <!-- Penalty Bracket -->
             <path d="M 130,175 L 130,185 L 490,185 L 490,175" fill="none" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
-            <text x="310" y="215" fill="var(--ink-red)" font-size="16" font-weight="bold" text-anchor="middle">Execution Time = 2x</text>
-            <text x="310" y="235" fill="var(--ink-black)" font-size="12" text-anchor="middle">Because the paths had to be run serially.</text>
+            <text x="310" y="215" fill="var(--ink-red)" font-size="16" font-weight="bold" text-anchor="middle">执行耗时 = 2x</text>
+            <text x="310" y="235" fill="var(--ink-black)" font-size="12" text-anchor="middle">两条分支被迫串行执行。</text>
           </svg>
-        </div>
-
-        <p>
-          Look at the cost. A job that could have finished in one pass now takes two, because the work that used to happen all at once had to be split and run one group after the other. Half the workers are always sitting idle, doing nothing, no matter which path is running. The warp didn't split the work between cores to go faster. <strong class="hl-yellow">It serialized it</strong>, and the whole thing runs at roughly half speed. 
-        </p>
-
-        <p class="text-blue">
-          <span class="arrow">↳</span> And if there's an <code>if/else</code> nested inside another <code>if/else</code>, it forks again, and the speed falls off a cliff.
-        </p>
-
-        <!-- Section 3 -->
-        <h2><span class="hl-green">Why CPUs don't care about branching</span></h2>
-
-        <p>
-          So the obvious question: the CPU runs <code>if/else</code> all day long and never seems to suffer. Why does branching wreck a GPU but not a CPU? The answer is that a CPU core is a solo runner, not a member of a synchronized dance team, and it carries three pieces of heavy machinery that a GPU core doesn't:
-        </p>
-
-        <ol>
-          <li><strong class="hl-blue">Its own brain:</strong> Every CPU core has its own hardware to read and understand instructions. It doesn't care what the core next to it is doing. So if one core goes down the <code>if</code> path and another goes down the <code>else</code> path, both just run. Neither has to wait for the other. There's no freezing because there's no group to stay in step with.</li>
-          <li><strong class="hl-green">A guessing engine:</strong> A CPU has a powerful branch predictor built in. Before the code even reaches the fork, it guesses which way the branch will go, and that guess is right well over 90 percent of the time.</li>
-          <li><strong class="hl-pink">Speculative execution:</strong> Having guessed, the CPU doesn't sit and wait. It runs ahead down the predicted path and gets the work done before the branch is even confirmed. If the guess was right, there's zero delay. If it was wrong, it throws the wasted work away and switches, which costs a little but rarely happens.</li>
-        </ol>
-
-        <!-- Section 4 -->
-        <h2><span class="hl-yellow">Why GPUs don't just use branch predictors</span></h2>
-
-        <p>
-          So why doesn't a GPU just have all that too? Because of the one constraint that shapes everything about a GPU: <strong class="hl-pink">space on the chip is finite</strong>.
-        </p>
-
-        <p>
-          Those guessing engines and independent brains are massive, and a CPU can afford them because it only has a handful of cores. A GPU has thousands. If you bolted a full branch predictor and independent control onto every one of those thousands of cores, the machinery would eat all the room and leave no space for the actual math units. 
-        </p>
-
-        <p>
-          So the GPU makes the opposite trade on purpose. It keeps the management tiny, packs in as many workers as possible, and accepts that when an <code>if/else</code> shows up, it just stalls and runs the paths one after another.
-        </p>
-
-        <!-- Conclusion -->
-        <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
-          <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">
-            ↳ The General Takeaway
-          </h2>
-          <p>
-            A GPU is a machine for doing one identical thing to a huge pile of data. The more your code branches and changes direction thread by thread, the more those cores spend their lives frozen, waiting on each other.
-          </p>
-          <p>
-            A good GPU programmer writes code so that all 32 threads in a warp get the same work, take the same path, and never have to split. <strong class="hl-green">Keep the warp together and it flies. Fork it, and you throw away half the chip.</strong>
-          </p>
-        </div>
-    </div>
-  </div>
-
-</body>
-
+</div>
+<p>算算这笔账：原本一趟就能干完的活，现在硬生生拖成两趟——本来可以同时推进的工作，被迫拆开、排队轮流执行。无论当前跑的是哪条分支，总有一半工人僵在原地什么也不干。这个 Warp 并没有把活分摊到更多核心上去提速，相反，<strong class="hl-yellow">它把并行硬生生变成了串行</strong>，整体速度直接腰斩。</p>
+<p class="text-blue"><span class="arrow">↳</span> 要是一个 <code>if/else</code> 里还嵌套着另一个 <code>if/else</code>，路径就会继续裂变，执行速度直接断崖式暴跌。</p>
+<!-- Section 3 -->
+<h2><span class="hl-green">为什么 CPU 根本不怕分支语句？</span></h2>
+<p>紧接着就会冒出一个显而易见的问题：CPU 整天都在跑海量的 <code>if/else</code>，怎么从来不见它掉链子？为什么分支语句能把 GPU 拖垮，对 CPU 却不痛不痒？原因在于 CPU 核心是独行侠，而不是团体操队员，而且它随身背着三套 GPU 核心没有的重型装备：</p>
+<ol>
+<li><strong class="hl-blue">独立的大脑：</strong>每个 CPU 核心都有自己专属的取指与译码硬件，压根不在乎隔壁核心在干嘛。哪怕一个核心拐进 <code>if</code> 分支、另一个核心拐进 <code>else</code> 分支，两边照样各跑各的，谁也不用等谁。根本不存在“冻结”，因为它们本来就不需要和谁步调一致。</li>
+<li><strong class="hl-green">精密的猜测引擎：</strong>CPU 内置了极其强悍的分支预测器。代码还没走到分岔口，它就已经提前猜出接下来会往哪边走，而且命中率轻轻松松超过 90%。</li>
+<li><strong class="hl-pink">推测执行：</strong>猜完之后，CPU 不会傻等结果，而是直接顺着猜好的路径抢跑，在条件真正算出来之前就把活干完了。猜对了就是零延迟；万一猜错，把白算的中间结果丢掉重来即可——虽然有点代价，但极少发生。</li>
+</ol>
+<!-- Section 4 -->
+<h2><span class="hl-yellow">为什么 GPU 不直接装上分支预测器？</span></h2>
+<p>那 GPU 为什么不把这些好东西全都装上？答案还是那条决定 GPU 一切架构设计的硬约束：<strong class="hl-pink">芯片上的硅片面积是有限的</strong>。</p>
+<p>那些分支预测器和独立控制单元个头大得惊人。CPU 养得起它们，是因为整颗芯片上只有寥寥几个到几十个核心；而 GPU 动辄坐拥数千个核心。要是给这几千个核心全都焊上完整的分支预测器和独立控制器，控制电路会把硅片吃得一干二净，真正用来算数的单元连立锥之地都不剩。</p>
+<p>于是 GPU 刻意做出了截然相反的取舍：把管理电路压缩到极致，拼命塞进尽可能多的计算工人，并且坦然接受一个现实——一旦代码里撞上 <code>if/else</code>，就老老实实停下来，把两条分支逐条串行跑完。</p>
+<!-- Conclusion -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>GPU 天生就是用来对海量数据执行同一种运算的机器。你的代码越是在单个线程粒度上频繁分叉、各走各路，那些核心把时间浪费在冻结和互相干等上的比例就越高。</p>
+<p>优秀的 GPU 程序员写代码时，总会想办法让同一个 Warp 里的 32 个线程领到同样的活、走同一条路径、绝不分裂。<strong class="hl-green">保住 Warp 的步调一致，它就快如闪电；一旦把它劈开，你等于白白扔掉了半块芯片。</strong></p>
+</div>
+</div>
+</div>
+</div></body>
 </html>

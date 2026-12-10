@@ -1,14 +1,14 @@
 {
   "project": "BEFORE-GPU-ENGINEERING-zh-CN",
   "branch": "zh-cn",
-  "batch": 1,
-  "chapters_done": [1, 2, 3],
+  "batch": 2,
+  "chapters_done": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
   "total_chapters": 56,
-  "svgs_verified": 3,
+  "svgs_verified": 15,
   "verify_summary": {
-    "chapters_checked": 3,
+    "chapters_checked": 15,
     "errors": 0,
     "warnings": 0
   },
-  "updated_at": "2026-12-10T04:46:30-08:00"
+  "updated_at": "2026-12-10T05:00:50-08:00"
 }

@@ -1,0 +1,409 @@
+{
+  "chapter": 15,
+  "rel_path": "putting-it-together/chapter-15.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Putting it Together - Chapter 15: Designing an LLM training processor",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 14: The memory wall & HBM",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 16: Phase 2 →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">PUTTING IT TOGETHER — </span>Chapter 15",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Designing an LLM training processor</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*the final capstone blueprint*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here's the interview question that separates people who memorized facts from people who actually understand hardware. Design a chip to train a model like ChatGPT.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "If your answer is just add more cores, you fail on the spot. Because the deepest truth about training an AI model is this: <strong class=\"hl-pink\">the math is cheap. Moving the data around is what costs everything.</strong> Once you believe that, the entire design follows, and it pulls together every idea about how these chips work into one blueprint. Let's build it from scratch.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The chip rests on five decisions. Each one is a choice about what to put on the silicon and, just as importantly, what to throw off it. Remember the chip is a fixed size, so every choice is a trade: you only get to add something by removing something else.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Foundation: Stripping the Cleverness</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "First, the compute. What do the workers look like?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Training is heavy, repetitive, predictable math, the same <span class=\"hl-yellow\">matrix multiplications</span> over and over. So you do not want clever CPU-style cores with their big caches and guessing machinery. You rip all of that out. You fill almost the whole chip with simple, hardwired units built for one job, multiplying grids of numbers as fast as possible. Cheap workers in huge numbers, not a few expensive geniuses.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now a sharp objection. If you strip out the big caches, doesn't the data have to come from far-off memory every time, starving those workers?",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the answer is the quiet reason this works. In training, once a chunk of data arrives at the cores, they reuse it an enormous number of times before needing anything new. The data comes in once and gets ground on for ages. A browser or a database jumps around memory randomly and genuinely needs a big cache, but this workload doesn't. So the cache would mostly sit wasted, and that silicon is far better spent on more math units.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Feed: Flooding the Workers</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Second, feeding those workers. With the whole chip now packed with hungry math units, ordinary memory would leave them starving, idle most of the time waiting on data that trickles in.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "So you bring the memory physically onto the package, stack it into a tower right beside the compute, and connect it with <span class=\"hl-pink\">thousands of microscopic vertical wires</span> instead of a few long ones on a board. The supply road becomes absurdly wide, and the data arrives as a flood instead of a trickle. The workers feast instead of starve. This is the single most important decision, because without it everything else is pointless.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Management: Operating in Lockstep</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Third, managing all those workers. You have thousands of them, and if each one needed its own manager, the management hardware would eat the chip and melt under its own bookkeeping.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "So you bundle the workers into fixed groups and put one small <strong class=\"hl-blue\">shared manager</strong> over each group. The whole group takes one instruction and executes it together in lockstep.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And the beautiful part is that AI training fits this perfectly, because there's no branching in it. Even the part where the model corrects its own mistakes, the backward pass, is not a maze of if/else decisions. It's just matrix multiplication run in reverse, more of the same predictable math. So the workers never split off down different paths, the groups stay locked together, and that tiny shared manager is all you ever need.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Delays: Zero-Cost Switching</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Fourth, the delays. Even with that flood of memory, data still takes time to arrive, and the workers will sometimes have to wait. You do not solve this by making the workers smart enough to predict, that would cost the silicon you just saved.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Instead you keep a huge pile of ready work loaded up, and the moment one group stalls waiting on data, the scheduler instantly switches to another group that has work ready. By the time it cycles back, the first group's data has landed. The math units never sit idle, they just keep changing which group they're serving.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And there's a subtle trick that makes this switching free. On a CPU, swapping tasks means saving the old task's state out to memory and loading the new one, which costs real time. This chip avoids that entirely. It keeps the state of every waiting group already sitting in fast <strong class=\"hl-green\">on-chip registers</strong>, all the time. So when one group stalls, nothing has to be saved or loaded. The scheduler just flips a switch to the next group's registers, and the swap happens with essentially zero delay. That is what lets the switching be aggressive enough to hide the waiting completely.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Scale: Bypassing the Bottleneck</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Fifth, and this is the one people forget: scale. A real model is far too big to fit on a single chip. It has to be split across thousands of them.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "And the instant your chips have to talk to each other over the slow standard slots a normal computer uses, the whole system chokes, your expensive chips sit idle waiting to pass data back and forth. It's like joining two bullet trains with a bullock-cart track between them.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So you build dedicated <strong class=\"hl-blue\">high-speed links</strong> directly between the chips that bypass the slow general-purpose routes entirely, fast enough that thousands of chips behave like one single giant brain rather than a crowd shouting across a room. For a model this size, this communication is the ultimate bottleneck, and getting it wrong wastes everything else you built.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So step back and look at the whole blueprint. You threw out caches and filled the space with math units. You brought memory in close and made the road to it enormous. You bundled the workers under tiny shared managers because the work never branches. You hid the unavoidable delays by always having other work ready and keeping its state on-chip so switching is free. And you wired thousands of chips together with direct high-speed links so they act as one.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Every single one of those choices is the same instinct repeated. Spend silicon and effort on <strong class=\"hl-pink\">moving data and keeping the workers fed</strong>, not on making any individual worker clever.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "Because in training a model, the math was never the hard part.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">Keeping the data flowing was the whole game.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "40",
+        "font-size": "22",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Blueprint of an LLM Chip",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "180",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1. Massive Math Grid",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "195",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(No Caches)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "100",
+        "y": "110",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. HBM Stack",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "600",
+        "y": "110",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "2. HBM Stack",
+      "keep_as_is": false,
+      "max_cjk_chars": 7,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "270",
+        "y": "260",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "3. Shared Mgr",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "315",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "4. On-Chip Registers",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "330",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Free context switch)",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "350",
+        "y": "470",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "5. Dedicated High-Speed Links to other chips",
+      "keep_as_is": false,
+      "max_cjk_chars": 26,
+      "zh": ""
+    }
+  ]
+}

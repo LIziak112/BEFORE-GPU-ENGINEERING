@@ -1,0 +1,343 @@
+{
+  "chapter": 11,
+  "rel_path": "putting-it-together/chapter-11.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Putting it Together - Chapter 11: Why AI runs on GPUs but databases don't",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 10: Why occupancy matters",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 12: Latency hiding →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">PUTTING IT TOGETHER — </span>Chapter 11",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why AI runs on GPUs but databases don't</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU can chew through billions of numbers a second. So a fair question is why we don't just run everything on it. Why is Google's search, a bank's ledger, Amazon's inventory, all of it, still crawling along on CPUs.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "The answer says a lot about what a GPU actually is, because the same machine that is perfect for AI is <strong class=\"hl-pink\">genuinely terrible for a database</strong>. And the reason isn't power. It's the shape of the work.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">What AI Actually Is Underneath</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with what AI actually is underneath, because it isn't what most people picture.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "An AI model is not a giant pile of if/else logic. Strip it down and it's just math, enormous amounts of one kind of math. When you hand a model a photo of a cat, it doesn't see a cat. It sees a big grid of numbers, the pixel values. The model carries its own grid of numbers it learned during training, called <strong class=\"hl-yellow\">weights</strong>. And the entire act of thinking is just multiplying the input grid against the weight grid, over and over, layer after layer.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Data flows in one end and gets multiplied forward through the network. That's the whole engine.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Why AI and GPUs are a Perfect Match</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now hold that next to how a GPU is built, and you'll see why they're made for each other. Three reasons.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>First, the work is pure <span class=\"hl-green\">matrix multiplication</span></strong>, and a GPU is physically a grid of thousands of tiny cores. Multiplying two large grids breaks into millions of tiny multiplications that don't depend on each other, and a GPU has exactly the army to do them all at once. The math and the machine have the same shape.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Second, modern GPUs carry special hardware built just for this, called <strong class=\"hl-blue\">Tensor Cores</strong>.</strong> A normal core multiplies one pair of numbers at a time. A tensor core swallows a whole small grid and multiplies it in basically one shot, and it's hardwired for the compact number formats AI uses. It's a chunk of silicon that exists for no reason other than to do this one operation faster.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Third, and this is the quiet one, <span class=\"hl-yellow\">AI has no surprises in its path</span>.</strong> The data marches forward through the network and the corrections flow backward, and there's no point where the work suddenly asks a question and forks. So all 32 threads in a group stay locked in step doing the same multiply. No branching, no team splitting, <strong class=\"hl-green\">none of the stalling</strong> that kills GPU performance. It's an army on a parade march, every step identical.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Why Databases Hit a Wall</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now flip to a database, and every one of those advantages turns into a wall.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Low Arithmetic Intensity:</strong> The math is trivial but the data is huge. A database mostly looks things up and adds things. <span class=\"text-blue\">Find this name. Total this column. Add 100 to this balance.</span> The actual computation is nothing, but it has to drag mountains of data across the chip to do it. So a GPU core finishes its tiny bit of math instantly and then sits there <strong class=\"hl-pink\">starving</strong>, waiting on data that trickles in over the wires. This is the <span class=\"hl-yellow\">low arithmetic intensity</span> problem, and it's poison for a GPU.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Branching and Divergence:</strong> A database is nothing but branching. Every real query is full of conditions. \"Show me black t-shirts under 500 rupees\" means checking, for every single row, is it a t-shirt, is it black, is it under 500. Each row takes a different decision. And a group of GPU threads forced down different decision paths is exactly the <strong class=\"hl-red bold\">divergence disaster</strong>. Half the threads freeze while the other half run, then they swap. A query packed with WHERE and JOIN conditions makes the GPU's threads constantly split and stall against each other.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Random Access:</strong> The data is scattered. AI data arrives in neat ordered rows the GPU can stream. Database data lives anywhere in memory, fetched in a random, jumping pattern. A GPU wants its data lined up and predictable, and random access turns the supply road into a jam.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>ACID Locking:</strong> This is the deepest one. Databases demand order. There's a rule called ACID, and the core of it is that transactions must happen safely, one at a time when they touch the same thing. Picture you and your brother both trying to withdraw 500 rupees from the same account with 500 in it, at the same moment from two ATMs. If both go through, the bank just lost money. So the database <strong class=\"hl-yellow\">locks the account</strong>, lets one withdrawal finish completely, and only then lets the next one in. Now imagine handing that careful, step-by-step processing to a GPU swarm that pounces on data all at once. Who enforces the lock? You want one strict manager handling each transaction in order, safely, with low delay. That is exactly what a CPU is.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So the whole thing reduces to one contrast. AI is a <strong class=\"hl-green\">synchronized march</strong>. Every worker takes the same step at the same time down a fixed path, which is the precise situation where a swarm of thousands wins.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A database is a <strong class=\"hl-pink\">chaotic market</strong>. Every request goes to a different stall, asks a different question, needs a different answer, and demands to be served in a careful order. That is the precise situation where you want one sharp manager, not a crowd.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The GPU didn't lose at databases because it's weak...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">it lost because a database is the one shape of work a swarm cannot do.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "45",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "AI",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "AI"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "65",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"The Disciplined March\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "150",
+        "y": "235",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Zero divergence. Perfect sync.",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "45",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Databases",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "65",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"The Chaotic Market\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "480",
+        "y": "115",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "LOCK",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "420",
+        "y": "175",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "WHERE?",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "450",
+        "y": "235",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Divergence. Stalls. Serial Locks.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    }
+  ]
+}

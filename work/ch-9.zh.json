@@ -1,0 +1,670 @@
+{
+  "chapter": 9,
+  "rel_path": "inside-the-silicon/chapter-9.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Inside the Silicon - Chapter 9: What is SIMT? (and how it differs from SIMD)",
+    "zh": "深入硅片内部 - 第 9 章：什么是 SIMT？（以及它与 SIMD 的区别）"
+  },
+  "nav_prev": {
+    "src": "← Chapter 8: Branching",
+    "zh": "← 第 8 章：为什么分支语句对 GPU 不友好"
+  },
+  "nav_next": {
+    "src": "Chapter 10: Why occupancy matters →",
+    "zh": "第 10 章：为什么占用率如此重要 →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">INSIDE THE SILICON — </span>Chapter 9",
+    "zh_html": "<span class=\"title-prefix\">深入硅片内部 — </span>第 9 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">What is SIMT? (and how it differs from SIMD)</span>",
+      "zh_html": "<span class=\"hl-yellow\">什么是 SIMT？（以及它与 SIMD 的区别）</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": "*从第一性原理出发推导*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Both a CPU and a GPU need to do one thing well: run lots of math at once. And underneath, they both reach for the same basic idea before splitting into two completely different designs.",
+      "zh_html": "无论是 CPU 还是 GPU，都得把一件事干漂亮：一次性推进海量数学运算。而且在最底层，它们其实先抓住了同一个基本思路，然后才分道扬镳，长成两套截然不同的架构设计。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Understanding where they agree first, and then exactly where they fork, is one of those things that quietly separates people who know hardware from people who just memorized acronyms.",
+      "zh_html": "先看清它们在起点上的共识，再看透它们究竟在哪一步分叉——正是这件事，悄悄拉开了“真懂硬件架构的人”和“只会死记英文缩写的人”之间的差距。"
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Seed: Decode once, compute many</span>",
+      "zh_html": "<span class=\"hl-blue\">思想种子：一次译码，多路计算</span>"
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start at the bottom, with the one problem all of this exists to solve. Running any instruction takes two kinds of hardware. A <strong class=\"hl-blue\">control unit</strong>, the manager, which fetches the instruction, decodes it, and tells the workers what to do. And an <strong class=\"hl-pink\">ALU</strong>, the worker, which does the actual math. The catch is that the manager is expensive. It eats up chip area and power. The worker is comparatively cheap.",
+      "zh_html": "从最底层出发，看清这一切设计到底要解决什么问题。执行任何一条指令都需要两类硬件：一类是<strong class=\"hl-blue\">控制单元</strong>（管家），负责取指令、译码，再告诉工人该干什么；另一类是 <strong class=\"hl-pink\">ALU</strong>（工人），负责真正动手做算术。麻烦在于，管家极其昂贵，既吃芯片面积又耗电；相比之下，工人便宜得多。"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So say you need to add 32 numbers. You have two extremes. One: give every number its own manager and its own worker, 32 of each. That's absurdly wasteful, because all 32 managers are decoding the exact same instruction, paying for the same expensive thing 32 times over. Or two: <strong class=\"hl-yellow\">keep a single manager that decodes the instruction once</strong>, and have it send that one command to 32 workers at the same time.",
+      "zh_html": "假设你要把 32 个数都做一次加法，摆在面前有两个极端方案。方案一：给每个数配一位专属管家和一名工人，各来 32 套。这简直荒谬至极，因为 32 位管家都在反复译码同一条指令，同一笔昂贵的开销白白付了 32 遍。方案二：<strong class=\"hl-yellow\">只保留一位管家，把指令译码一次</strong>，再把这条命令同时广播给 32 个工人。"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The second option is obviously smarter, and it's the seed of both designs. <strong class=\"hl-green\">Decode once, compute many.</strong> Share the expensive manager, multiply the cheap workers. SIMD and SIMT both grow out of this exact instinct. They only differ in how they wire the workers up.",
+      "zh_html": "<span class=\"arrow\">↳</span> 第二个方案显然高明得多，它正是两套架构共同的思想种子：<strong class=\"hl-green\">一次译码，多路计算。</strong>共享昂贵的管家，成倍堆叠廉价的工人。SIMD 和 SIMT 都脱胎于这同一个直觉，区别只在于怎么把这些工人组织连接起来。"
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here's where they fork.",
+      "zh_html": "分岔口就在这里。"
+    },
+    {
+      "id": "block_9",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">SIMD (Single Instruction, Multiple Data)</span>",
+      "zh_html": "<span class=\"hl-pink\">SIMD（单指令多数据）</span>"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "SIMD is the CPU's approach. Its idea is: <strong class=\"hl-yellow\">make the register really wide</strong>. Picture one long 512-bit register where you pack in 16 separate numbers side by side. A single ALU then operates on that whole wide register in one go, hitting all 16 numbers at once.",
+      "zh_html": "SIMD 是 CPU 选的路子。它的思路很直接：<strong class=\"hl-yellow\">把寄存器做得很宽</strong>。想象一根长达 512 位的宽寄存器，把 16 个独立的数字并排塞进去。接着，一个宽向量 ALU 一口吞下整根寄存器，一拍同时算完这 16 个数。"
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The key thing to notice is that there are <strong class=\"hl-pink\">no threads here at all</strong>. One CPU thread is driving that entire wide register. The data is just packed lanes inside one big slot.",
+      "zh_html": "这里最关键的一点是：<strong class=\"hl-pink\">里面压根没有多个线程</strong>。自始至终只有一个 CPU 线程在驱动这整根宽寄存器，数据只是被塞进同一个大槽位里的若干并排通道（Lane）。"
+    },
+    {
+      "id": "block_12",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">SIMT (Single Instruction, Multiple Threads)</span>",
+      "zh_html": "<span class=\"hl-green\">SIMT（单指令多线程）</span>"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "SIMT is the GPU's approach, and it makes the opposite choice. It says, don't widen the register; instead, <strong class=\"hl-blue\">give every worker its own small private register</strong> and call each worker a thread.",
+      "zh_html": "SIMT 是 GPU 选的路子，方向恰恰相反：别去加宽寄存器，而是<strong class=\"hl-blue\">给每个工人各配一套小巧的私有寄存器</strong>，并把每个工人都称为一个线程。"
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "When a warp of 32 threads runs, the hardware fetches one instruction and broadcasts it to 32 separate scalar workers, each holding its own data in its own register, each with its own ID. They look independent from the programmer's seat, but physically they're all firing the same instruction together.",
+      "zh_html": "当一个包含 32 个线程的 Warp（线程束）运行时，硬件只取一次指令，然后广播给 32 个独立的标量工人——每个人守着自己寄存器里的数据，拥有自己唯一的编号。站在程序员的视角看，它们仿佛各自独立；但在物理层面上，它们正同时执行完全相同的指令。"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So SIMD packs many numbers into one wide lane driven by one thread. SIMT gives many threads their own narrow lanes driven by one shared instruction. Same root instinct, mirror-image execution.",
+      "zh_html": "换句话说：SIMD 把许多个数打包进一条宽通道，由单个线程驱动；SIMT 则给许多个线程各自配上窄通道，由同一条共享指令驱动。根源出自同一个直觉，执行形态却是镜像对称。"
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Branching Test</span>",
+      "zh_html": "<span class=\"hl-yellow\">分支测试：真正见分晓的时刻</span>"
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now the test that exposes the real difference: what happens when the code branches. Say you write: <code>if the value is over 10, double it, otherwise add 5.</code> And half your data goes one way, half the other. Both designs have to deal with this, and how they do it is the whole point.",
+      "zh_html": "现在上真正能照出差异的试金石：代码出现分支时会怎样？假设你写了这么一句：<code>如果数值大于 10 就翻倍，否则加 5。</code>恰好一半数据走左边，一半数据走右边。两套架构都得硬着头皮处理这件事，而它们各自的处理方式正是全部关键所在。"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>SIMD handles it with <strong class=\"hl-pink\">manual masking</strong>.</strong> The hardware checks all 16 packed values at once and builds a bitmask—a row of 1s and 0s marking which lane passed the test. Then it runs the doubling across everything but only keeps the results in lanes marked 1. Then it runs the add-5 across everything but only keeps the results in lanes marked 0. It does both operations and uses the mask to throw away the half it doesn't want, lane by lane. It works, but it's rigid, and the programmer often has to spell out this masking by hand. For a complex loop, writing that masking yourself is genuinely painful.",
+      "zh_html": "<strong>SIMD 靠的是<strong class=\"hl-pink\">手动掩码（Manual Masking）</strong>。</strong>硬件一次性检查全部 16 个打包在一起的数值，生成一串位掩码——一排 1 和 0，用来标出哪条通道满足条件。接着它对所有通道都做一遍翻倍，但只保留掩码为 1 的通道结果；再对所有通道都做一遍加 5，只保留掩码为 0 的通道结果。两条分支它都算了一遍，再靠掩码逐通道扔掉不需要的那一半。这套办法确实管用，但极其僵硬，程序员往往得亲手把这些掩码逻辑写出来。碰上复杂的循环，自己手搓掩码简直是一种折磨。"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>SIMT handles the same branch with <strong class=\"hl-blue\">hardware serialization</strong>.</strong> The warp activates the 16 threads that took the <code>if</code> path, disables the other 16, and runs the first path. Then it flips, disabling the first 16 and enabling the second 16 to run the <code>else</code> path. Half the workers sit idle during each phase, so the warp runs at half efficiency. This is the <strong class=\"hl-yellow\">divergence penalty</strong>.",
+      "zh_html": "<strong>SIMT 处理同一个分支靠的是<strong class=\"hl-blue\">硬件串行化</strong>。</strong>Warp 先激活走 <code>if</code> 分支的那 16 个线程，屏蔽掉另外 16 个，跑完第一条路径；然后再翻转过来，屏蔽前 16 个、启用后 16 个，跑完 <code>else</code> 分支。两个阶段里每次都有一半工人坐着空转，Warp 效率直接跌到一半——这就是<strong class=\"hl-yellow\">发散惩罚</strong>。"
+    },
+    {
+      "id": "block_20",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Real Upgrade: Flexibility</span>",
+      "zh_html": "<span class=\"hl-green\">真正的升级：灵活性</span>"
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So here's the sharp interview question that follows. If both of them end up running the two branches one after the other anyway, why is SIMT called a better, newer model? What's the actual win?",
+      "zh_html": "紧接着就有一道极其犀利的面试题：既然两边到头来都得把两条分支先后各跑一遍，凭什么说 SIMT 是更先进、更好用的模型？它到底赢在哪里？"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The answer isn't speed, it's <strong class=\"hl-yellow\">who does the hard work</strong>.",
+      "zh_html": "<span class=\"arrow\">↳</span> 答案根本不是速度，而是<strong class=\"hl-yellow\">脏活累活到底由谁来干</strong>。"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "In SIMD, the programmer has to manually pack the vectors, build the masks, and shuffle the lanes themselves. The model is rigid and the code gets ugly fast.",
+      "zh_html": "在 SIMD 里，程序员得亲手把数据塞进向量、构造位掩码、来回倒腾通道。模型非常死板，代码很快就会写得丑陋不堪。"
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "In SIMT, the hardware gives you the <strong class=\"hl-blue\">illusion that every thread is independent</strong>. You write plain, normal-looking code with an ordinary <code>if/else</code>, and the hardware quietly handles the masking and the serialization behind your back. SIMT takes the painful bookkeeping off the programmer and buries it in silicon. That's the real upgrade: <strong class=\"hl-green\">flexibility</strong>, not raw throughput.",
+      "zh_html": "而在 SIMT 里，硬件为你营造出了一种<strong class=\"hl-blue\">“每个线程都彼此独立”的错觉</strong>。你只管像平时一样写清清爽爽的普通代码、放心用普通的 <code>if/else</code>，硬件会在幕后悄无声息地帮你包揽所有掩码与串行化调度。SIMT 把最折磨人的繁琐记账从程序员肩上卸下来，直接埋进了硅片电路里。这才是它真正的升级：<strong class=\"hl-green\">编程灵活性</strong>，而非单纯的峰值吞吐量。"
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A few other differences fall out of this same split:",
+      "zh_html": "顺着这同一道分水岭，还衍生出另外几项核心差异："
+    },
+    {
+      "id": "block_26",
+      "tag": "li",
+      "classes": [],
+      "src_html": "SIMD uses one extra-wide vector worker with divided lanes, while SIMT uses an array of separate scalar workers.",
+      "zh_html": "SIMD 使用的是一个内部切分出多条通道的超宽向量计算单元，而 SIMT 使用的是一整排彼此独立的标量计算单元阵列。"
+    },
+    {
+      "id": "block_27",
+      "tag": "li",
+      "classes": [],
+      "src_html": "SIMD has no real threads, so the data shares one unified register file, while in SIMT <strong class=\"hl-pink\">every thread owns its own private registers</strong> and a unique id.",
+      "zh_html": "SIMD 没有真正意义上的多线程，数据挤在同一个共享寄存器堆里；而在 SIMT 中，<strong class=\"hl-pink\">每个线程都独占一套私有寄存器</strong>和一个唯一 ID。"
+    },
+    {
+      "id": "block_28",
+      "tag": "li",
+      "classes": [],
+      "src_html": "SIMD wants its data packed tightly and contiguously in memory to load a vector efficiently, while SIMT lets each thread reach for its own address and leans on the hardware to gather those scattered accesses together.",
+      "zh_html": "SIMD 要求数据在内存里紧紧挨着连续排布，才能高效地一次载入一整条向量；而 SIMT 允许每个线程去抓各自独立的地址，再靠硬件把这些分散的访存请求尽量归拢合并。"
+    },
+    {
+      "id": "block_29",
+      "tag": "li",
+      "classes": [],
+      "src_html": "SIMD hides memory delay through the CPU's cache, while SIMT hides it by <strong class=\"hl-yellow\">juggling a massive number of threads</strong>, switching to ready work whenever some threads are stalled waiting on data.",
+      "zh_html": "SIMD 依靠 CPU 的大容量缓存来掩盖内存延迟；而 SIMT 则是靠<strong class=\"hl-yellow\">同时周转海量线程</strong>来隐藏延迟——只要有一批线程卡在等数据上，立刻切去执行已经就绪的其他线程。"
+    },
+    {
+      "id": "block_30",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Both come from the same frugal instinct: decode an instruction once and spread it across many cheap workers to avoid paying for the expensive manager again and again.",
+      "zh_html": "两者都源自同一种精打细算的工程直觉：把指令只译码一次，再分发给大批廉价的计算工人，避免一次又一次地为昂贵的控制单元买单。"
+    },
+    {
+      "id": "block_32",
+      "tag": "p",
+      "classes": [],
+      "src_html": "SIMD spreads it across packed lanes in one wide register and hands the programmer the burden of managing them. SIMT spreads it across many threads with private registers and hides that burden inside the hardware.",
+      "zh_html": "SIMD 把指令摊派到一根宽寄存器的多条打包通道上，把管理通道的负担交给了程序员；SIMT 则把指令摊派到无数个自带私有寄存器的线程上，把这份负担藏进了硬件内部。"
+    },
+    {
+      "id": "block_33",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The CPU chose width and control.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">The GPU chose threads and the illusion of independence.</span>",
+      "zh_html": "CPU 选择了位宽与显式控制。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">GPU 选择了多线程与“彼此独立”的抽象幻觉。</span>"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "25",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SIMD (CPU Approach)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "SIMD（CPU 方案）"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "40",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "1 Thread, 1 Wide Register",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "1 个线程，1 个宽寄存器"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "79",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thread 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "线程 1"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "65",
+        "y": "145",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 1",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "通道 1"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "115",
+        "y": "145",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 2",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "通道 2"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "165",
+        "y": "145",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 3",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "通道 3"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "215",
+        "y": "145",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Lane 4",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "通道 4"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "195",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Manually packed array of data.",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": "手动打包的数据数组。"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "140",
+        "y": "215",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Programmer handles the masking.",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "程序员手动处理掩码。"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "25",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "SIMT (GPU Approach)",
+      "keep_as_is": false,
+      "max_cjk_chars": 11,
+      "zh": "SIMT（GPU 方案）"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "40",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Many Threads, Private Registers",
+      "keep_as_is": false,
+      "max_cjk_chars": 18,
+      "zh": "多线程，私有寄存器"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "79",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Instruction Fetch",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "取指单元"
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "137",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T1",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T1"
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "360",
+        "y": "156",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reg",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "寄存"
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "137",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T2",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T2"
+    },
+    {
+      "id": "svg_0_t_15_s_0",
+      "svg_idx": 0,
+      "text_idx": 15,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "400",
+        "y": "156",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reg",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "寄存"
+    },
+    {
+      "id": "svg_0_t_16_s_0",
+      "svg_idx": 0,
+      "text_idx": 16,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "137",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T3",
+      "keep_as_is": true,
+      "max_cjk_chars": 4,
+      "zh": "T3"
+    },
+    {
+      "id": "svg_0_t_17_s_0",
+      "svg_idx": 0,
+      "text_idx": 17,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "156",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reg",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "寄存"
+    },
+    {
+      "id": "svg_0_t_18_s_0",
+      "svg_idx": 0,
+      "text_idx": 18,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "545",
+        "y": "137",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "T32",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "T32"
+    },
+    {
+      "id": "svg_0_t_19_s_0",
+      "svg_idx": 0,
+      "text_idx": 19,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "545",
+        "y": "156",
+        "font-size": "9",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Reg",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "寄存"
+    },
+    {
+      "id": "svg_0_t_20_s_0",
+      "svg_idx": 0,
+      "text_idx": 20,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "195",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Separate hardware threads.",
+      "keep_as_is": false,
+      "max_cjk_chars": 15,
+      "zh": "独立的硬件线程。"
+    },
+    {
+      "id": "svg_0_t_21_s_0",
+      "svg_idx": 0,
+      "text_idx": 21,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "460",
+        "y": "215",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Hardware automatically handles masking.",
+      "keep_as_is": false,
+      "max_cjk_chars": 23,
+      "zh": "硬件自动处理掩码。"
+    }
+  ]
+}

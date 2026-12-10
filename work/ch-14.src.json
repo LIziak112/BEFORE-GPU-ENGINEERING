@@ -1,0 +1,510 @@
+{
+  "chapter": 14,
+  "rel_path": "putting-it-together/chapter-14.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Putting it Together - Chapter 14: The memory wall & HBM",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 13: CPU-style caches?",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 15: Designing an LLM →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">PUTTING IT TOGETHER — </span>Chapter 14",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The memory wall &amp; HBM</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here's the quiet crisis sitting underneath every AI chip. The compute keeps getting faster, roughly doubling every couple of years, while the memory feeding it barely moves.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "The cores race ahead, the data delivery crawls, and the gap between them keeps widening. That growing gap has a name, the <strong class=\"hl-pink\">memory wall</strong>, and it is the single biggest problem in modern hardware. Understanding why memory can't just keep up with compute, and the strange engineering trick used to dodge it, explains the shape of every AI chip being built right now.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Problem: Fast Compute vs Slow Memory</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with the obvious question. Compute speed keeps climbing, so why can't memory speed climb with it? The answer is that they're limited by two different things.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Compute gets faster because we keep <span class=\"hl-yellow\">shrinking transistors</span>. A smaller transistor switches faster, so packing more, tinier transistors onto a core makes it quicker. That scaling has held for decades.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Memory is bound by something that doesn't shrink the same way. The data has to travel out of the memory chip through physical metal wires, and a wire has a hard ceiling on how much it can carry. You cannot shrink a wire endlessly the way you shrink a transistor, because past a point the path just chokes. Picture a factory with a machine inside that can sew ten thousand garments a second, but the only door into the factory fits two rolls of cloth at a time. It doesn't matter how fast the machine is. The door is the limit, and the machine sits half-idle waiting for material.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There's a second, deeper reason memory itself runs slow, down at the level of how a memory chip stores a bit. Inside, each bit lives in a microscopic capacitor, a tiny bucket of charge. Full bucket is a 1, empty bucket is a 0.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Now here's the trap. When we shrink the memory chip to fit more bits, those buckets get tinier too. A tiny bucket holds very little charge, and that charge <span class=\"hl-pink\">leaks out fast</span>. If you try to read and refill these tiny leaky buckets at very high speed, the chip starts confusing whether a bucket held a 1 or a 0. So to keep the data reliable, you simply cannot push the memory's internal speed past a certain point. The memory is slow from the inside out, by physics, not by laziness.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Escape: High Bandwidth Memory (HBM)</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So you have a machine that won't stop getting faster bolted to a supply line that physically refuses to speed up. And the cruel part is that buying a faster chip makes this worse, not better. Double the core speed and you haven't fixed the supply, you've just doubled how fast the cores starve waiting on it. Faster compute against fixed delivery means more idle silicon, not less.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Now the clever escape. If you can't make memory run faster, you make a huge crowd of it walk together. That's the whole idea behind <strong class=\"hl-green\">High Bandwidth Memory (HBM)</strong>, and it works by changing the physical layout in three ways.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>First, it stacks the memory vertically.</strong> Old memory chips were scattered flat across the board, spread out and far away. High Bandwidth Memory takes those chips and stacks them into a tower, one on top of another, like a building instead of a sprawl. That saves space and shortens distances.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Second, it moves the tower right next to the compute.</strong> Instead of sitting far off on the board with a long road between them, the memory tower is placed on the same base as the GPU, packed in beside it. The distance the data has to travel collapses to almost nothing.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Third, and this is the real trick, it replaces a few long wires with <span class=\"hl-yellow\">thousands of tiny vertical ones</span>.</strong> Ordinary memory talks to the chip through a relatively narrow path. High Bandwidth Memory drills thousands of microscopic vertical channels straight through the stacked silicon, so instead of a thin road you get an absurdly wide one. Each individual wire is still slow, bound by the same physics as before. But when thousands of slow wires carry data side by side, the total flood is enormous. This is the principle in one line: <em>if you can't run faster, walk together in a massive crowd.</em>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The AI Catch: Training vs Inference</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And this is exactly why it matters most for AI, specifically for the moment a model answers you.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "There's a hidden tragedy in how a large language model generates text. To produce each single word, the chip has to pull the model's <strong class=\"hl-pink\">entire set of weights</strong>, an enormous amount of data, from memory into the cores. The math to pick the next word is tiny. The data movement to do it is gigantic.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So generating text is brutally memory-bound, the cores do a sliver of math and then sit waiting on a mountain of data to arrive. Without wide memory, those expensive tensor cores would sit mostly idle, starved, and the model would spit out words painfully slowly. The wide memory is the only reason a model can answer you smoothly instead of stalling on every word.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "Worth separating two AI phases here, because the wall hits them differently. <strong class=\"hl-yellow\">Training</strong> a model is often compute-bound. You feed it huge batches of data at once, the cores grab that data and multiply it an enormous number of times, so they're running flat out and the math is the bottleneck. But <strong class=\"hl-green\">Inference</strong>, the answering phase, is memory-bound, because each new word forces another full sweep of the weights out of memory. The same chip, doing two different jobs, gets choked by two different limits.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The Footnote: Cost and Rigidity</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "One honest footnote, because it explains why this fancy memory isn't in everything. High bandwidth memory is expensive and rigid. Stacking those towers and aligning them onto a shared silicon base beside the GPU is delicate, error-prone manufacturing, and one slip ruins the whole part, which is why it costs several times what ordinary memory does.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And because it's fused to the GPU at the factory, you can't upgrade it later the way you swap sticks of RAM in a normal PC. So it lives where the bandwidth is worth the price, in the AI chips fighting the wall, and not in your laptop.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The memory wall isn't an engineering failure waiting to be fixed, it's a physics limit baked into wires and capacitors that won't scale like transistors do.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Compute will keep sprinting ahead, and memory will keep being the thing that decides whether all that compute actually gets used. The answer wasn't to make memory faster, because we can't. It was to bring it closer, stack it taller, and connect it with thousands of wires at once so a crowd of slow lanes becomes one massive flood.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">The chip didn't beat the wall. It learned to walk around it.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "45",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Traditional Flat RAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "65",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"The Narrow Door\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90",
+        "y": "180",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Fast GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "265",
+        "y": "230",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Flat Layout",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "180",
+        "y": "165",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Narrow Bus",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "270",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Long distance. Low bandwidth.",
+      "keep_as_is": false,
+      "max_cjk_chars": 17,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "175",
+        "y": "285",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU starves for data.",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "45",
+        "font-size": "18",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "High Bandwidth Memory (HBM)",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "65",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"The Vertical Crowd\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "510",
+        "y": "245",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Silicon Base (Interposer)",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "470",
+        "y": "175",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Fast GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "203",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Logic Die",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_12_s_0",
+      "svg_idx": 0,
+      "text_idx": 12,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "560",
+        "y": "120",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "HBM Stack",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_13_s_0",
+      "svg_idx": 0,
+      "text_idx": 13,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "515",
+        "y": "265",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Thousands of vertical wires",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_14_s_0",
+      "svg_idx": 0,
+      "text_idx": 14,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "525",
+        "y": "285",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Zero distance. Massive bandwidth.",
+      "keep_as_is": false,
+      "max_cjk_chars": 19,
+      "zh": ""
+    }
+  ]
+}

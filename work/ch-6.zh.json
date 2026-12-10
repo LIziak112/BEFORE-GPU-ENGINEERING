@@ -1,0 +1,469 @@
+{
+  "chapter": 6,
+  "rel_path": "feeding-the-beast/chapter-6.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Feeding the Beast - Chapter 6: The GPU memory hierarchy",
+    "zh": "喂饱算力巨兽 - 第 6 章：GPU 的内存层次结构"
+  },
+  "nav_prev": {
+    "src": "← Chapter 5: Compute-bound vs. memory-bound",
+    "zh": "← 第 5 章：算力受限 vs. 访存受限"
+  },
+  "nav_next": {
+    "src": "Chapter 7: What problem do warps solve? →",
+    "zh": "第 7 章：Warp 究竟解决了什么问题？ →"
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">FEEDING THE BEAST — </span>Chapter 6",
+    "zh_html": "<span class=\"title-prefix\">喂饱算力巨兽 — </span>第 6 章"
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">The GPU memory hierarchy</span>",
+      "zh_html": "<span class=\"hl-yellow\">GPU 的内存层次结构</span>"
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": "*从第一性原理出发推导*"
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU core can do math faster than almost anything humans have built. But it can only work on data that is physically close to it. The further data sits from the core, the longer the core waits. So chips solve this with a <strong class=\"hl-green\">staircase of memory</strong>: fastest and smallest at the top, slowest and biggest at the bottom. Understanding that staircase is <strong class=\"hl-yellow\">why some code flies and some code crawls</strong>.",
+      "zh_html": "GPU 核心的运算速度几乎冠绝人类造过的一切机器，但它只能处理物理位置紧挨着自己的数据。数据离核心越远，核心干等的时间就越长。为此，芯片用一座<strong class=\"hl-green\">内存阶梯</strong>来破局：顶端最快但容量最小，底端最慢但容量最大。吃透这座阶梯，你就明白了<strong class=\"hl-yellow\">为什么有的代码快如闪电，有的代码却慢如蜗牛</strong>。"
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Think of a bank cashier. <strong class=\"hl-blue\">The cashier's hands and brain are the core</strong>, and the <strong class=\"hl-pink\">cash is the data</strong>. Where that cash is kept, and how far the cashier has to walk to reach it, is the entire story.",
+      "zh_html": "<span class=\"arrow\">↳</span> 把它想象成银行柜台的出纳员：<strong class=\"hl-blue\">出纳员的双手与大脑就是核心</strong>，<strong class=\"hl-pink\">钞票就是数据</strong>。钞票放在哪儿、出纳员要走多远才能拿到，这就是全部的故事。"
+    },
+    {
+      "id": "block_4",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*slope = registers (bytes), flat roof = global vram (gigabytes)*",
+      "zh_html": "*顶端 = 寄存器（字节级），底端 = 全局 VRAM（GB 级）*"
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Registers: The Cash in Hand</span>",
+      "zh_html": "<span class=\"hl-yellow\">寄存器：握在手里的现金</span>"
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "At the very top of the staircase sit the <strong class=\"hl-yellow\">registers</strong>. This is the cash literally in the cashier's hand right now, the note being counted out to the customer this exact second. It is the <span class=\"hl-blue\">fastest memory that exists</span> on the chip, but it is tiny, holding only a few values at a time.",
+      "zh_html": "站在阶梯最顶端的是<strong class=\"hl-yellow\">寄存器</strong>。它就好比此刻正攥在出纳员手心里的钞票——这一秒就能直接点给顾客。它是整块芯片上<span class=\"hl-blue\">速度最快的存储</span>，但容量极小，一次只能装下寥寥几个数值。"
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "When you write a normal variable in code, like setting x to 5, that value <span class=\"hl-yellow\">lives in a register</span>. It is instant to reach, but there is almost no room.",
+      "zh_html": "当你在代码里写下一个普通变量（比如令 <code>x = 5</code>），这个值就<span class=\"hl-yellow\">住在寄存器里</span>。它触手可及、瞬时读取，可空间实在捉襟见肘。"
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">L1 Cache: The Counter Drawer</span>",
+      "zh_html": "<span class=\"hl-blue\">L1 缓存：柜台抽屉</span>"
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Just below that is the <strong class=\"hl-blue\">L1 cache</strong> (where the L stands for level). This is the cashier's own drawer right at the counter, the cash they reach for constantly. It is small, measured in kilobytes, but blindingly fast and sitting right inside the core.",
+      "zh_html": "紧接着往下走一级，就是 <strong class=\"hl-blue\">L1 缓存</strong>（L 代表层级 Level）。它就像出纳员柜台正下方的私人抽屉，里面放着随时要伸手拿的常用现金。它的容量不大，按 KB 计算，但速度快到惊人，直接建在核心内部。"
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Data the core keeps touching again and again gets held here so it never has to walk away to fetch it. Picture small items you need every minute kept in your shirt pocket. That is L1.",
+      "zh_html": "核心反复读写的数据会被留在这里，省得每次都要起身去远处取。就像你每分钟都要用到的随身小物，直接揣在衬衫口袋里——这就是 L1。"
+    },
+    {
+      "id": "block_11",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Shared Memory: The Counter Tray</span>",
+      "zh_html": "<span class=\"hl-pink\">共享内存：柜台公用托盘</span>"
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Alongside L1 there is also <strong class=\"hl-pink\">shared memory</strong>, which sits at the same closeness but plays a different role. It is a <span class=\"hl-yellow\">small tray on the counter</span> that the cashier and the cashiers beside them can all dip into. It is how cores sitting near each other swap numbers quickly without going far.",
+      "zh_html": "与 L1 并肩而立的还有<strong class=\"hl-pink\">共享内存</strong>，它离核心同样近，却扮演着不同的角色。它像<span class=\"hl-yellow\">柜台上的一个小公用托盘</span>，这位出纳员和邻座的几位出纳员伸手都能取放。相邻的核心就是靠它就近高速交换数据，用不着跑远路。"
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "In heavy math like matrix multiplication, hundreds of cores running together use this shared tray to hand each other values fast. Without it, that work would crawl.",
+      "zh_html": "在做矩阵乘法这类重度运算时，数百个协同工作的核心全靠这个共享托盘快速递送中间结果。少了它，整个计算立刻慢成龟爬。"
+    },
+    {
+      "id": "block_14",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">L2 Cache: The Manager's Safe</span>",
+      "zh_html": "<span class=\"hl-green\">L2 缓存：经理室保险柜</span>"
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Go one step down and you reach the <strong class=\"hl-green\">L2 cache</strong>. This is bigger, measured in megabytes, but it sits outside the individual core and is <span class=\"hl-blue\">shared by all the cores</span> on the chip.",
+      "zh_html": "再往下迈一级，就是 <strong class=\"hl-green\">L2 缓存</strong>。它大得多，容量以 MB 计，但位于单个核心之外，由整块芯片上的<span class=\"hl-blue\">所有核心共享</span>。"
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Because everyone has to come to this one place, it is a little slower to reach than your own drawer. Picture the bigger items that do not fit in your pocket going into a desk drawer you still reach from your chair. In the bank, this is like one larger safe in the manager's cabin that every cashier walks to when their own drawer runs dry.",
+      "zh_html": "因为大家都要往这同一个地方跑，取用速度自然比自己的抽屉慢一些。好比口袋里塞不下的大件物品，放进伸手勉强够得着的办公桌抽屉里；放在银行里，它就像经理隔间里的那口大保险柜，谁自己抽屉里的现金见底了，就走过去补一趟。"
+    },
+    {
+      "id": "block_17",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">Global Memory: The Underground Vault</span>",
+      "zh_html": "<span class=\"hl-blue\">全局内存：地下金库</span>"
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "At the very bottom is <strong class=\"hl-blue\">global memory</strong>, the VRAM. This is the <span class=\"hl-pink\">bank's main vault underground</span>, holding everything. It is enormous, holding the entire dataset, but reaching it is slow.",
+      "zh_html": "阶梯最底端是<strong class=\"hl-blue\">全局内存</strong>，也就是显存（VRAM）。它是<span class=\"hl-pink\">银行的地下主金库</span>，装得下所有家当。它容量惊人，整个数据集都存放在这儿，但跑一趟实在太慢。"
+    },
+    {
+      "id": "block_19",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The cashier has to get up, walk down, clear security, and wait. This long walk down to the vault is the <strong class=\"hl-yellow\">memory wall from the ground up</strong>. All the data is here, but pulling from here makes the core wait the longest.",
+      "zh_html": "出纳员得起身、下楼、过安检再排队等候。这段漫长的地下金库之行，正是<strong class=\"hl-yellow\">从底层物理长出来的内存墙</strong>。所有数据都在这儿，但每次从这里拉数据，核心都要熬过最漫长的等待。"
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [
+        "hl-yellow"
+      ],
+      "src_html": "Registers (Bytes) → L1 &amp; Shared (KBs) → L2 (MBs) → Global VRAM (GBs)",
+      "zh_html": "寄存器（字节级） → L1 与共享内存（KB 级） → L2（MB 级） → 全局 VRAM（GB 级）"
+    },
+    {
+      "id": "block_21",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": "↳ 本章核心结论"
+    },
+    {
+      "id": "block_22",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now here is what fast code actually means: a <span class=\"hl-pink\">foolish cashier runs down to the vault for every customer</span>, and the line stretches out the door. A <span class=\"hl-green\">smart cashier walks down once... stuffs it into the drawer</span> and the counter tray, and serves everyone instantly from arm's reach.",
+      "zh_html": "现在你明白高性能代码究竟长什么样了：<span class=\"hl-pink\">笨出纳每接待一位顾客就跑一趟地下金库</span>，结果柜台前排起长龙；<span class=\"hl-green\">聪明的出纳只下楼跑一趟，把现金塞满抽屉</span>和柜台托盘，之后抬手之间就能秒速服务所有顾客。"
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Fast code is exactly that: <strong class=\"hl-yellow\">keep the heavy data you touch repeatedly up near the core</strong>, in registers and cache, and walk down to global memory as rarely as you possibly can.",
+      "zh_html": "写快代码的精髓正是如此：<strong class=\"hl-yellow\">把需要反复访问的热数据留在离核心最近的地方</strong>（寄存器和缓存里），尽可能少往全局内存跑腿。"
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This is not theory, it is where <span class=\"hl-blue\">real performance comes from</span>:",
+      "zh_html": "这绝非纸上谈兵，<span class=\"hl-blue\">真实世界的性能正是从这里抠出来的</span>："
+    },
+    {
+      "id": "block_25",
+      "tag": "li",
+      "classes": [],
+      "src_html": "When you ask an AI model a question, its full set of weights sits down in global memory because nothing else is big enough, but the few recent lines of your conversation get cycled through the fast caches.",
+      "zh_html": "向 AI 模型提问时，全套模型权重因为体积太庞大，只能待在全局内存里；但你最近几轮对话的上下文会被循环放进高速缓存里加速处理。"
+    },
+    {
+      "id": "block_26",
+      "tag": "li",
+      "classes": [],
+      "src_html": "In a modern game, textures are parked in global memory while the lighting on the pixels stays in cache, and the exact angle of a moving object gets computed right there in registers.",
+      "zh_html": "在现代游戏中，庞大的贴图资产停放在全局内存里，像素光照数据留在缓存里，而运动物体的精确角度则直接在寄存器里就地算出。"
+    },
+    {
+      "id": "block_27",
+      "tag": "li",
+      "classes": [],
+      "src_html": "In video editing, a chunk of footage is lifted up into cache so scrubbing and color grading stay smooth instead of stuttering against the slow vault.",
+      "zh_html": "在视频剪辑中，当前片段的素材会被提前搬进缓存，这样拖动时间轴和调色才能丝滑流畅，而不必每次都去撞缓慢的金库而卡顿。"
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And a programmer steers this on purpose. In CUDA, marking something as shared tells the chip to place that data in the fast shared tray so nearby cores can hammer it together. A plain variable drops straight into a register.",
+      "zh_html": "而程序员可以主动操控这一切。在 CUDA 中，把变量标记为 <code>__shared__</code>，就是在明确指示芯片把数据放进高速共享托盘，让相邻核心一起猛算；而普通局部变量则会直接落进寄存器。"
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The entire craft of writing fast GPU code comes down to one obsession: <strong class=\"hl-green\">dragging the data that gets reused out of the slow vault</strong> and pinning it near the core before the work starts.",
+      "zh_html": "编写高性能 GPU 代码的全部手艺，归根结底就凝结成一种执念：<strong class=\"hl-green\">在计算开始前，把会被反复复用的数据从缓慢的金库里拽出来</strong>，牢牢钉在核心触手可及的地方。"
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The core was never the slow part... <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">the distance to the data is</strong>. Arrange your data so the workers rarely walk.</span>",
+      "zh_html": "拖后腿的从来不是核心……<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">而是通往数据的距离</strong>。排布好你的数据，让工人尽量少跑腿。</span>"
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "45",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Registers",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "寄存器"
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "56",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Bytes)",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": "（字节）"
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "240",
+        "y": "95",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "L1 / Shared",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "L1 / 共享"
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "240",
+        "y": "106",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Kilobytes)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（KB 级）"
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "320",
+        "y": "145",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "L2 Cache",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": "L2 缓存"
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "320",
+        "y": "156",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Megabytes)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（MB 级）"
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "410",
+        "y": "195",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Global VRAM",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "全局 VRAM"
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "410",
+        "y": "206",
+        "font-size": "10",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Gigabytes)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": "（GB 级）"
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "-140",
+        "y": "60",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Speed (Faster)",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": "速度（更快）"
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "-130",
+        "y": "525",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Capacity (Bigger)",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": "容量（更大）"
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "260",
+        "y": "32",
+        "font-size": "12"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"cash in cashier's hand\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 14,
+      "zh": "“出纳手里的现金”"
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "260",
+        "y": "250",
+        "font-size": "12"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"the bank vault underground\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": "“银行地下金库”"
+    }
+  ]
+}

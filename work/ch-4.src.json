@@ -1,0 +1,521 @@
+{
+  "chapter": 4,
+  "rel_path": "feeding-the-beast/chapter-4.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Feeding the Beast - Chapter 4: Why GPUs care so much about memory bandwidth",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 3: Parallelizable",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 5: Compute-bound vs. memory-bound →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">FEEDING THE BEAST — </span>Chapter 4",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why GPUs care so much about memory bandwidth</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU core does math blindingly fast. Billions of operations a second. But most of the time it isn't doing math at all. It is sitting <strong class=\"hl-yellow\">idle</strong>, waiting for data to show up. That one fact, more than core count, more than FLOPS, decides how fast a chip actually runs.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It is easy to say thousands of cores run at once. But they don't, not really, not unless something keeps feeding them. That something is <strong class=\"hl-green\">bandwidth</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> So the real story isn't the cores. It's what feeds them. Let's build it from the bottom.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">First, why does a core starve?</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "It's a speed gap, and the numbers are brutal. A GPU core finishes one piece of math in roughly <span class=\"text-blue bold\">1 unit of time</span>, but fetching fresh data from main memory takes closer to <span class=\"text-red bold\">100 or 200 units</span>. The data lives on the far side of the chip, and getting it across takes forever in core-time. So the worker finishes, looks up, and there is nothing in his hands. He sits. That gap between a fast core and slow memory has a name: <strong class=\"hl-yellow\">the memory wall</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "And this isn't bad engineering, it's physics. Inside the chip, data travels through microscopic wires. The math inside a core happens at basically the speed of electricity, but pushing data through those thin wires has a <strong class=\"hl-pink\">hard physical ceiling</strong>. Only so much can flow through at once, and you can't just wish more through. That is the wall, and it is built into the silicon.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Scaling it up</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now multiply that by scale. A CPU has a few cores, so its modest appetite is easy to feed. A GPU has thousands of cores, all screaming for data at the exact same instant, all shouting <span class=\"text-blue bold\">\"give me numbers, give me numbers.\"</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "p",
+      "classes": [],
+      "src_html": "If the pipe feeding them is narrow, a handful get fed and the other thousands starve. The more cores you add, the worse the starvation gets unless the pipe grows with them. Raw core count without bandwidth is just a <strong class=\"hl-yellow\">factory full of idle workers</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">So what's the fix? You widen the road.</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Ordinary RAM feeds data through a narrow pipe, which is fine for a CPU but useless for thousands of hungry cores. So GPUs use special memory built for width, specifically <strong class=\"hl-blue\">HBM</strong> or <strong class=\"hl-pink\">GDDR</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Think of it as swapping a garden hose for a <strong class=\"hl-green\">firehose</strong>. Now data arrives in a flood, the workers always have something in their hands, and they actually feast instead of starve.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That flood of supply is what bandwidth really means: not how fast one delivery is, but how much total data arrives per second.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The second trick: Latency Hiding</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There is a clever second trick stacked on top: <strong class=\"hl-yellow\">latency hiding</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Fetching a specific piece of data still takes a long time. But a GPU core doesn't fold its arms and wait for it. The moment its data is delayed, it <strong class=\"hl-yellow\">grabs a different ready piece of work</strong> and starts on that instead. By the time the slow data finally lands, the core has already done useful work on something else, meaning the delay got <strong class=\"hl-green\">hidden behind other work</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> The catch is that this only works if the wide pipe keeps a steady flood of fresh work arriving. Starve the pipe and there is nothing to switch to, and latency hiding dies.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">Which chip do you actually need?</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Every workload is bottlenecked by one of two things, and they want opposite hardware:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<span class=\"text-blue bold\">Memory-bound:</span> The math is easy but the data is enormous. Imagine <strong class=\"hl-blue\">copying a massive database</strong> of user profiles. There is no calculation, just endless hauling of files from memory to the processor. Here, faster compute cores buy you nothing because the math unit was never the problem. The connection road was. You need more bandwidth. Throwing FLOPS at this is wasted money.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<span class=\"text-red bold\">Compute-bound:</span> The data is tiny but the math is brutal. Imagine <strong class=\"hl-pink\">decrypting a password</strong>. The input is just a single 8-character string, but you have to run it through millions of complex mathematical equations. Here, widening the memory highway does nothing because there is barely any data to move. You need faster processors and more raw compute. Throwing bandwidth at this is wasted money.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This is why \"which GPU is best\" has no single answer. A job hauling oceans of data wants <strong class=\"hl-yellow\">HBM-class bandwidth</strong>. A job grinding heavy math on little data wants <strong class=\"hl-green\">raw compute power</strong>. You match the hardware to the bottleneck, not to the spec sheet.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*gddr: separate memory chips on a board with narrow bus traces. hbm: vertically stacked memory dies connected by a huge highway.*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">GDDR vs. HBM: Speed vs. Width</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Which brings up the next question: GPUs use HBM or GDDR, so what is the actual difference? They are both the GPU's memory, but they bet on opposite things. One bets on speed, the other on width.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>GDDR is the <span class=\"hl-blue\" style=\"padding: 0 4px;\">fast lone delivery boy</span>.</strong> It sits as separate little chips on the board around the main GPU, and it rides a relatively narrow road. But it cycles that road at a very high frequency. It is cheap, widely available, and perfect for gaming, where the data isn't huge but it needs to arrive quickly. One fast rider on a thin street.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong>HBM is the <span class=\"hl-pink\" style=\"padding: 0 4px;\">massive cargo train</span>.</strong> Instead of scattering chips around the board, HBM stacks them vertically, one on top of another like a tower, and parks that tower right next to the GPU core. It runs on an absurdly wide road, thousands of microscopic wires moving data side by side. Any single lane may be slower than GDDR, but the road is so wide it dumps an entire truckload in one pass.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> That is why every serious AI chip (like the H100s and A100s training large models) uses HBM. LLMs need <strong class=\"hl-yellow\">oceans of data moved in bulk</strong> with no traffic jam, and width is the only thing that delivers that.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The cost is that HBM is expensive and hard to manufacture, which is exactly why it lives in data centers and not your gaming PC.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_31",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
+      "src_html": "↳ The cleanest way to feel the difference:",
+      "zh_html": ""
+    },
+    {
+      "id": "block_32",
+      "tag": "p",
+      "classes": [
+        "hl-yellow"
+      ],
+      "src_html": "GDDR = thin pipe at insane pressure. HBM = giant slow firehose.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_33",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_34",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Cores don't make a GPU fast: fed cores do. A GPU core spends most of its life waiting on the memory wall, and the only thing that saves it is a road wide enough to keep the flood coming.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_35",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Before you ever count cores or FLOPS, ask what the work is actually starving for. Drowning in data with simple math wants bandwidth. Tiny data with brutal math wants compute.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_36",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The hardware was never the point... <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">the bottleneck always was.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "28",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GDDR SETUP",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "125",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "narrow connection road",
+      "keep_as_is": false,
+      "max_cjk_chars": 13,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "140",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "thin PCB traces",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "110",
+        "y": "177",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "210",
+        "y": "177",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GDDR",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "160",
+        "y": "228",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "PCB Motherboard",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "28",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "HBM SETUP",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "60",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "ultra-wide bus (1024+ lines)",
+      "keep_as_is": false,
+      "max_cjk_chars": 16,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "485",
+        "y": "82",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "HBM Stack",
+      "keep_as_is": false,
+      "max_cjk_chars": 5,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "491",
+        "y": "142",
+        "font-size": "9"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "TSVs",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "390",
+        "y": "172",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "GPU",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_11_s_0",
+      "svg_idx": 0,
+      "text_idx": 11,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "440",
+        "y": "228",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Silicon Interposer",
+      "keep_as_is": false,
+      "max_cjk_chars": 10,
+      "zh": ""
+    }
+  ]
+}

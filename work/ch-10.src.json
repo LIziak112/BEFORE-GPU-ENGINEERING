@@ -1,0 +1,449 @@
+{
+  "chapter": 10,
+  "rel_path": "inside-the-silicon/chapter-10.html",
+  "svg_count": 1,
+  "head_title": {
+    "src": "Inside the Silicon - Chapter 10: Why occupancy matters",
+    "zh": ""
+  },
+  "nav_prev": {
+    "src": "← Chapter 9: What is SIMT?",
+    "zh": ""
+  },
+  "nav_next": {
+    "src": "Chapter 11: Deep Learning →",
+    "zh": ""
+  },
+  "title_row_span": {
+    "src_html": "<span class=\"title-prefix\">INSIDE THE SILICON — </span>Chapter 10",
+    "zh_html": ""
+  },
+  "body_blocks": [
+    {
+      "id": "block_0",
+      "tag": "h1",
+      "classes": [],
+      "src_html": "<span class=\"hl-yellow\">Why occupancy matters</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_1",
+      "tag": "span",
+      "classes": [
+        "annotation"
+      ],
+      "src_html": "*worked out from first principles*",
+      "zh_html": ""
+    },
+    {
+      "id": "block_2",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There's a number GPU programmers obsess over called <strong class=\"hl-blue\">occupancy</strong>, basically how full the chip is with active work. And the trap almost everyone falls into is thinking more of it is always better. Fill the chip to 100 percent and surely it runs fastest.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_3",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The truth is messier, and getting why is one of the sharper things you can understand about how a GPU actually performs.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_4",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">The Backup Bench: Hiding Latency</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_5",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Start with how a GPU deals with slow memory, because that decision shapes everything else.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_6",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A CPU and a GPU face the same problem: data from memory takes ages to arrive. But they solve it in opposite ways. A CPU tries to <strong class=\"hl-pink\">minimize the wait</strong>. It spends a lot of silicon on big caches so the data is already sitting close by when it's needed.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_7",
+      "tag": "p",
+      "classes": [],
+      "src_html": "A GPU refuses to spend silicon that way. Instead it <strong class=\"hl-yellow\">hides the wait</strong>. When one warp asks memory for data that won't land for hundreds of cycles, the GPU doesn't sit there. It shoves that warp aside and instantly <strong class=\"hl-blue\">swaps in another warp</strong> that has work ready to go. The math units never stop; the GPU just keeps changing which worker is at the bench.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_8",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That's <strong class=\"hl-yellow\">latency hiding</strong>, and it's the whole reason a GPU wants lots of warps loaded up. The spare warps are the backup bench that keeps the chip busy while others wait on data.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_9",
+      "tag": "p",
+      "classes": [
+        "text-blue"
+      ],
+      "src_html": "<span class=\"arrow\">↳</span> Now you can see why high occupancy looks good. More warps loaded means more backup, more ready work to switch to, more chances to hide the waiting. So far the instinct holds.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_10",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-pink\">The Trap of 100% Occupancy</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_11",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Here's where it breaks. Picture a restaurant with one very fast chef. The <strong class=\"hl-blue\">chef is the math unit</strong>, the <strong class=\"hl-green\">customers waiting to order are the warps</strong>, and the <strong class=\"hl-pink\">supplier bringing potatoes from the market is memory</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_12",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Now fill the place completely, every seat taken, <strong class=\"hl-yellow\">100 percent occupancy</strong>. Looks perfect, tons of backup. But the market is out of potatoes. The first customer says \"I want a burger but we have to wait for potatoes.\" Fine, the chef moves to the next customer, who says the same thing. And the next. Every single customer is waiting on the exact same delivery.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_13",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The chef has a hundred people in the room and not one of them can be served, because they all need the one thing that hasn't arrived.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_14",
+      "tag": "p",
+      "classes": [],
+      "src_html": "That's a GPU stalled on memory. When every warp on the bench is waiting on the same slow memory, the scheduler has nobody to switch to. There is no ready work anywhere. So the math unit sits idle even at 100 percent occupancy. The chip was full, and full bought you nothing.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_15",
+      "tag": "p",
+      "classes": [],
+      "src_html": "<strong class=\"hl-pink\">Occupancy was never the goal.</strong> It was only ever a tool to hide latency, and here there's no latency left to hide, just a universal wait.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_16",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-blue\">The Fix: Do More with Less</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_17",
+      "tag": "p",
+      "classes": [],
+      "src_html": "So what actually fixes it? You flip the usual advice and do less, per a strange logic.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_18",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Instead of a thousand threads each fetching one number, you use far fewer threads, say a quarter as many, and have <strong class=\"hl-yellow\">each one fetch four numbers at once</strong> and work on all of them. Occupancy drops, maybe to 25 percent, which sounds like a downgrade. But two good things happen.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_19",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>First, the traffic to memory drops.</strong> A thousand separate little requests jamming the memory controller becomes a few hundred bigger ones, so the bus is less congested and data comes back sooner.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_20",
+      "tag": "li",
+      "classes": [],
+      "src_html": "<strong>Second, each thread now has independent work to chew on.</strong> While the first of its four numbers is still in transit from memory, the thread can already be doing math on instructions queued for the others. It keeps its own pipeline busy instead of just waiting.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_21",
+      "tag": "p",
+      "classes": [],
+      "src_html": "This is <strong class=\"hl-blue\">instruction-level parallelism</strong>, and it means a thread hides latency inside itself rather than relying on the scheduler to find another warp. So lower occupancy, but higher actual performance, because the work got denser.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_22",
+      "tag": "h2",
+      "classes": [],
+      "src_html": "<span class=\"hl-green\">Hardware Limits: Registers &amp; Shared Memory</span>",
+      "zh_html": ""
+    },
+    {
+      "id": "block_23",
+      "tag": "p",
+      "classes": [],
+      "src_html": "There's a second reason occupancy isn't something you simply crank to the max. You don't fully control it; the hardware does, based on resources.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_24",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Each Streaming Multiprocessor (SM) has a <strong class=\"hl-yellow\">fixed pool of registers</strong> and a <strong class=\"hl-pink\">fixed amount of fast on-chip shared memory</strong>, and the threads have to split those pools.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_25",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Take registers. Say an SM has a fixed budget of them. If each thread uses few registers, loads of threads fit and occupancy is high. But the moment your code gets complex and each thread needs more variables, each thread eats more registers, and suddenly <strong class=\"hl-red bold\">only half as many threads fit on the SM</strong>. The rest wait in line. Your occupancy just got cut in half, not by choice but because you ran out of register space.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_26",
+      "tag": "p",
+      "classes": [],
+      "src_html": "The same trap exists with shared memory. If a block reserves a big chunk of the on-chip scratchpad, then even if registers are free, no new block can move onto the SM because there's simply no room left. You ran out of space, so occupancy fell.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_27",
+      "tag": "h2",
+      "classes": [
+        "text-red"
+      ],
+      "src_html": "↳ The General Takeaway",
+      "zh_html": ""
+    },
+    {
+      "id": "block_28",
+      "tag": "p",
+      "classes": [],
+      "src_html": "Occupancy is a safety net for hiding memory delay, <strong class=\"hl-pink\">not a score to maximize</strong>.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_29",
+      "tag": "p",
+      "classes": [],
+      "src_html": "If your work is badly memory-bound and every warp is stuck waiting on the same data, stuffing the chip to 100 percent does nothing, because a full bench of tired players is still a bench with nobody who can play. Sometimes the smarter move is to lower occupancy on purpose, give each thread more independent work so it hides latency on its own, and ease the pressure on memory at the same time.",
+      "zh_html": ""
+    },
+    {
+      "id": "block_30",
+      "tag": "p",
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
+      "src_html": "The real skill isn't chasing a percentage...<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">it's understanding what the chip is waiting for and arranging the work so it almost never has to wait at all.</span>",
+      "zh_html": ""
+    }
+  ],
+  "svg_slots": [
+    {
+      "id": "svg_0_t_0_s_0",
+      "svg_idx": 0,
+      "text_idx": 0,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90",
+        "y": "115",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Chef",
+      "keep_as_is": false,
+      "max_cjk_chars": 4,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_1_s_0",
+      "svg_idx": 0,
+      "text_idx": 1,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "90",
+        "y": "135",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Math Unit)",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_2_s_0",
+      "svg_idx": 0,
+      "text_idx": 2,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "55",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "100% Occupied Tables",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_3_s_0",
+      "svg_idx": 0,
+      "text_idx": 3,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "84",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting for potatoes",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_4_s_0",
+      "svg_idx": 0,
+      "text_idx": 4,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "114",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting for potatoes",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_5_s_0",
+      "svg_idx": 0,
+      "text_idx": 5,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "144",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting for potatoes",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_6_s_0",
+      "svg_idx": 0,
+      "text_idx": 6,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "250",
+        "y": "174",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Waiting for potatoes",
+      "keep_as_is": false,
+      "max_cjk_chars": 12,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_7_s_0",
+      "svg_idx": 0,
+      "text_idx": 7,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "385",
+        "y": "112",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "Late Delivery",
+      "keep_as_is": false,
+      "max_cjk_chars": 8,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_8_s_0",
+      "svg_idx": 0,
+      "text_idx": 8,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "505",
+        "y": "115",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "The Market",
+      "keep_as_is": false,
+      "max_cjk_chars": 6,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_9_s_0",
+      "svg_idx": 0,
+      "text_idx": 9,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "505",
+        "y": "135",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "(Global Memory)",
+      "keep_as_is": false,
+      "max_cjk_chars": 9,
+      "zh": ""
+    },
+    {
+      "id": "svg_0_t_10_s_0",
+      "svg_idx": 0,
+      "text_idx": 10,
+      "seg_idx": 0,
+      "attrs": {
+        "x": "300",
+        "y": "240",
+        "font-size": "15",
+        "text-anchor": "middle"
+      },
+      "lead_ws": "",
+      "trail_ws": "",
+      "src": "\"100% occupancy buys you nothing if everyone is stuck.\"",
+      "keep_as_is": false,
+      "max_cjk_chars": 32,
+      "zh": ""
+    }
+  ]
+}
