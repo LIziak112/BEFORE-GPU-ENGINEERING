@@ -47,7 +47,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The obvious way to run a big job on the GPU is three steps in a row. Copy the data over, run the work, copy the results back. It works, and it wastes most of your machine. Because while the data is copying in, the compute cores sit idle. While the cores compute, the copy machinery sit idle. While the results copy out, everything else sits idle. You paid for all these parts and you use them one at a time, taking turns, like a factory where only one station is ever running. The fix is to stop thinking in steps and start thinking like an assembly line, and understanding how that works reveals a surprising limit hiding underneath the word <strong class=\"hl-pink\">asynchronous</strong>.",
-      "zh_html": "在 GPU 上跑一项大任务，最直觉的写法就是按顺序走完三步：把数据拷进去、跑计算、把结果拷出来。这么写确实能跑通，却把整台机器的大半算力白白荒废了。因为数据往里拷的时候，计算核心在干等；核心埋头计算的时候，拷贝引擎在闲逛；结果往外拷的时候，其余部件又全员停工。你花大钱买下了整套硬件，却只让它们轮流上岗，活像一座每次只开一个工位的工厂。破局的方法，是放弃“按部就班”的思维，改用工厂流水线来组织任务——而一旦拆解它的运转机制，你还会看到藏在<strong class=\"hl-pink\">异步（asynchronous）</strong>一词背后的一道意外上限。"
+      "zh_html": "在 GPU 上跑一项大任务，最直觉的写法就是按顺序走完三步：把数据拷进去、跑计算、把结果拷出来。这么写确实能跑通，却把整台机器的大半算力白白荒废了。因为数据往里拷的时候，计算核心在干等；核心埋头计算的时候，拷贝引擎在闲逛；结果往外拷的时候，其余部件又全员停工。你花大钱买下了整套硬件，却只让它们轮流上岗，活像一座每次只开一个工位的工厂。破局的方法，是放弃“按部就班”的思维，改用工厂流水线来组织任务——而一旦拆解它的运转机制，你还会看到藏在<strong class=\"hl-pink\">异步（Asynchronous）</strong>一词背后的一道意外上限。"
     },
     {
       "id": "block_4",
@@ -119,7 +119,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Second, the copy engine can only run truly independently if the CPU's memory is locked in place. Normally the operating system is free to quietly relocate your data in memory whenever it likes. But the copy engine reaches directly into CPU memory on its own, without the CPU's help, and if the data moved out from under it, that would break. So for the async copy to work, you have to <strong class=\"hl-pink\">pin the memory</strong>, telling the system to lock this data at a fixed spot and never move it. Only then can the copy engine pull from it directly and independently while the CPU goes off doing other things. Without pinning, the copy quietly falls back to the slow, blocking behavior and your overlap silently disappears.",
-      "zh_html": "第二个陷阱在于内存位置：拷贝引擎（DMA）只有在 CPU 内存被锁死在原地时，才能真正独立工作。正常情况下，操作系统随时可以把你程序在内存里的数据悄悄搬到别的物理页去。但 GPU 的拷贝引擎是不经 CPU 过手、直接伸进主机内存拉数据的——要是拉到一半数据被操作系统挪走了，就会当场出事。因此，要让异步拷贝生效，你必须<strong class=\"hl-pink\">锁定这块内存（Pin，即锁页内存）</strong>，明确告诉操作系统把这块数据钉死在固定物理地址上，绝不许搬动。唯有如此，拷贝引擎才能在 CPU 忙别的活时，独立、直接地完成数据搬运。不锁页，拷贝就会悄悄退化成缓慢的阻塞模式，你苦心搭好的流水线重叠也会在无声无息中彻底消失。"
+      "zh_html": "第二个陷阱在于内存位置：拷贝引擎（DMA）只有在主机内存锁死在原地时，才能真正独立工作。默认情况下，操作系统随时可以把虚拟内存里的数据悄悄换出或搬到别的物理页去。但 GPU 的拷贝引擎是不经 CPU 过手、直接伸进主机物理内存拉数据的——要是拉到一半数据让操作系统挪了窝，就会当场出事。因此，要让异步拷贝生效，你必须<strong class=\"hl-pink\">锁定这块内存（Pin，即锁页内存）</strong>，明确告诉操作系统把这块数据钉死在固定物理地址上，绝不许搬动。唯有如此，拷贝引擎才能在 CPU 忙别的活时，独立、直接地完成数据搬运。不锁页，拷贝就会悄悄退化成缓慢的阻塞模式，你苦心搭好的流水线重叠也会在无声无息中彻底消失。"
     },
     {
       "id": "block_14",
@@ -327,7 +327,7 @@
       "src": "next chunk...",
       "keep_as_is": false,
       "max_cjk_chars": 8,
-      "zh": "下一块..."
+      "zh": "下一块……"
     },
     {
       "id": "svg_0_t_10_s_0",
@@ -1389,7 +1389,7 @@
       "src": "≈ max(T1, T2, T3)   —   up to ~3x speedup.",
       "keep_as_is": false,
       "max_cjk_chars": 24,
-      "zh": "≈ max(T1, T2, T3) — 逼近 3x 加速。"
+      "zh": "≈ max(T1, T2, T3) —— 逼近 3× 加速。"
     },
     {
       "id": "svg_3_t_0_s_0",
@@ -2379,7 +2379,7 @@
       "src": "Stream 0:",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "流 0:"
+      "zh": "流 0："
     },
     {
       "id": "svg_5_t_13_s_0",
@@ -2451,7 +2451,7 @@
       "src": "Stream 1:",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "流 1:"
+      "zh": "流 1："
     },
     {
       "id": "svg_5_t_17_s_0",
@@ -2523,7 +2523,7 @@
       "src": "Stream 2:",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "流 2:"
+      "zh": "流 2："
     },
     {
       "id": "svg_5_t_21_s_0",

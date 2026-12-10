@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Your GPU is rated for a staggering number of operations per second. You run a large language model on it to generate text, and the compute units sit almost completely idle, busy maybe a tenth of the time. The expensive part of the chip you paid a fortune for is <strong class=\"hl-red\">dark, unused, starved.</strong>",
-      "zh_html": "你的 GPU 标称每秒能完成天文数字般的运算。可一旦在上面跑起大语言模型生成文本，计算单元几乎全程都在发呆，真正干活的时间恐怕还不到十分之一。你花大价钱买来的芯片核心算力部分，正处于<strong class=\"hl-red\">暗淡、闲置、挨饿的状态。</strong>"
+      "zh_html": "你的 GPU 标称每秒能完成天文数字般的运算。可一旦在上面跑起大语言模型生成文本，计算单元几乎全程都在发呆，真正干活的时间恐怕还不到十分之一。芯片上你花重金买下的核心算力区域，<strong class=\"hl-red\">大片沉寂、闲置、断粮挨饿。</strong>"
     },
     {
       "id": "block_3",
@@ -126,7 +126,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "It is limited by how many physical wires you can pack to carry data, by how fast you can push signals down them without corruption, by the heat and power all that movement generates. Compute grows by clever tricks like packing more math units and using lower-precision numbers, which sidestep those walls. Bandwidth has no such escape. It is fighting physics directly, and physics is not negotiating. So the imbalance is structural, baked into what is physically possible, not a temporary engineering lag.",
-      "zh_html": "带宽受限于你能塞进多少根物理导线来传数据、信号在不失真的前提下能跑多快，以及海量数据搬运带来的发热与功耗。算力可以靠多塞算术单元、改用低精度数值等巧办法绕过这些壁垒；带宽却无处可逃，它是在和物理定律正面硬刚，而物理定律从不讨价还价。因此，这种失衡是结构性的、刻在物理极限里的，绝非暂时的工程滞后。"
+      "zh_html": "带宽受限于你能塞进多少根物理导线来传数据、信号在不失真的前提下能跑多快，以及海量数据搬运带来的发热与功耗。算力可以靠多塞算术单元、改用低精度数值等巧办法绕过这些壁垒；带宽却无处可逃，它是在与物理定律正面交锋，而物理定律从不讨价还价。因此，这种失衡是结构性的、刻在物理极限里的，绝非暂时的工程滞后。"
     },
     {
       "id": "block_15",
@@ -147,7 +147,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Picture that. Billions of values, hauled from memory across that limited bandwidth, just to produce one word, then hauled again for the next word, and again. The math done on each value is tiny, a quick multiply. So this is the extreme memory-bound case, almost no math per byte, and the cores spend nearly all their time waiting for the flood of parameters to arrive. You bought a machine that can do enormous math, and you are using it as an <strong class=\"hl-red\">expensive device for reading memory one word at a time.</strong>",
-      "zh_html": "想象那个画面：数十亿个参数，挤过有限的内存带宽从显存里搬出来，仅仅为了吐出一个词；紧接着为了下一个词再搬一遍，周而复始。落到每个参数上的运算轻如鸿毛，不过是一次简单的乘法。这是最极端的访存受限场景——每字节几乎没什么算术，核心绝大部分时间都在干等参数洪流淌过来。你买了一台算力惊人的超级计算机，结果却把它当成了一台<strong class=\"hl-red\">每次只读出一个词的昂贵读卡器。</strong>"
+      "zh_html": "想象那个画面：数十亿个参数，挤过有限的内存带宽从显存里搬出来，仅仅为了吐出一个词；紧接着为了下一个词再搬一遍，周而复始。落到每个参数上的运算轻如鸿毛，不过是一次简单的乘法。这是最极端的访存受限场景——每字节几乎没什么算术，核心绝大部分时间都在干等参数洪流淌过来。你买了一台算力惊人的计算巨兽，结果却把它用成了一台<strong class=\"hl-red\">每吐一个词就把显存通读一遍的昂贵读数机器。</strong>"
     },
     {
       "id": "block_18",
@@ -189,7 +189,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "First, holding many users' work in progress consumes a lot of memory, and pile on enough and you simply run out, crashing. Second, the <span class=\"hl-yellow\">very first response gets slower</span>, because the machine is now busy chewing through a big batch before it can return anyone's first word. So you are trading one scarce resource, bandwidth, for another, memory capacity, and trading raw speed against responsiveness. There is no free lunch, only a balance you tune.",
-      "zh_html": "第一，同时维持大量用户的中间状态会吃掉海量显存，堆得太多就会直接爆显存崩溃；第二，<span class=\"hl-yellow\">首字响应时间会变慢</span>，因为机器得先啃完一个庞大的批次，才能把第一个词吐给任何人。说到底，你是在拿一种稀缺资源（显存容量）去换另一种稀缺资源（内存带宽），拿单请求响应速度去换整体吞吐量。世上没有免费的午餐，只有需要反复权衡的平衡点。"
+      "zh_html": "第一，同时保留大量用户的在途状态会消耗巨量显存，堆得太多就会直接耗尽显存而崩溃；第二，<span class=\"hl-yellow\">首字响应会变慢</span>，因为机器必须先啃完一整个大批次，才能把第一个词返回给任何一位用户。说到底，你是在用显存容量去换取内存带宽利用率，在整体吞吐速度与单次响应敏捷度之间做权衡。世上没有免费的午餐，只有需要精细调校的平衡点。"
     },
     {
       "id": "block_24",
@@ -250,7 +250,7 @@
         "text-red"
       ],
       "src_html": "It is a memory system with some compute bolted on.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">The scarce resource... is almost never the math.</strong></span><br/>\n            It is how fast you can move the bytes.",
-      "zh_html": "它本质上是一套顺手焊了点算力上去的内存系统。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">稀缺资源……几乎从来不是算术本身。</strong></span><br/>\n            而是你能以多快的速度搬运字节。"
+      "zh_html": "它本质上是一套外挂了些许算力单元的内存系统。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">稀缺资源……几乎从来不是算术本身。</strong></span><br/>\n            而是你能以多快的速度搬运字节。"
     }
   ],
   "svg_slots": []

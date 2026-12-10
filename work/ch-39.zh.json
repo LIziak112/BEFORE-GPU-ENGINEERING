@@ -161,21 +161,21 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now the objection that should be nagging you, because it sounds like it might cheat. If a small dumb model is doing the guessing, aren't you degrading the output? Isn't this a quality shortcut where you get worse words in exchange for speed?",
-      "zh_html": "此刻你心里多半正犯嘀咕，因为这听起来有点像作弊：让一个笨得多的小模型来猜，难道不会拉低输出质量吗？这不就是拿变差的文字去换速度的偷工减料吗？"
+      "zh_html": "此刻你心里多半正犯嘀咕，因为这听起来有点像作弊：让一个笨得多的小模型来猜，难道不会拉低输出质量吗？这不就是牺牲输出质量去换取速度的折中妥协吗？"
     },
     {
       "id": "block_20",
       "tag": "p",
       "classes": [],
       "src_html": "No, and this is the elegant heart of it. The small model never gets the final say on anything. It only proposes. Every single word that survives is one the big model explicitly confirmed it would have chosen itself, and any guess the big model disagrees with is thrown away and replaced with the big model's own choice.",
-      "zh_html": "恰恰相反，这正是整套机制最优雅的核心。小模型对任何输出都没有最终拍板权，它只负责提案。最终留下来的每一个词，都经过大模型亲口确认“这就是我自己会选的词”；凡是大模型不认可的猜测，一律当场作废，直接替换成大模型自己的选择。"
+      "zh_html": "恰恰相反，这正是整套机制最优雅的核心。小模型对任何输出都没有最终拍板权，它只负责提案。最终留下来的每一个词，都经过大模型明确确认“这就是我自己会选的词”；凡是大模型不认可的猜测，一律当场作废，直接替换成大模型自己的选择。"
     },
     {
       "id": "block_21",
       "tag": "p",
       "classes": [],
       "src_html": "So the output is word for word identical to what the big model would have produced alone, just arrived at faster. The little model is only there to guess, the big model is the sole authority on what actually gets written. Speed went up, quality did not move a hair. That's what makes the trick honest rather than a shortcut.",
-      "zh_html": "因此，最终吐出的文本与大模型单枪匹马生成的版本一字不差，只是抵达终点的速度快得多。小模型只管抛砖引玉，大模型握有唯一的终审大权。速度飙升，质量纹丝未动——这就是为什么它是一招堂堂正正的硬核优化，而不是偷工减料的捷径。"
+      "zh_html": "因此，最终输出的文本与大模型独立生成的版本一字不差，只是生成速度大幅跃升。小模型只负责打草稿探路，大模型握有唯一的终审裁决权。速度飙升，质量分毫不损——正因如此，它是一套严丝合缝的无损加速机制，而非牺牲质量的取巧捷径。"
     },
     {
       "id": "block_22",
@@ -219,7 +219,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Speculative decoding exploits this by letting a small fast model guess several words ahead, then having the big model verify all of them in a single pass, accepting the run of correct guesses and fixing the first wrong one. You get multiple words for the price of one expensive step, and because the big model confirms every surviving word, the output is exactly what it would have produced alone.",
-      "zh_html": "投机解码正是抓住这道空隙：先让小而快的草稿模型抢跑猜出后面几个词，再由大模型一趟打包验收，连贯放行猜对的部分并修正第一个错词。你用一趟昂贵访存的代价换回多个词；又因为留下的每个词都经大模型亲口盖章，最终输出与它独立生成的一模一样。"
+      "zh_html": "投机解码正是抓住这道空隙：先让小而快的草稿模型抢跑猜出后面几个词，再由大模型一趟打包验收，连贯放行猜对的部分并修正第一个错词。你用一趟昂贵访存的代价换回多个词；又因为留下的每个词都经大模型逐一核准，最终输出与它独立生成的一模一样。"
     },
     {
       "id": "block_28",

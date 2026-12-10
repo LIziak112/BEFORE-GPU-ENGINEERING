@@ -175,7 +175,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So how do you catch something that refuses to crash and hides when observed? You cannot rely on the usual error check, because that only catches things the hardware physically cannot do, like an illegal instruction. It will happily wave through a race that produced a wrong but valid number, or an out-of-bounds read that landed in some other valid chunk of memory.",
-      "zh_html": "面对一个既拒绝崩溃、又在观测时隐身的幽灵，怎么抓它？靠常规错误检查（如检查 <code>cudaError_t</code>）是指望不上的——它只负责拦截硬件物理上做不到的事，比如非法指令或显存不足。如果一次竞态算出了错但合法的数字，或者一次越界读取刚好落在另一块合法内存里，常规错误检查只会笑眯眯地放行。"
+      "zh_html": "面对一个既拒绝崩溃、又在观测时隐身的幽灵，怎么抓它？靠常规错误检查（如检查 <code>cudaError_t</code>）是指望不上的——它只负责拦截硬件物理上做不到的事，比如非法指令或显存不足。如果一次竞态算出了错但合法的数字，或者一次越界读取刚好落在另一块合法内存里，常规错误检查照样会痛快放行。"
     },
     {
       "id": "block_22",
@@ -205,7 +205,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So the whole picture. On a GPU, a green run proves nothing by itself, because correctness is not the default, it's something you have to actively guarantee against a machine that is fundamentally chaotic. Right answers can come from luck, out-of-bounds reads masquerade as valid data, missing synchronization hides until the timing shifts, and the same code can swing with temperature, with build settings, with the specific card.",
-      "zh_html": "统观全局：在 GPU 上，单次跑绿什么也证明不了，因为正确性从不是默认馈赠，而是你在面对一台本质上混沌的并行机器时必须主动兑现的正确性契约。正确答案可能纯属撞运，越界读取会伪装成合法数据，缺失的同步会一直潜伏到时序变动，而同一份代码还会随着温度、编译选项和显卡型号左右摇摆。"
+      "zh_html": "统观全局：在 GPU 上，单次跑绿什么也证明不了——正确性从不是默认属性，面对一台本质上混沌的并行机器，你必须靠设计主动锁死它。正确答案可能纯属撞运，越界读取会伪装成合法数据，缺失的同步会一直潜伏到时序变动，而同一份代码还会随着温度、编译选项和显卡型号左右摇摆。"
     },
     {
       "id": "block_26",
@@ -332,7 +332,7 @@
       "src": "Run 1",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "第 1 次"
+      "zh": "运行 1"
     },
     {
       "id": "svg_0_t_6_s_0",
@@ -368,7 +368,7 @@
       "src": "Run 2",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "第 2 次"
+      "zh": "运行 2"
     },
     {
       "id": "svg_0_t_8_s_0",
@@ -404,7 +404,7 @@
       "src": "Run N",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "第 N 次"
+      "zh": "运行 N"
     },
     {
       "id": "svg_0_t_10_s_0",
@@ -548,7 +548,7 @@
       "src": "Run 1",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "第 1 次"
+      "zh": "运行 1"
     },
     {
       "id": "svg_0_t_18_s_0",
@@ -584,7 +584,7 @@
       "src": "Run 2",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "第 2 次"
+      "zh": "运行 2"
     },
     {
       "id": "svg_0_t_20_s_0",
@@ -620,7 +620,7 @@
       "src": "Run 3",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "第 3 次"
+      "zh": "运行 3"
     },
     {
       "id": "svg_0_t_22_s_0",
@@ -656,7 +656,7 @@
       "src": "Run N",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "第 N 次"
+      "zh": "运行 N"
     },
     {
       "id": "svg_0_t_24_s_0",
@@ -1574,7 +1574,7 @@
       "src": "slow",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "拖慢性能"
+      "zh": "变慢"
     },
     {
       "id": "svg_1_t_46_s_0",
@@ -2636,7 +2636,7 @@
       "src": "CORRECTNESS IS NOT A ONE-TIME TEST",
       "keep_as_is": false,
       "max_cjk_chars": 20,
-      "zh": "正确性不是一锤子买卖"
+      "zh": "正确性不是一次性测试"
     },
     {
       "id": "svg_4_t_1_s_0",

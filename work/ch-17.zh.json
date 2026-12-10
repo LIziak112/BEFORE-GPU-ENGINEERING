@@ -63,7 +63,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The code inside the mold is the instruction manual for a <em>single thread</em>. Nowhere in that body do you say how many times it runs. The count is decided entirely by the strange syntax outside, the triple angle brackets.",
-      "zh_html": "模具内部写的代码，仅仅是给<em>单个线程</em>看的操作说明书。函数体里只字未提它总共要执行多少次——执行次数完全由外头那对古怪的三尖括号语法决定，是一份网格启动契约。"
+      "zh_html": "模具内部写的代码，仅仅是给<em>单个线程</em>看的操作说明书。函数体里只字未提它总共要执行多少次——执行次数完全由外头那对独特的三尖括号语法决定。"
     },
     {
       "id": "block_6",
@@ -186,7 +186,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Watch what happens when you launch tiny blocks. Say two threads per block. The hardware still reserves a whole warp of 32 lanes for them, runs the fetch and decode for all 32, burns the power for all 32, and then only 2 lanes do any useful work while the other 30 sit switched off.",
-      "zh_html": "看看启动极小线程块会发生什么：假设每个块只配 2 个线程。硬件依然得为它们预留一整个 32 通道的 Warp，照旧为 32 条通道取指、译码、烧电，结果只有 2 条通道在干正事，剩下 30 条通道全程关停干瞪眼。"
+      "zh_html": "看看启动极小线程块会发生什么：假设每个块只配 2 个线程。硬件依然得为它们预留一整个 32 通道的 Warp，照旧为 32 条通道取指、译码、耗电，结果只有 2 条通道执行有效工作，其余 30 条通道全程关闭闲置。"
     },
     {
       "id": "block_23",
@@ -202,14 +202,14 @@
       "tag": "p",
       "classes": [],
       "src_html": "And <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code>, a single thread, is the worst case of all. One slow GPU lane running alone, no neighbors to hide memory delay, every other unit idle, plus the cost of shipping data across to the GPU and back. You took a machine built to run a million things at once and asked it to run one. It loses badly to a single CPU core, which runs at a much higher clock and is actually built for solo work.",
-      "zh_html": "而 <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code>（单线程启动）更是最糟糕的极端情况：一条低频 GPU 通道孤军奋战，身边没有其他线程帮忙隐藏访存延迟，芯片上其余所有单元全部闲置，还得白挨一笔把数据搬进 GPU 再搬回来的传输开销。你把一台为百万并发而造的机器拿来跑单线程任务，自然会被主频高得多、专为单打独斗设计的 CPU 核心按在地上摩擦。"
+      "zh_html": "而 <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code>（单线程启动）更是最糟糕的极端情况：一条低频 GPU 通道孤军奋战，身边没有其他线程帮忙隐藏访存延迟，芯片上其余所有单元全部闲置，还得白白承受把数据搬进 GPU 再搬回来的传输开销。你把一台专为百万级并发打造的机器拿来跑单线程任务，性能自然惨败给主频高得多、专为单线程执行设计的单个 CPU 核心。"
     },
     {
       "id": "block_25",
       "tag": "p",
       "classes": [],
       "src_html": "This is exactly why real GPU code never uses block sizes like 2 or 37. A block of 37 fills one warp of 32 and then spills 5 threads into a second warp, wasting most of that second warp's 32 lanes.",
-      "zh_html": "这正是为什么真正的 GPU 代码里绝不会出现 2 或 37 这种线程块大小。一个 37 线程的块会先填满 1 个 32 线程的 Warp，剩下多出的 5 个线程会被挤进第 2 个 Warp，导致第 2 个 Warp 里绝大部分通道白白浪费。"
+      "zh_html": "正因如此，实际工程中的 GPU 代码绝不会使用 2 或 37 这种线程块大小。一个 37 线程的块会先填满 1 个 32 线程的 Warp，多出来的 5 个线程则会溢入第 2 个 Warp，导致第 2 个 Warp 中绝大部分通道白白闲置。"
     },
     {
       "id": "block_26",
@@ -218,7 +218,7 @@
         "text-blue"
       ],
       "src_html": "<span class=\"arrow\">↳</span> Block sizes are always multiples of 32, and usually 128, 256, or 512, so the warps pack full and no lanes go idle. The magic number 32 from the hardware reaches all the way up into how you choose to launch your code.",
-      "zh_html": "<span class=\"arrow\">↳</span> 线程块大小必须永远取 32 的整数倍——通常是 128、256 或 512——这样每个 Warp 都能塞得严严实实，不留空跑的通道。硬件底层那个“32”的魔法数字，一路向上穿透，直接决定了你在代码顶层该如何配置启动参数。"
+      "zh_html": "<span class=\"arrow\">↳</span> 线程块大小总是取 32 的整数倍——通常是 128、256 或 512——让每个 Warp 都满编塞实，不留空闲通道。硬件底层“32”这个关键数字一路向上传导，直接决定了你在顶层该如何启动代码。"
     },
     {
       "id": "block_27",
@@ -740,7 +740,7 @@
       "src": "(2 blocks of 64)",
       "keep_as_is": false,
       "max_cjk_chars": 9,
-      "zh": "(2 块 × 64)"
+      "zh": "（2 块 × 64）"
     },
     {
       "id": "svg_1_t_5_s_0",
@@ -794,7 +794,7 @@
       "src": "(4096 blocks of 512)",
       "keep_as_is": false,
       "max_cjk_chars": 12,
-      "zh": "(4096 块 × 512)"
+      "zh": "（4096 块 × 512）"
     },
     {
       "id": "svg_1_t_8_s_0",
@@ -1154,7 +1154,7 @@
       "src": ",",
       "keep_as_is": true,
       "max_cjk_chars": 4,
-      "zh": ","
+      "zh": "，"
     },
     {
       "id": "svg_2_t_13_s_2",
@@ -1496,7 +1496,7 @@
       "src": ",",
       "keep_as_is": true,
       "max_cjk_chars": 4,
-      "zh": ","
+      "zh": "，"
     },
     {
       "id": "svg_2_t_25_s_2",
@@ -2738,7 +2738,7 @@
       "src": "terrible!",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "极差!"
+      "zh": "极差！"
     },
     {
       "id": "svg_4_t_6_s_0",
@@ -2828,7 +2828,7 @@
       "src": "perfect!",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "完美!"
+      "zh": "完美！"
     },
     {
       "id": "svg_4_t_11_s_0",
@@ -2882,7 +2882,7 @@
       "src": "warp 0",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "warp 0"
+      "zh": "Warp 0"
     },
     {
       "id": "svg_4_t_14_s_0",
@@ -2900,7 +2900,7 @@
       "src": "warp 1",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "warp 1"
+      "zh": "Warp 1"
     },
     {
       "id": "svg_4_t_15_s_0",
@@ -2954,7 +2954,7 @@
       "src": "wasteful!",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "浪费!"
+      "zh": "浪费！"
     },
     {
       "id": "svg_4_t_18_s_0",

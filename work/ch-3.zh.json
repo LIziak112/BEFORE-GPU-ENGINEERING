@@ -29,7 +29,9 @@
     {
       "id": "block_1",
       "tag": "span",
-      "classes": ["annotation"],
+      "classes": [
+        "annotation"
+      ],
       "src_html": "*worked out from first principles*",
       "zh_html": "*从第一性原理出发推导*"
     },
@@ -57,7 +59,9 @@
     {
       "id": "block_5",
       "tag": "p",
-      "classes": ["text-blue"],
+      "classes": [
+        "text-blue"
+      ],
       "src_html": "<span class=\"arrow\">↳</span> The enemy of parallelism has a name: <strong class=\"hl-yellow\">dependency</strong>. If step B needs the output of step A before it can even start, there is nothing to parallelize. Step B simply has to wait. No chip, no budget, no number of cores fixes that. It's baked into the shape of the problem.",
       "zh_html": "<span class=\"arrow\">↳</span> 并行计算的天敌有一个确切的名字：<strong class=\"hl-yellow\">依赖（Dependency）</strong>。如果步骤 B 必须拿到步骤 A 的输出才能开工，那它就根本无从并行，步骤 B 只能老老实实等着。无论芯片多强、预算多高、核心再多，都改变不了这一点——这是问题本身的数学结构决定的。"
     },
@@ -101,7 +105,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "A GPU looks at this, sees that everything is independent, shatters the task into millions of pieces, and hands each to its own tiny core. They all run at once. The cores never have to talk to each other. <strong class=\"hl-green\">Zero communication</strong>. This is the dream case: and it's exactly why AI, which is mostly matrix math, lives on GPUs.",
-      "zh_html": "GPU 扫一眼就知道所有格子彼此独立，直接把任务打散成数百万份，逐一分给各自的微型核心齐头并进。核心之间全程无需互通消息——<strong class=\"hl-green\">零通信开销</strong>。这是并行计算的理想国，也正是为什么以矩阵运算为主体的 AI 牢牢扎根在 GPU 之上。"
+      "zh_html": "GPU 扫一眼就知道所有格子彼此独立，直接把任务打散成数百万份，逐一分给各自的微型核心齐头并进。核心之间全程无需互通消息——<strong class=\"hl-green\">零通信开销</strong>。这是最理想的并行场景，以矩阵运算为主体的 AI 之所以牢牢扎根在 GPU 之上，根源就在这里。"
     },
     {
       "id": "block_12",
@@ -148,7 +152,9 @@
     {
       "id": "block_18",
       "tag": "p",
-      "classes": ["text-blue"],
+      "classes": [
+        "text-blue"
+      ],
       "src_html": "<span class=\"arrow\">↳</span> <strong>So the three shapes line up like this:</strong>",
       "zh_html": "<span class=\"arrow\">↳</span> <strong>三种形态排成一列，高下立判：</strong>"
     },
@@ -213,7 +219,7 @@
       "tag": "li",
       "classes": [],
       "src_html": "<strong>The baby rule:</strong> This is the most honest line in all of computer science: <strong class=\"hl-green\">nine women cannot make a baby in one month</strong>. Some things take linear time because of physical or logical limits, and dividing the work among more workers does nothing. Adding people to a late project, or cores to a serial task, just adds coordination confusion.",
-      "zh_html": "<strong>“十月怀胎”定律：</strong>计算机科学里有一句最直白的大实话：<strong class=\"hl-green\">九个妈妈没法在一个月内生出一个宝宝</strong>。受限于物理或逻辑约束，有些过程注定需要线性时间，多派人手毫无意义。给已经延期的项目硬塞人手，或者给串行任务硬堆核心，只会平白增加协调混乱。"
+      "zh_html": "<strong>“怀胎十月”法则：</strong>计算机科学里有一句最坦诚的铁律：<strong class=\"hl-green\">九位母亲无法在一个月内生出一个孩子</strong>。受物理或逻辑约束所限，有些过程注定只能按线性时间推进，再怎么拆分人手也无济于事。给已经延期的项目盲目加人，或是给串行任务强行堆核，只会平白制造协调混乱。"
     },
     {
       "id": "block_28",
@@ -225,7 +231,9 @@
     {
       "id": "block_29",
       "tag": "h2",
-      "classes": ["text-red"],
+      "classes": [
+        "text-red"
+      ],
       "src_html": "↳ The General Takeaway",
       "zh_html": "↳ 本章核心结论"
     },
@@ -246,7 +254,10 @@
     {
       "id": "block_32",
       "tag": "p",
-      "classes": ["handwritten-highlight", "text-red"],
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
       "src_html": "The core count was never the answer. <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">The shape of the dependencies always was.</span>",
       "zh_html": "核心数量从来不是答案。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">依赖关系的形状才是。</span>"
     }
@@ -257,7 +268,11 @@
       "svg_idx": 0,
       "text_idx": 0,
       "seg_idx": 0,
-      "attrs": { "x": "120", "y": "35", "font-size": "14" },
+      "attrs": {
+        "x": "120",
+        "y": "35",
+        "font-size": "14"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Single Core (Serial Execution)",
@@ -270,7 +285,12 @@
       "svg_idx": 0,
       "text_idx": 1,
       "seg_idx": 0,
-      "attrs": { "x": "180", "y": "64", "font-size": "11", "text-anchor": "middle" },
+      "attrs": {
+        "x": "180",
+        "y": "64",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Serial (30%)",
@@ -283,7 +303,12 @@
       "svg_idx": 0,
       "text_idx": 2,
       "seg_idx": 0,
-      "attrs": { "x": "380", "y": "64", "font-size": "12", "text-anchor": "middle" },
+      "attrs": {
+        "x": "380",
+        "y": "64",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Parallelizable Part (70%)",
@@ -296,7 +321,11 @@
       "svg_idx": 0,
       "text_idx": 3,
       "seg_idx": 0,
-      "attrs": { "x": "120", "y": "130", "font-size": "14" },
+      "attrs": {
+        "x": "120",
+        "y": "130",
+        "font-size": "14"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Multi-Core / GPU (Parallelized)",
@@ -309,7 +338,12 @@
       "svg_idx": 0,
       "text_idx": 4,
       "seg_idx": 0,
-      "attrs": { "x": "180", "y": "159", "font-size": "11", "text-anchor": "middle" },
+      "attrs": {
+        "x": "180",
+        "y": "159",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Serial Part (unchanged)",
@@ -322,20 +356,29 @@
       "svg_idx": 0,
       "text_idx": 5,
       "seg_idx": 0,
-      "attrs": { "x": "278", "y": "159", "font-size": "12" },
+      "attrs": {
+        "x": "278",
+        "y": "159",
+        "font-size": "12"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "shrunk!",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "大幅缩短！"
+      "zh": "骤缩！"
     },
     {
       "id": "svg_0_t_6_s_0",
       "svg_idx": 0,
       "text_idx": 6,
       "seg_idx": 0,
-      "attrs": { "x": "300", "y": "215", "font-size": "14", "text-anchor": "middle" },
+      "attrs": {
+        "x": "300",
+        "y": "215",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Amdahl's Law: The serial portion (pink) limits the maximum possible speedup.",
@@ -348,7 +391,12 @@
       "svg_idx": 0,
       "text_idx": 7,
       "seg_idx": 0,
-      "attrs": { "x": "300", "y": "238", "font-size": "12", "text-anchor": "middle" },
+      "attrs": {
+        "x": "300",
+        "y": "238",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "*no matter how many cores are added, the serial part (30% time) cannot be split, setting a hard ceiling.*",

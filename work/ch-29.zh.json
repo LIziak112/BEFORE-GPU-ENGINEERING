@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Here is a puzzle that breaks people's intuition. A bundle of 32 threads reads 32 numbers from memory. In one version they read 32 neighboring slots, in another they read 32 scattered slots. The total amount of data requested is identical, the same 128 bytes either way. And yet the scattered version can be <strong class=\"hl-red\">ten times slower</strong>. Same bytes, same threads, tenfold difference. The answer to that puzzle is one of the most important performance ideas in all of GPU programming, and it comes down to <strong class=\"hl-yellow\">how memory is physically delivered</strong>.",
-      "zh_html": "先看一个足以打破直觉的谜题。一组 32 个线程（即一个 Warp）从内存读取 32 个数值：一种写法读取 32 个相邻槽位，另一种写法读取 32 个离散槽位。两者请求的数据总量完全一致，都是整整 128 字节。可离散版本却可能<strong class=\"hl-red\">慢上十倍</strong>。同样的字节数，同样的线程数，性能却相差一个数量级。解开这个谜题，就抓住了整个 GPU 编程中最关键的性能铁律之一——核心全在于<strong class=\"hl-yellow\">内存究竟是如何按物理方式送达的</strong>。"
+      "zh_html": "先看一个足以打破直觉的谜题。一组 32 个线程（即一个 Warp）从内存读取 32 个数值：一种写法读取 32 个相邻槽位，另一种写法读取 32 个离散槽位。两者请求的数据总量完全一致，都是整整 128 字节。可离散版本却可能<strong class=\"hl-red\">慢上十倍</strong>。同样的字节数，同样的线程数，性能却相差一个数量级。解开这个谜题，就抓住了整个 GPU 编程中最关键的性能铁律之一——核心全在于<strong class=\"hl-yellow\">内存数据在物理上究竟如何送达</strong>。"
     },
     {
       "id": "block_3",
@@ -91,7 +91,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "If the threads read neighboring slots—thread 0 at the start, thread 1 right after, and so on—then all 32 of their values sit <span class=\"hl-green\">inside a single 128-byte box</span>. The memory controller sees this, sends one truck, grabs the one crate, and hands each thread its own 4-byte slice out of it. One transaction feeds all 32 threads. Every byte fetched is used. This is called a <strong class=\"hl-green\">coalesced access</strong>, and it's 100 percent efficient.",
-      "zh_html": "如果这 32 个线程读取的是相邻槽位——线程 0 读开头，线程 1 紧随其后，依次排列——那么这 32 个数值就全落在<span class=\"hl-green\">同一个 128 字节货箱内</span>。内存控制器一眼识破，只派出一辆卡车搬回这一个货箱，再把里面的 4 字节切片一一分给各个线程。一次事务就喂饱全部 32 个线程，搬回来的每一个字节都没浪费。这就是<strong class=\"hl-green\">合并访存（Coalesced Access）</strong>，效率高达 100%。"
+      "zh_html": "如果这 32 个线程读取的是相邻槽位——线程 0 读开头，线程 1 紧随其后，依次排列——那么这 32 个数值就全落在<span class=\"hl-green\">同一个 128 字节货箱内</span>。内存控制器识别出这一点，只派出一辆卡车搬回这一个货箱，再把里面的 4 字节切片逐一分给各个线程。一次事务就喂饱全部 32 个线程，搬回来的每一个字节都没浪费。这就是<strong class=\"hl-green\">合并访存（Coalesced Access）</strong>，效率高达 100%。"
     },
     {
       "id": "block_10",
@@ -161,7 +161,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The fix is to <strong class=\"hl-pink\">flip the layout</strong>. Instead of storing complete particles back to back, you store all the x-positions together in one array, all the masses together in another, and so on. Now when the 32 threads each grab their x-position, those values are neighbors, packed tight, and the whole bundle collapses into one transaction.",
-      "zh_html": "解法是<strong class=\"hl-pink\">翻转数据布局</strong>。不要把完整粒子首尾相接地排成结构体数组，而是把所有粒子的 x 坐标放进同一个数组，所有质量放进另一个数组，其余字段同理。现在，当 32 个线程同时抓取各自的 x 坐标时，这些数值紧挨在一起、严丝合缝，整个 Warp 瞬间坍缩为 1 次事务。"
+      "zh_html": "解法是<strong class=\"hl-pink\">翻转数据布局</strong>。不要把完整粒子首尾相接地排成结构体数组，而是把所有粒子的 x 坐标放进同一个数组，所有质量放进另一个数组，其余字段同理。现在，当 32 个线程同时抓取各自的 x 坐标时，这些数值紧挨在一起、严丝合缝，整组访存请求瞬间合并为 1 次事务。"
     },
     {
       "id": "block_20",
@@ -182,7 +182,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "A couple of honest refinements. The hardware is not brutally unforgiving about perfect alignment. If your 32 values are contiguous but sit slightly off the box boundary, straddling two boxes, you pay for two transactions instead of one—a mild 2x penalty, not the catastrophic 32x of true scattering. So what really matters is <span class=\"hl-yellow\">locality</span>, keeping the accesses clustered together, not obsessing over perfect alignment.",
-      "zh_html": "补充两个务实的细节。硬件对“完美对齐”并没有那么苛刻。如果你的 32 个数值彼此连续，只是稍微偏离了货箱边界、横跨两个货箱，那你付出的也只是 2 次事务而非 1 次——温和的 2 倍代价，远不是真正离散访存那种灾难性的 32 倍。因此真正重要的是<span class=\"hl-yellow\">局部性（Locality）</span>：让访存尽可能聚拢在一起，而不是死磕完美对齐。"
+      "zh_html": "补充两个务实的细节。硬件对“完美对齐”并没有那么苛刻。如果你的 32 个数值彼此连续，只是稍微偏离了货箱边界、横跨两个货箱，那你付出的也只是 2 次事务而非 1 次——温和的 2 倍代价，远不是真正离散访存那种灾难性的 32 倍。因此真正重要的是<span class=\"hl-yellow\">局部性（Locality）</span>：让访存尽可能聚拢在一起，而不必苛求完美对齐。"
     },
     {
       "id": "block_23",
@@ -236,7 +236,7 @@
         "text-red"
       ],
       "src_html": "The lesson rhymes with everything else about this hardware... <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">Raw compute is rarely the bottleneck.</span><br/>\n            It's whether the data arrives in one clean sweep of the conveyor belt, or in a thousand wasteful trips.",
-      "zh_html": "这条教训与这台硬件的其他铁律如出一辙……<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">原始算力很少是真正的瓶颈。</span><br/>\n            决定快慢的，是数据坐着传送带一趟干净送达，还是浪费地折腾上千趟。"
+      "zh_html": "这条教训与这台硬件的其他铁律如出一辙……<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">原始算力很少是真正的瓶颈。</span><br/>\n            决定快慢的，是数据顺着传送带一趟利落送达，还是零碎低效地空跑上千趟。"
     }
   ],
   "svg_slots": [
@@ -598,7 +598,7 @@
       "src": "1 value wanted  →  128 B delivered  →  124 B along for the ride",
       "keep_as_is": false,
       "max_cjk_chars": 37,
-      "zh": "只要 1 个数 → 送来 128 B → 124 B 搭顺风车"
+      "zh": "只需 1 个数 → 送来 128 B → 124 B 顺带搬来"
     },
     {
       "id": "svg_1_t_8_s_0",
@@ -2020,7 +2020,7 @@
       "src": "Pack the one field all 32 threads want — SoA feeds the warp in a single gulp.",
       "keep_as_is": false,
       "max_cjk_chars": 45,
-      "zh": "把 32 线程共需的字段打包紧排——SoA 一口喂饱整个 Warp。"
+      "zh": "把 32 线程共需的字段连续紧排——SoA 一次喂饱整个 Warp。"
     },
     {
       "id": "svg_6_t_0_s_0",
@@ -2056,7 +2056,7 @@
       "src": "Contiguous but off the boundary costs 2x — not the 32x of true scattering.",
       "keep_as_is": false,
       "max_cjk_chars": 43,
-      "zh": "连续但跨边界仅代价 2 倍——远非真正离散的 32 倍。"
+      "zh": "连续但跨界仅付 2 倍代价——远非真正离散的 32 倍。"
     },
     {
       "id": "svg_6_t_2_s_0",
@@ -2074,7 +2074,7 @@
       "src": "box A (128 B)",
       "keep_as_is": false,
       "max_cjk_chars": 8,
-      "zh": "箱 A (128 B)"
+      "zh": "货箱 A（128 B）"
     },
     {
       "id": "svg_6_t_3_s_0",
@@ -2092,7 +2092,7 @@
       "src": "box B (128 B)",
       "keep_as_is": false,
       "max_cjk_chars": 8,
-      "zh": "箱 B (128 B)"
+      "zh": "货箱 B（128 B）"
     },
     {
       "id": "svg_6_t_4_s_0",

@@ -38,7 +38,7 @@
 <div class="notebook-grid-content">
 <!-- Title -->
 <h1><span class="hl-yellow">为什么 C++ 代码无法自动编译到 GPU 上运行</span></h1>
-<span class="annotation">*解剖一颗 GPU 线程*</span>
+<span class="annotation">*解剖 GPU 线程*</span>
 <!-- Introduction -->
 <p>如果你写 GPU 代码时，把线程当成像 CPU 上那样的“微型工人”，硬件做出的每一个行为都会让你一头雾水。因为在 GPU 上，线程根本不是什么工人，它只是一种错觉。</p>
 <p class="text-blue">搞清线程在硅片层面究竟是什么，以及 NVIDIA 为什么非要把它们打包进线程块（Block）和 Warp（线程束），正是区分两类工程师的分水岭：一类人能写出风驰电掣的 GPU 代码，另一类人的代码却莫名其妙地龟速爬行。先面对一个残酷的事实：GPU 硅片内部根本不存在叫作“线程”的物理实体。</p>
@@ -124,7 +124,7 @@
 <!-- Section 2 -->
 <h2><span class="hl-green">结构：索引算术</span></h2>
 <p>既然线程只是一个索引编号，它怎么找到属于自己的那份数据？靠纯算术——不查表，也不需要调度器分派。每个线程跑的都是同一套代码，所以各自直接根据坐标算出自己的内存地址。</p>
-<p class="text-blue">它的全局位置等于<strong class="hl-yellow">所在线程块编号乘以线程块大小，再加上它在块内的位置</strong>。假设每个线程块包含 4 个线程，那么 1 号线程块里的 2 号线程，算出的全局位置就是 6，于是它直接去抓第 6 号元素。</p>
+<p class="text-blue">它的全局位置等于<strong class="hl-yellow">所在线程块编号乘以线程块大小，再加上它在块内的位置</strong>。假设每个线程块包含 4 个线程，那么 1 号线程块里的 2 号线程，算出的全局位置就是 6，于是它直接去读取索引为 6 的元素。</p>
 <p>硅片硬件一步就把这个地址算出来了。全程没有操作系统插手，纯粹是算术运算。</p>
 <!-- SVG Diagram: Index Math (Section 2) -->
 <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
@@ -231,7 +231,7 @@
 
             <!-- worked line -->
             <text x="500" y="318" font-size="15" font-weight="bold" text-anchor="middle">
-              <tspan fill="var(--ink-blue)">块 1</tspan><tspan fill="var(--ink-navy)">, </tspan><tspan fill="var(--ink-red)">线程 2</tspan>
+              <tspan fill="var(--ink-blue)">块 1</tspan><tspan fill="var(--ink-navy)">， </tspan><tspan fill="var(--ink-red)">线程 2</tspan>
               <tspan fill="var(--ink-navy)">  →  </tspan><tspan fill="var(--ink-green)">global_id = 6</tspan>
             </text>
             <text x="500" y="338" font-size="14" text-anchor="middle">
@@ -324,7 +324,7 @@
             <circle cx="62" cy="382" r="3" fill="var(--ink-navy)"/>
             <text x="74" y="387" fill="var(--ink-navy)" font-size="14">硬件核查： <tspan fill="var(--ink-blue)" font-weight="bold">放得下这一整块吗？</tspan></text>
             <circle cx="62" cy="406" r="3" fill="var(--ink-navy)"/>
-            <text x="74" y="411" fill="var(--ink-navy)" font-size="14"><tspan font-style="italic">行</tspan> -&gt; 放行。   <tspan font-style="italic">no</tspan> -&gt; 排队等候。</text>
+            <text x="74" y="411" fill="var(--ink-navy)" font-size="14"><tspan font-style="italic">是</tspan> -&gt; 放行。   <tspan font-style="italic">否</tspan> -&gt; 排队等候。</text>
 
             <!-- queue : B5..B1 waiting (B1 about to enter), SM running B0 -->
             <text x="120" y="448" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">等待队列</text>
@@ -362,13 +362,13 @@
             <text x="55" y="631" fill="var(--ink-navy)" font-size="14" font-weight="bold">同一份代码，从笔电跑到超算。</text>
 
             <!-- laptop vs data centre -->
-            <text x="455" y="556" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">笔电 (2 SM)</text>
+            <text x="455" y="556" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">笔电（2 SM）</text>
             <rect x="412" y="564" width="40" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <text x="432" y="586" fill="var(--ink-navy)" font-size="12" text-anchor="middle">SM0</text>
             <rect x="456" y="564" width="40" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <text x="476" y="586" fill="var(--ink-navy)" font-size="12" text-anchor="middle">SM1</text>
 
-            <text x="595" y="556" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">数据中心 (100 SM)</text>
+            <text x="595" y="556" fill="var(--ink-blue)" font-size="12" font-weight="bold" text-anchor="middle">数据中心（100 SM）</text>
             <rect x="528" y="564" width="38" height="34" rx="3" fill="none" stroke="var(--ink-navy)" stroke-width="1.4" filter="url(#hd3)"/>
             <text x="547" y="586" fill="var(--ink-navy)" font-size="11" text-anchor="middle">SM0</text>
             <text x="588" y="586" fill="var(--ink-navy)" font-size="18" font-weight="bold" text-anchor="middle">...</text>
@@ -392,7 +392,7 @@
             </defs>
 
 
-            <text x="35" y="72" fill="var(--ink-navy)" font-size="14">硬件真正调度的执行单位是 <tspan font-weight="bold">WARP</tspan> — 固定捆绑 <tspan font-weight="bold">32 线程</tspan>.</text>
+            <text x="35" y="72" fill="var(--ink-navy)" font-size="14">硬件真正调度的执行单位是 <tspan font-weight="bold">WARP</tspan> — 固定捆绑 <tspan font-weight="bold">32 线程</tspan>。</text>
 
             <!-- divider -->
             <line x1="335" y1="90" x2="335" y2="378" stroke="var(--ink-blue)" stroke-width="1.5" filter="url(#hd4)"/>
@@ -481,9 +481,9 @@
 
             <!-- ===== WHY 32 strip ===== -->
             <line x1="60" y1="392" x2="650" y2="392" stroke="var(--ink-blue)" stroke-width="0.8" stroke-dasharray="3,4" filter="url(#hd4)"/>
-            <text x="35" y="422" fill="var(--ink-blue)" font-size="17" font-weight="bold">为何 32?</text>
+            <text x="35" y="422" fill="var(--ink-blue)" font-size="17" font-weight="bold">为何 32？</text>
             <text x="150" y="422" fill="var(--ink-navy)" font-size="14">太小 -&gt; 调度器过多，吃掉硅片面积</text>
-            <text x="150" y="446" fill="var(--ink-navy)" font-size="14">太大 (64) -&gt; 分支发散更多， <tspan fill="var(--ink-red)">空转更多</tspan></text>
+            <text x="150" y="446" fill="var(--ink-navy)" font-size="14">太大（64）-&gt; 分支发散更多， <tspan fill="var(--ink-red)">空转更多</tspan></text>
             <rect x="240" y="462" width="220" height="32" rx="8" fill="none" stroke="var(--ink-red)" stroke-width="2" stroke-dasharray="6,4" filter="url(#hd4)"/>
             <text x="350" y="484" fill="var(--ink-red)" font-size="15" font-weight="bold" text-anchor="middle">32 是最佳平衡点</text>
           </svg>
@@ -491,7 +491,7 @@
 <div class="callout-box red-ink">
 <p class="text-red bold" style="margin-bottom: 8px;">分支的代价</p>
 <p>当一个 Warp 撞上 <code>if/else</code>，其中一部分线程走这条路、另一部分走另一条路时，硬件绝不可能同时执行两条路径。它会生成一张 <strong class="hl-yellow">32 位掩码</strong>（相当于 32 个开关）：先只打开走 <code>if</code> 分支的线程，让其余线程干坐着空等；接着翻转掩码，去跑 <code>else</code> 分支的线程，换第一批线程原地干等。</p>
-<p style="margin-bottom: 0;">原本该并行的两条路径被迫一前一后串行执行，Warp 花了双倍时间干完活，效率直接腰斩。这就是为什么在 GPU 代码里写分支代价如此惨重。</p>
+<p style="margin-bottom: 0;">原本可以并行的两条路径被迫一前一后串行执行，整个 Warp 耗时翻倍、执行效率减半——这正是 GPU 代码中分支跳转代价高昂的原因。</p>
 </div>
 <!-- SVG Diagram: Divergence (Section 4 continued) -->
 <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
@@ -584,7 +584,7 @@
             <text x="608" y="297" fill="var(--ink-red)" font-size="12" font-weight="bold" text-anchor="middle">1</text>
             <text x="628" y="297" fill="var(--ink-navy)" font-size="12" text-anchor="middle">0</text>
             <text x="648" y="297" fill="var(--ink-red)" font-size="12" font-weight="bold" text-anchor="middle">1</text>
-            <text x="615" y="328" fill="var(--ink-navy)" font-size="12" text-anchor="middle">1 = 活跃, 0 = 空等</text>
+            <text x="615" y="328" fill="var(--ink-navy)" font-size="12" text-anchor="middle">1 = 活跃，0 = 空等</text>
 
             <!-- ===== takeaway ===== -->
             <rect x="50" y="392" width="600" height="56" rx="8" fill="none" stroke="var(--ink-red)" stroke-width="2" stroke-dasharray="6,4" filter="url(#hd5)"/>
@@ -597,7 +597,7 @@
 <p>下面这个坑几乎绊倒过每一个写过真实 Kernel 的人：寄存器。每个线程都能从高速寄存器堆里分到一小块配额（访问仅需 1 个周期），但整个池子的总容量是固定死的。</p>
 <p class="text-blue">一旦单个线程索要的寄存器超出了硬件配额，多出来的变量就会被硬塞进一个名字极具误导性的地方——<strong class="hl-pink">本地内存（Local Memory）</strong>。千万别被“本地”俩字骗了，它在物理上其实位于缓慢的主存（DRAM）里。原本 1 个周期就能拿到的变量，瞬间变成 200 个周期起步。这就是<em>寄存器溢出（Register Spilling）</em>，直接把你的高铁降级成自行车。</p>
 <p>更致命的是，寄存器消耗直接牵动着最深的一道性能陷阱：<span class="hl-yellow">占用率（Occupancy）</span>。占用率衡量的是你用活跃 Warp 把处理单元塞得有多满。算笔硬账：假设单个 SM 共有 65,536 个寄存器，上限可驻留 64 个 Warp。如果每个线程只用 32 个寄存器，全部 64 个 Warp 都能塞进去——100% 满占用率。</p>
-<p>现在你随手多加了几个局部变量，每个线程涨到 64 个寄存器。寄存器池瞬间只能装下一半的线程，占用率骤降至 50%，大批算术单元被迫空转。你根本没改启动的线程总数，仅仅多用了几个寄存器，硬件就被活活卡住了脖子。</p>
+<p>现在你多加了几个局部变量，每个线程涨到 64 个寄存器。寄存器池瞬间只能装下一半的线程，占用率骤降至 50%，算术单元随之出现空转。你根本没改启动的线程总数，仅仅多用了几个寄存器，硬件吞吐就受到了掣肘。</p>
 <!-- SVG Diagram: Registers and Occupancy (Section 5) -->
 <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
 <svg viewBox="0 0 700 450" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
@@ -642,12 +642,12 @@
             <line x1="90" y1="301" x2="120" y2="301" stroke="var(--ink-red)" stroke-width="1.5" filter="url(#hd6)"/>
             <line x1="120" y1="301" x2="113" y2="297" stroke="var(--ink-red)" stroke-width="1.5" stroke-linecap="round" filter="url(#hd6)"/>
             <line x1="120" y1="301" x2="113" y2="305" stroke="var(--ink-red)" stroke-width="1.5" stroke-linecap="round" filter="url(#hd6)"/>
-            <text x="195" y="298" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">200+ 周期（极慢!）</text>
+            <text x="195" y="298" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">200+ 周期（极慢！）</text>
             <text x="160" y="344" fill="var(--ink-navy)" font-size="14" font-style="italic" text-anchor="middle">高铁 -&gt; 自行车</text>
 
             <!-- ===== RIGHT : occupancy table ===== -->
             <text x="500" y="86" fill="var(--ink-blue)" font-size="15" font-weight="bold" text-anchor="middle">占用率：SM 塞得有多满？</text>
-            <text x="340" y="112" fill="var(--ink-navy)" font-size="13">示例 SM: <tspan font-weight="bold">65,536</tspan> 寄存器，上限 <tspan font-weight="bold">64</tspan> Warp。</text>
+            <text x="340" y="112" fill="var(--ink-navy)" font-size="13">示例 SM： <tspan font-weight="bold">65,536</tspan> 寄存器，上限 <tspan font-weight="bold">64</tspan> Warp。</text>
             <text x="340" y="132" fill="var(--ink-navy)" font-size="13">单线程寄存器越多 -&gt; 装下的 Warp 越少。</text>
 
             <!-- table -->
@@ -692,7 +692,7 @@
 <!-- Section 6: Why Auto-Compilation Fails -->
 <h2><span class="hl-pink">答案：为什么编译器救不了你</span></h2>
 <p>现在回到本章标题提出的问题：为什么不能直接拿一份标准 C++ 代码，交给足够聪明的编译器自动编译成 GPU 指令？</p>
-<p class="text-blue">因为标准 C++ 是为 CPU 那台“重型引擎”量身定做的。这门语言在骨子里假设：线程彼此独立、内存平坦统一、分支跳转几乎免费。编译器面对一个普通的 <code>for</code> 循环时，根本无从得知该如何把你的数据切分成网格、线程块该定多大才不会打爆寄存器占用率，也猜不到哪些变量必须搬进共享暂存器以免把内存总线压垮。</p>
+<p class="text-blue">因为标准 C++ 是为 CPU 那台“重型引擎”量身定做的。这门语言在底层假设：线程彼此独立、内存平坦统一、分支跳转几乎零开销。编译器面对一个普通的 <code>for</code> 循环时，根本无从得知该如何把你的数据切分成网格、线程块该定多大才不会拖垮受寄存器限制的占用率，也无从判断哪些变量必须放进共享暂存器以免压垮内存总线。</p>
 <p>如果编译器只是机械地把 C++ 循环展开、一股脑倒进 GPU 的“流水线传送带”，它会瞬间击碎步调一致的执行模型、把寄存器溢满到慢速主存，最后让整条流水线彻底停摆。面对架构天差地别的硬件，传统编译器压根缺乏表达映射关系的词汇表。</p>
 <p>想写出高性能 GPU 代码，你必须有一套手段，显式地向硬件交代清楚线程块、线程网格和共享内存的布局。你需要一套全新的工程词汇表——这套词汇表，就是 CUDA。</p>
 <!-- Conclusion -->

@@ -12,7 +12,7 @@
   },
   "nav_next": {
     "src": "Chapter 23: What syncthreads\n            protects →",
-    "zh": "第 23 章：__syncthreads 究竟在保护什么 →"
+    "zh": "第 23 章：__syncthreads() 究竟在保护什么 →"
   },
   "title_row_span": {
     "src_html": "<span class=\"title-prefix\">THE HARDWARE HIERARCHY — </span>Chapter 22",
@@ -24,7 +24,7 @@
       "tag": "h1",
       "classes": [],
       "src_html": "<span class=\"hl-pink\">Kernel launch overhead - the hidden tax</span>",
-      "zh_html": "<span class=\"hl-pink\">Kernel 启动开销 — 隐形税</span>"
+      "zh_html": "<span class=\"hl-pink\">Kernel 启动开销——隐形税</span>"
     },
     {
       "id": "block_1",
@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Launching work on a GPU is not free, and this surprises people because they think of it like calling\n                    a function. A normal function call in your code costs less than a nanosecond, a quick jump and you\n                    are running. Launching a piece of work on the GPU costs somewhere around <strong class=\"hl-red\">3 to\n                        10 microseconds</strong> before the first instruction even executes. That is roughly <strong class=\"hl-yellow\">five thousand times heavier</strong>. So if you fire up the GPU just to add\n                    two numbers, it's like dispatching a cargo ship to carry one letter across town. The ship is mighty,\n                    but the paperwork to launch it dwarfs the errand.",
-      "zh_html": "在 GPU 上启动一次任务并不是免费的，这常让不少人意外，因为大家下意识把它当成了普通函数调用。代码里调用一个普通函数只需不到 1 纳秒——一次轻巧的指令跳转，立刻开跑。而在 GPU 上启动一次核函数（Kernel），哪怕在第一条指令真正执行之前，就要先付出大约 <strong class=\"hl-red\">3 到 10 微秒</strong> 的开销。这足足重了大约 <strong class=\"hl-yellow\">5,000 倍</strong>。如果只是为了做两个数的加法就去发动 GPU，无异于调派一艘远洋货轮进城送一封信——货轮固然运力惊人，但出港前办手续的功夫早就把这趟差事本身衬得微不足道。"
+      "zh_html": "在 GPU 上启动一次任务并不是免费的，这常让不少人意外，因为大家下意识把它当成了普通函数调用。代码里调用一个普通函数只需不到 1 纳秒——一次轻巧的指令跳转，立刻开跑。而在 GPU 上启动一次核函数（Kernel），哪怕在第一条指令真正执行之前，就要先付出大约 <strong class=\"hl-red\">3 到 10 微秒</strong>的开销。这足足重了大约 <strong class=\"hl-yellow\">5,000 倍</strong>。如果只是为了做两个数的加法就去发动 GPU，无异于调派一艘远洋货轮进城送一封信——货轮固然运力惊人，但出港前办手续的工夫早就把这趟差事本身衬得微不足道。"
     },
     {
       "id": "block_3",
@@ -112,7 +112,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The cleanest way to feel this is to imagine scaling the workload up. The launch tax is a fixed cost,\n                    say a few microseconds, paid no matter what. Now picture a slider for problem size. At two elements,\n                    the math takes a sliver of a nanosecond, so the runtime is essentially all tax, the GPU spends\n                    practically all its time on overhead, <strong class=\"hl-red\">a total waste</strong>.",
-      "zh_html": "体会这一点的最好方式，是想象把工作规模一路拉大。启动税是一笔固定成本——不管活大活小，都得先交这几微秒。现在脑补一个控制问题规模的滑块：滑到 2 个元素时，真正做算术只花了零点几纳秒，总耗时几乎 100% 全是启动税，GPU 绝大部分时间都浪费在调度开销上，<strong class=\"hl-red\">纯属白忙活</strong>。"
+      "zh_html": "体会这一点的最好方式，是想象把工作规模一路拉大。启动税是一笔固定成本——不管活大活小，都得先交这几微秒。不妨想象一个调节问题规模的滑块：滑到 2 个元素时，真正做算术只花了零点几纳秒，总耗时几乎全是启动税，GPU 绝大部分时间都浪费在调度开销上，<strong class=\"hl-red\">纯属白忙活</strong>。"
     },
     {
       "id": "block_13",
@@ -140,7 +140,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "<strong>1. Fusion:</strong> If you have three small pieces of work to do in a row, don't launch\n                    three separate times and pay the tax three times. Write <strong class=\"hl-green\">one combined piece\n                        of work</strong> that does all three steps in sequence, paying the tax once. And there's a bonus\n                    that goes beyond saving launches. Without fusion, the first step writes its result out to slow main\n                    memory, and the second step reads it back, paying that long round trip in between. Fused into one,\n                    the first step's result stays right there in the fast on-chip registers, and the next step grabs it\n                    instantly without ever touching slow memory. So <strong class=\"hl-pink\">fusion saves both the launch\n                        tax and the data round trips</strong> between steps. The catch is that a bigger fused piece of\n                    work needs more registers per thread, and if it needs too many, you spill into slow memory and lose\n                    what you gained. There is a limit to how much you can usefully cram together.",
-      "zh_html": "<strong>1. 算子融合（Fusion）：</strong>如果手头有三个连续的小步骤要执行，别傻傻地发三次 Kernel、交三次启动税。把它们合并成<strong class=\"hl-green\">一个融合后的大 Kernel</strong>，一口气做完三步，只交一次税。而且这还有一份额外红利，分量甚至不亚于省下启动次数：不融合时，第一步算完必须把中间结果写回慢速全局内存，第二步再读回来，白白多走一趟漫长往返；融合之后，第一步的结果直接留在极速的片上寄存器里，下一步原地顺手抓来就用，根本不碰慢速显存。因此，<strong class=\"hl-pink\">融合一举同时省下了启动税和步骤间的数据往返</strong>。代价也很明确：融得越大的 Kernel，单个线程吃掉的寄存器就越多；一旦超额，就会触发寄存器溢出（Register Spilling）掉进慢速内存，把赚来的收益全吐回去。所以能往一个 Kernel 里塞多少活，是有物理上限的。"
+      "zh_html": "<strong>1. 算子融合（Fusion）：</strong>如果手头有三个连续的小步骤要执行，不要分三次启动 Kernel、交三次启动税。把它们合并成<strong class=\"hl-green\">一个融合后的大 Kernel</strong>，一口气做完三步，只交一次税。而且这还有一份额外红利，分量甚至不亚于省下启动次数：不融合时，第一步算完必须把中间结果写回慢速全局内存，第二步再读回来，白白多走一趟漫长往返；融合之后，第一步的结果直接留在极速的片上寄存器里，下一步原地顺手抓来就用，根本不碰慢速显存。因此，<strong class=\"hl-pink\">融合一举同时省下了启动税和步骤间的数据往返</strong>。代价也很明确：融得越大的 Kernel，单个线程吃掉的寄存器就越多；一旦超额，就会触发寄存器溢出（Register Spilling）掉进慢速内存，把赚来的收益全吐回去。所以能往一个 Kernel 里塞多少活，是有物理上限的。"
     },
     {
       "id": "block_17",
@@ -1043,7 +1043,7 @@
       "src": "The bridge is",
       "keep_as_is": false,
       "max_cjk_chars": 8,
-      "zh": "这座桥比内部"
+      "zh": "相比片上高速路"
     },
     {
       "id": "svg_2_t_5_s_0",
@@ -1079,7 +1079,7 @@
       "src": "NARROWER",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "更窄！"
+      "zh": "通道收窄"
     },
     {
       "id": "svg_2_t_7_s_0",
@@ -1259,7 +1259,7 @@
       "src": "Great for one person.",
       "keep_as_is": false,
       "max_cjk_chars": 12,
-      "zh": "一个人用很爽，"
+      "zh": "服务单人极佳，"
     },
     {
       "id": "svg_3_t_5_s_0",
@@ -1277,7 +1277,7 @@
       "src": "Hopeless for 10,000.",
       "keep_as_is": false,
       "max_cjk_chars": 12,
-      "zh": "一万人彻底崩溃。"
+      "zh": "面对万人无解。"
     },
     {
       "id": "svg_3_t_6_s_0",
@@ -1871,7 +1871,7 @@
       "src": "3. ENTRY FEE",
       "keep_as_is": false,
       "max_cjk_chars": 7,
-      "zh": "3. 启动税"
+      "zh": "3. 入场费"
     },
     {
       "id": "svg_4_t_20_s_0",
@@ -1925,7 +1925,7 @@
       "src": "If work < fee,",
       "keep_as_is": false,
       "max_cjk_chars": 8,
-      "zh": "若计算 < 启动税，"
+      "zh": "若计算 < 入场费，"
     },
     {
       "id": "svg_4_t_23_s_0",
@@ -2231,7 +2231,7 @@
       "src": "(~100k)",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "(~10万)"
+      "zh": "（10 万）"
     },
     {
       "id": "svg_5_t_12_s_0",
@@ -2249,7 +2249,7 @@
       "src": "(10M-100M)",
       "keep_as_is": false,
       "max_cjk_chars": 6,
-      "zh": "(千万-亿)"
+      "zh": "（千万–上亿）"
     },
     {
       "id": "svg_5_t_13_s_0",
@@ -2303,7 +2303,7 @@
       "src": "Launch Overhead (~5µs)",
       "keep_as_is": false,
       "max_cjk_chars": 13,
-      "zh": "启动开销 (~5µs)"
+      "zh": "启动开销（~5 µs）"
     },
     {
       "id": "svg_5_t_16_s_0",
@@ -2465,7 +2465,7 @@
       "src": "AVOID THE FEE - (A) FUSION",
       "keep_as_is": false,
       "max_cjk_chars": 15,
-      "zh": "避税手段 — (A) 算子融合"
+      "zh": "避税手段——(A) 算子融合"
     },
     {
       "id": "svg_6_t_1_s_0",
@@ -3023,7 +3023,7 @@
       "src": "1.  Copy In   (H → D)",
       "keep_as_is": false,
       "max_cjk_chars": 12,
-      "zh": "1. 拷入 (H → D)"
+      "zh": "1. 拷入（H → D）"
     },
     {
       "id": "svg_7_t_6_s_0",
@@ -3077,7 +3077,7 @@
       "src": "3.  Copy Out   (D → H)",
       "keep_as_is": false,
       "max_cjk_chars": 13,
-      "zh": "3. 拷出 (D → H)"
+      "zh": "3. 拷出（D → H）"
     },
     {
       "id": "svg_7_t_9_s_0",
@@ -3203,7 +3203,7 @@
       "src": "Compute Time   >>   (Launch + Transfer In + Transfer Out)",
       "keep_as_is": false,
       "max_cjk_chars": 33,
-      "zh": "计算耗时 >> (启动 + 拷入 + 拷出)"
+      "zh": "计算耗时 >>（启动 + 拷入 + 拷出）"
     },
     {
       "id": "svg_8_t_5_s_0",

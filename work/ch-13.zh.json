@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Here's a tempting idea. Cache is the fastest memory on a chip, the stuff that keeps data right next to the cores so they never wait.",
-      "zh_html": "这里有一个颇具诱惑力的念头：缓存是芯片上最快的存储，它把数据紧贴在核心身旁，让核心几乎不用等待。"
+      "zh_html": "不妨设想一个很诱人的主意：缓存是芯片上速度最快的内存，能把数据紧贴在核心身旁，让核心不必等待。"
     },
     {
       "id": "block_3",
@@ -49,7 +49,7 @@
         "text-blue"
       ],
       "src_html": "A CPU has lots of it. A GPU has very little. So why not just give a GPU a big fat CPU-style cache and make it even faster. It sounds obviously good. <span class=\"hl-pink\">It is actually a disaster</span>, and walking through exactly why it fails teaches you more about chip design than almost anything else.",
-      "zh_html": "CPU 的缓存硕大无比，GPU 的缓存少得可怜。那为什么不干脆给 GPU 也配上 CPU 风格的超大缓存，让它跑得更快呢？听起来合情合理，<span class=\"hl-pink\">实则是一场灾难</span>——把失败的原因一步步拆透，你学到的芯片设计硬核规律几乎胜过其他任何一课。"
+      "zh_html": "CPU 的缓存硕大无比，GPU 的缓存少得可怜。那为什么不干脆给 GPU 也配上 CPU 风格的超大缓存，让它跑得更快呢？听起来合情合理，<span class=\"hl-pink\">实则是一场灾难</span>——把其中的失败机理一步步拆透，你对芯片设计的理解会比学其他任何东西都更深刻。"
     },
     {
       "id": "block_4",
@@ -93,7 +93,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Picture it as a single slider you can drag, splitting the chip between cache and math cores.",
-      "zh_html": "不妨把它想象成一根可以左右拖动的滑块，用来把整块芯片切分给“缓存”和“算术核心”。"
+      "zh_html": "不妨把它想象成一个可以左右拖动的滑块，把整块芯片的面积在“缓存”与“算术核心”之间切分。"
     },
     {
       "id": "block_10",
@@ -109,7 +109,7 @@
         "text-blue"
       ],
       "src_html": "Now start dragging the slider toward cache. Push it to where cache takes about a third of the chip, and your core count drops, maybe from 85 down to 70. And now you have the worst of everything. It's not a proper CPU, because it doesn't have the deep cache and clever single-thread machinery to finish one task blazingly fast. And it's not a proper GPU, because you've thrown away a chunk of its army. It's a jack of all trades and master of none, an expensive design that lost both superpowers at once. <strong class=\"hl-pink\">This hybrid middle is a trap.</strong>",
-      "zh_html": "现在试着把滑块往缓存方向拖。推到缓存占去大约三分之一芯片面积时，核心数量随之缩水——比如从 85 个掉到 70 个。结果你得到了一颗两头落空的四不像：说它是 CPU 吧，它既没有深厚缓存，也没有精巧的单线程加速电路，单个任务跑不快；说它是 GPU 吧，你又亲手砍掉了一大截算力大军。样样沾边、样样不精，花大价钱却同时丢掉了两边的绝活。<strong class=\"hl-pink\">这个不伦不类的中间地带是个陷阱。</strong>"
+      "zh_html": "现在试着把滑块往缓存方向拖。推到缓存占去大约三分之一芯片面积时，核心数量随之缩水——比如从 85 个掉到 70 个。结果你得到了一颗两头落空的四不像：它算不上一颗合格的 CPU，既缺少深厚的缓存层级，也没有精巧的单线程加速电路，没法让单个任务飞速跑完；它也算不上一颗合格的 GPU，因为你亲手砍掉了一大截并行计算大军。样样通、样样松，花着高昂成本，却同时丢掉了两边的看家本领。<strong class=\"hl-pink\">这种折中的混合地带是个陷阱。</strong>"
     },
     {
       "id": "block_12",
@@ -144,7 +144,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "It's called <strong class=\"hl-blue\">cache coherency</strong>, and it burns power for nothing.",
-      "zh_html": "它叫<strong class=\"hl-blue\">缓存一致性（Cache Coherency）</strong>，是一台纯粹白烧电力的无底洞。"
+      "zh_html": "它叫<strong class=\"hl-blue\">缓存一致性（Cache Coherency）</strong>，纯粹在白白消耗功耗。"
     },
     {
       "id": "block_17",
@@ -199,7 +199,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The GPU strategy is the mirror image, pack in as many math units as possible, keep thousands of cores, deliberately keep the cache tiny to save room, and deal with the resulting delays not by caching but by the <strong class=\"hl-green\">switching trick</strong>, putting waiting workers to sleep and waking ready ones so the math units never idle. One buys low latency with cache. The other buys high throughput by refusing cache and hiding the wait instead.",
-      "zh_html": "GPU 的策略恰如一面镜像：把算术单元塞得越满越好，维持数千个核心，刻意把缓存压到极小以节省硅片；至于由此带来的访存延迟，它不靠缓存去扛，而是靠<strong class=\"hl-green\">切换戏法</strong>——让等待中的工人先休眠，立刻唤醒就绪的工人顶上，保证算术单元永不空转。一边拿缓存换低延迟，另一边舍弃缓存、靠隐藏等待换高吞吐量。"
+      "zh_html": "GPU 的策略恰如一面镜像：把算术单元塞得越满越好，维持数千个核心，刻意把缓存压到极小以节省硅片；至于由此带来的访存延迟，它不靠缓存去扛，而是靠<strong class=\"hl-green\">快速切换的巧招</strong>——让等待数据的工人暂时挂起，立刻换上就绪的工人顶替，保证算术单元永不空转。一边拿缓存换低延迟，另一边舍弃缓存、靠隐藏等待换高吞吐量。"
     },
     {
       "id": "block_24",
@@ -499,7 +499,7 @@
       "src": "Empty",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "空荡"
+      "zh": "空置"
     },
     {
       "id": "svg_0_t_16_s_0",

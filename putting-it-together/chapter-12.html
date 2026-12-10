@@ -40,7 +40,7 @@
 <h1><span class="hl-yellow">什么是延迟隐藏</span></h1>
 <span class="annotation">*从第一性原理出发推导*</span>
 <!-- Introduction -->
-<p>GPU 身上有一个最反直觉的事实：它的单个核心既不聪明，跑得也不快。每个核心都只是一个主频偏低的<strong class="hl-green">“笨”小工人</strong>，单打独斗远不如一颗 CPU 核心。可在合适的任务上，整块 GPU 却能把 CPU 甩开几条街。</p>
+<p>GPU 身上有一个最反直觉的事实：它的单个核心既不聪明，跑得也不快。每个核心都只是一个主频偏低的<strong class="hl-green">“笨”小工人</strong>，单打独斗远不如一颗 CPU 核心。可在合适的任务上，整块 GPU 却能把 CPU 远远甩在身后。</p>
 <p>这就像看着一个毫无魔术功底的人，变出了全场最惊艳的大戏法。这个戏法有个专属名字——<strong class="hl-yellow">延迟隐藏</strong>。看懂了它，你也就彻底明白 GPU 为何长成今天这副模样。</p>
 <!-- Section 1 -->
 <h2><span class="hl-pink">延迟难题：数据在路上要花时间</span></h2>
@@ -49,13 +49,13 @@
 <!-- Section 2 -->
 <h2><span class="hl-blue">两种哲学：抹除延迟 vs. 拥抱延迟</span></h2>
 <p class="text-blue">面对同一道难题，两种芯片架构给出了截然相反的解法——全部故事就藏在这里。</p>
-<p class="text-blue">CPU 痛恨等待。它的整套设计哲学只有一句话：绝不让核心闲着，哪怕一微秒也不行。于是它不惜血本地砸入硅片资源，千方百计让等待消失：用硕大的缓存把数据停在核心触手可及的地方，尽量少跑远路；用分支预测提前猜下一步要什么数据并预先取回；用乱序执行顺手抓起任何已经就绪的指令先算，绝不原地干等。所做的一切，都是为了<strong class="hl-blue">彻底抹除延迟</strong>，好让这颗金贵的核心永不停摆。</p>
+<p class="text-blue">CPU 痛恨等待。它的整套设计哲学只有一句话：绝不让核心闲着，哪怕一微秒也不行。于是它不惜血本地砸入硅片资源，千方百计让等待消失：用硕大的缓存把数据停在核心触手可及的地方，尽量少跑远路；用分支预测提前预判下一步需要什么并尽早预取；用乱序执行顺手抓起任何已经就绪的指令先算，绝不原地干等。所做的一切，都是为了<strong class="hl-blue">彻底抹除延迟</strong>，好让这颗金贵的核心永不停摆。</p>
 <p>GPU 的思路恰恰相反。它不试图抹除等待，而是<strong class="hl-yellow">主动拥抱等待</strong>。GPU 耸耸肩说：行吧，数据在路上要走一会儿，那我趁这功夫先干点别的。它不猜、不预测、也不修大缓存。<strong class="hl-pink">它直接切换任务。</strong></p>
 <!-- Section 3 -->
 <h2><span class="hl-green">烤饼小馆（Dhaba）的比喻</span></h2>
 <p>想象一家路边烤饼小馆（Dhaba），每张烤饼放进土窑（Tandoor）里都要烤上五分钟。这五分钟，就是延迟。</p>
 <p>一家 <strong>CPU 风格的烤饼小馆</strong>里只有一张 VIP 餐桌：要是让客人干等五分钟，客人早就急得冒火了。为了绝不让等待发生，CPU 只能拼命提前预烤一堆饼备着。</p>
-<p>但一家 <strong>GPU 风格的烤饼小馆</strong>摆了十张桌子。1 号桌刚点完单，烤饼得等五分钟，掌柜二话不说让 1 号桌先歇着，转身立刻伺候已经准备好的 2 号桌，接着 3 号桌、4 号桌。等把其他几桌都打理完，1 号桌的饼刚好出炉，掌柜立刻无缝切回去上菜。</p>
+<p>但一家 <strong>GPU 风格的烤饼小馆</strong>摆了十张桌子。1 号桌刚点完单，烤饼得等五分钟，掌柜二话不说让 1 号桌先歇着，转身立刻招呼已经准备好的 2 号桌，接着 3 号桌、4 号桌。等把其他几桌都打理完，1 号桌的饼刚好出炉，掌柜立刻无缝切回去上菜。</p>
 <p class="text-blue"><span class="hl-green">真正干活的后厨，一秒钟都没停下来过。</span>它只是不停地切换当前服务的桌号而已。</p>
 <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
 <svg viewBox="0 0 600 280" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
@@ -124,15 +124,15 @@
             <!-- T3 -->
             <rect x="500" y="70" width="60" height="40" fill="var(--hl-blue)" opacity="0.3" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <text x="530" y="85" fill="var(--ink-black)" font-size="14" font-weight="bold" text-anchor="middle">3 号桌</text>
-            <text x="530" y="100" fill="var(--ink-black)" font-size="12" font-style="italic" text-anchor="middle">下一桌就绪</text>
+            <text x="530" y="100" fill="var(--ink-black)" font-size="12" font-style="italic" text-anchor="middle">候补就绪</text>
 
             <!-- T4 -->
             <rect x="500" y="130" width="60" height="40" fill="var(--hl-yellow)" opacity="0.4" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <text x="530" y="145" fill="var(--ink-black)" font-size="14" font-weight="bold" text-anchor="middle">4 号桌</text>
-            <text x="530" y="160" fill="var(--ink-black)" font-size="12" font-style="italic" text-anchor="middle">点单中……</text>
+            <text x="530" y="160" fill="var(--ink-black)" font-size="12" font-style="italic" text-anchor="middle">正在点单</text>
 
             <text x="450" y="195" fill="var(--ink-green)" font-size="14" font-weight="bold" text-anchor="middle">后厨永不停歇。</text>
-            <text x="450" y="215" fill="var(--ink-black)" font-size="13" text-anchor="middle">1 号桌等待时切去伺候 2 号桌，</text>
+            <text x="450" y="215" fill="var(--ink-black)" font-size="13" text-anchor="middle">1 号桌等待时切去招呼 2 号桌，</text>
             <text x="450" y="230" fill="var(--ink-black)" font-size="13" text-anchor="middle">把延迟彻底藏在背后。</text>
 
             <!-- Switching Arc -->
@@ -140,7 +140,7 @@
             <polygon points="425,123 430,128 425,133" fill="var(--ink-navy)" stroke="none" />
           </svg>
 </div>
-<p class="text-blue">这就是如假包换的<strong class="hl-yellow">延迟隐藏</strong>。单次等待并没有变短——1 号桌依然老老实实等足了五分钟。但因为总有其他就绪的餐桌可以立刻切过去伺候，厨师从头到尾都没闲着。</p>
+<p class="text-blue">这就是如假包换的<strong class="hl-yellow">延迟隐藏</strong>。单次等待并没有变短——1 号桌依然老老实实等足了五分钟。但因为总有其他就绪的餐桌可以立刻切过去招呼，厨师从头到尾都没闲着。</p>
 <p>放到 GPU 上也是完全一样的道理：当一个 Warp（线程束）发出访存请求、必须苦等几百个周期时，调度器直接让它休眠，瞬间唤醒另一个手头有活可干的 Warp。等轮转一圈回来，第一个 Warp 等的数据早已送达。这种切换快到几乎零开销，于是真正决定产出的算术单元始终满载运转。GPU 没有消除延迟，而是把延迟藏在了其他任务的背后。</p>
 <!-- Section 4 -->
 <h2><span class="hl-blue">为什么不干脆造几千个聪明核心？</span></h2>

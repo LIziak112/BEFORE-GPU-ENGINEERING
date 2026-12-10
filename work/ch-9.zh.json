@@ -147,14 +147,14 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now the test that exposes the real difference: what happens when the code branches. Say you write: <code>if the value is over 10, double it, otherwise add 5.</code> And half your data goes one way, half the other. Both designs have to deal with this, and how they do it is the whole point.",
-      "zh_html": "现在上真正能照出差异的试金石：代码出现分支时会怎样？假设你写了这么一句：<code>如果数值大于 10 就翻倍，否则加 5。</code>恰好一半数据走左边，一半数据走右边。两套架构都得硬着头皮处理这件事，而它们各自的处理方式正是全部关键所在。"
+      "zh_html": "现在来看真正能照出两者差异的试金石：代码出现分支时会怎样？假设你写了这么一句：<code>如果数值大于 10，就翻倍；否则加 5。</code>恰好一半数据走左边，一半数据走右边。两套架构都得硬着头皮处理这件事，而它们各自的处理方式正是全部关键所在。"
     },
     {
       "id": "block_18",
       "tag": "p",
       "classes": [],
       "src_html": "<strong>SIMD handles it with <strong class=\"hl-pink\">manual masking</strong>.</strong> The hardware checks all 16 packed values at once and builds a bitmask—a row of 1s and 0s marking which lane passed the test. Then it runs the doubling across everything but only keeps the results in lanes marked 1. Then it runs the add-5 across everything but only keeps the results in lanes marked 0. It does both operations and uses the mask to throw away the half it doesn't want, lane by lane. It works, but it's rigid, and the programmer often has to spell out this masking by hand. For a complex loop, writing that masking yourself is genuinely painful.",
-      "zh_html": "<strong>SIMD 靠的是<strong class=\"hl-pink\">手动掩码（Manual Masking）</strong>。</strong>硬件一次性检查全部 16 个打包在一起的数值，生成一串位掩码——一排 1 和 0，用来标出哪条通道满足条件。接着它对所有通道都做一遍翻倍，但只保留掩码为 1 的通道结果；再对所有通道都做一遍加 5，只保留掩码为 0 的通道结果。两条分支它都算了一遍，再靠掩码逐通道扔掉不需要的那一半。这套办法确实管用，但极其僵硬，程序员往往得亲手把这些掩码逻辑写出来。碰上复杂的循环，自己手搓掩码简直是一种折磨。"
+      "zh_html": "<strong>SIMD 靠的是<strong class=\"hl-pink\">手动掩码（Manual Masking）</strong>。</strong>硬件一次性检查全部 16 个打包在一起的数值，生成一串位掩码——一排 1 和 0，用来标出哪条通道满足条件。接着它对所有通道都做一遍翻倍，但只保留掩码为 1 的通道结果；再对所有通道都做一遍加 5，只保留掩码为 0 的通道结果。两条分支它都算了一遍，再靠掩码逐通道扔掉不需要的那一半。这套办法确实管用，但极其僵硬，程序员往往得亲手把这些掩码逻辑写出来。碰上复杂的循环，纯靠手工编写掩码简直是一种折磨。"
     },
     {
       "id": "block_19",
@@ -520,7 +520,7 @@
       "src": "Reg",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "寄存"
+      "zh": "Reg"
     },
     {
       "id": "svg_0_t_14_s_0",
@@ -556,7 +556,7 @@
       "src": "Reg",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "寄存"
+      "zh": "Reg"
     },
     {
       "id": "svg_0_t_16_s_0",
@@ -592,7 +592,7 @@
       "src": "Reg",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "寄存"
+      "zh": "Reg"
     },
     {
       "id": "svg_0_t_18_s_0",
@@ -628,7 +628,7 @@
       "src": "Reg",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "寄存"
+      "zh": "Reg"
     },
     {
       "id": "svg_0_t_20_s_0",

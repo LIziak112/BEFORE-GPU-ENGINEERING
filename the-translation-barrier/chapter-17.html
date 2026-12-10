@@ -158,7 +158,7 @@
             <text x="350.0" y="426" fill="var(--ink-red)" font-size="15" text-anchor="middle" font-weight="bold">而是一份线程蓝图。</text>
           </svg>
 </div>
-<p>模具内部写的代码，仅仅是给<em>单个线程</em>看的操作说明书。函数体里只字未提它总共要执行多少次——执行次数完全由外头那对古怪的三尖括号语法决定，是一份网格启动契约。</p>
+<p>模具内部写的代码，仅仅是给<em>单个线程</em>看的操作说明书。函数体里只字未提它总共要执行多少次——执行次数完全由外头那对独特的三尖括号语法决定。</p>
 <p>写 <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code>，它只跑 1 次；写 <code>add&lt;&lt;&lt;2, 64&gt;&gt;&gt;()</code>，一模一样的代码会跑 <strong class="hl-blue">128 次</strong>；写 <code>add&lt;&lt;&lt;4096, 512&gt;&gt;&gt;()</code>，它会一口气跑上<strong class="hl-green">两百多万次</strong>，几乎同时铺开。一行启动语句，一副模具，硬件便把数百万个线程浇筑进去。</p>
 <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
 <svg viewBox="0 0 700 340" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
@@ -181,7 +181,7 @@
             <line x1="300" y1="165" x2="295" y2="161" stroke="var(--ink-navy)" stroke-width="1.6" stroke-linecap="round" filter="url(#k17b)"/>
             <line x1="300" y1="165" x2="295" y2="169" stroke="var(--ink-navy)" stroke-width="1.6" stroke-linecap="round" filter="url(#k17b)"/>
             <text x="405" y="159" fill="var(--ink-navy)" font-size="15" text-anchor="middle" font-weight="bold">128 线程</text>
-            <text x="405" y="177" fill="var(--ink-navy)" font-size="12" text-anchor="middle">(2 块 × 64)</text>
+            <text x="405" y="177" fill="var(--ink-navy)" font-size="12" text-anchor="middle">（2 块 × 64）</text>
             <rect x="530" y="153" width="5" height="5" fill="none" stroke="var(--ink-navy)" stroke-width="1" filter="url(#k17b)"/>
             <rect x="537" y="153" width="5" height="5" fill="none" stroke="var(--ink-navy)" stroke-width="1" filter="url(#k17b)"/>
             <rect x="544" y="153" width="5" height="5" fill="none" stroke="var(--ink-navy)" stroke-width="1" filter="url(#k17b)"/>
@@ -220,7 +220,7 @@
             <line x1="300" y1="240" x2="295" y2="236" stroke="var(--ink-navy)" stroke-width="1.6" stroke-linecap="round" filter="url(#k17b)"/>
             <line x1="300" y1="240" x2="295" y2="244" stroke="var(--ink-navy)" stroke-width="1.6" stroke-linecap="round" filter="url(#k17b)"/>
             <text x="400" y="234" fill="var(--ink-navy)" font-size="15" text-anchor="middle" font-weight="bold">200 万+ 线程</text>
-            <text x="400" y="252" fill="var(--ink-navy)" font-size="12" text-anchor="middle">(4096 块 × 512)</text>
+            <text x="400" y="252" fill="var(--ink-navy)" font-size="12" text-anchor="middle">（4096 块 × 512）</text>
             <rect x="540" y="228" width="4" height="4" fill="none" stroke="var(--ink-navy)" stroke-width="1" filter="url(#k17b)"/>
             <rect x="546" y="228" width="4" height="4" fill="none" stroke="var(--ink-navy)" stroke-width="1" filter="url(#k17b)"/>
             <rect x="552" y="228" width="4" height="4" fill="none" stroke="var(--ink-navy)" stroke-width="1" filter="url(#k17b)"/>
@@ -320,7 +320,7 @@
             <line x1="226" y1="252" x2="226" y2="274" stroke="var(--ink-red)" stroke-width="1.4" filter="url(#k17c)"/>
             <line x1="226" y1="274" x2="221" y2="268" stroke="var(--ink-red)" stroke-width="1.4" stroke-linecap="round" filter="url(#k17c)"/>
             <line x1="226" y1="274" x2="231" y2="268" stroke="var(--ink-red)" stroke-width="1.4" stroke-linecap="round" filter="url(#k17c)"/>
-            <text x="190" y="296" font-size="14" text-anchor="middle"><tspan fill="var(--ink-red)">线程 5</tspan><tspan fill="var(--ink-navy)">, </tspan><tspan fill="var(--ink-blue)">块 0</tspan></text>
+            <text x="190" y="296" font-size="14" text-anchor="middle"><tspan fill="var(--ink-red)">线程 5</tspan><tspan fill="var(--ink-navy)">， </tspan><tspan fill="var(--ink-blue)">块 0</tspan></text>
             <text x="190" y="318" font-size="15" font-weight="bold" text-anchor="middle"><tspan fill="var(--ink-navy)">5 + ( </tspan><tspan fill="var(--ink-blue)">0</tspan><tspan fill="var(--ink-navy)"> × </tspan><tspan fill="var(--ink-green)">64</tspan><tspan fill="var(--ink-navy)"> ) = </tspan><tspan fill="var(--ink-red)">5</tspan></text>
             <text x="190" y="338" fill="var(--ink-navy)" font-size="13" text-anchor="middle">→ 处理元素 5</text>
             <text x="510" y="214" fill="var(--ink-blue)" font-size="14" text-anchor="middle" font-weight="bold">块 1</text>
@@ -344,7 +344,7 @@
             <line x1="546" y1="252" x2="546" y2="274" stroke="var(--ink-red)" stroke-width="1.4" filter="url(#k17c)"/>
             <line x1="546" y1="274" x2="541" y2="268" stroke="var(--ink-red)" stroke-width="1.4" stroke-linecap="round" filter="url(#k17c)"/>
             <line x1="546" y1="274" x2="551" y2="268" stroke="var(--ink-red)" stroke-width="1.4" stroke-linecap="round" filter="url(#k17c)"/>
-            <text x="510" y="296" font-size="14" text-anchor="middle"><tspan fill="var(--ink-red)">线程 5</tspan><tspan fill="var(--ink-navy)">, </tspan><tspan fill="var(--ink-blue)">块 1</tspan></text>
+            <text x="510" y="296" font-size="14" text-anchor="middle"><tspan fill="var(--ink-red)">线程 5</tspan><tspan fill="var(--ink-navy)">， </tspan><tspan fill="var(--ink-blue)">块 1</tspan></text>
             <text x="510" y="318" font-size="15" font-weight="bold" text-anchor="middle"><tspan fill="var(--ink-navy)">5 + ( </tspan><tspan fill="var(--ink-blue)">1</tspan><tspan fill="var(--ink-navy)"> × </tspan><tspan fill="var(--ink-green)">64</tspan><tspan fill="var(--ink-navy)"> ) = </tspan><tspan fill="var(--ink-red)">69</tspan></text>
             <text x="510" y="338" fill="var(--ink-navy)" font-size="13" text-anchor="middle">→ 处理元素 69</text>
             <text x="350" y="374" fill="var(--ink-blue)" font-size="14" text-anchor="middle" font-weight="bold">128 元素全局数组</text>
@@ -466,11 +466,11 @@
 <!-- Section 3 -->
 <h2><span class="hl-yellow">微小线程块的隐性代价</span></h2>
 <p>再看一个几乎人人都会踩的坑，它直接连着硬件底层的执行机制。别忘了，硬件真正的执行单位是 Warp（线程束）——固定由 32 个线程捆绑同行的队伍。硬件绝不会把不同线程块里的线程拼凑进同一个 Warp，而且哪怕你只用了一丁点，它也照样按整整 32 个线程的满编 Warp 扣留资源。</p>
-<p>看看启动极小线程块会发生什么：假设每个块只配 2 个线程。硬件依然得为它们预留一整个 32 通道的 Warp，照旧为 32 条通道取指、译码、烧电，结果只有 2 条通道在干正事，剩下 30 条通道全程关停干瞪眼。</p>
+<p>看看启动极小线程块会发生什么：假设每个块只配 2 个线程。硬件依然得为它们预留一整个 32 通道的 Warp，照旧为 32 条通道取指、译码、耗电，结果只有 2 条通道执行有效工作，其余 30 条通道全程关闭闲置。</p>
 <p class="text-red"><span class="arrow">↳</span> 算下来效率只有大约 <strong class="hl-red">6%</strong>。你掏了整组 Warp 的钱，却只用上了十六分之一。</p>
-<p>而 <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code>（单线程启动）更是最糟糕的极端情况：一条低频 GPU 通道孤军奋战，身边没有其他线程帮忙隐藏访存延迟，芯片上其余所有单元全部闲置，还得白挨一笔把数据搬进 GPU 再搬回来的传输开销。你把一台为百万并发而造的机器拿来跑单线程任务，自然会被主频高得多、专为单打独斗设计的 CPU 核心按在地上摩擦。</p>
-<p>这正是为什么真正的 GPU 代码里绝不会出现 2 或 37 这种线程块大小。一个 37 线程的块会先填满 1 个 32 线程的 Warp，剩下多出的 5 个线程会被挤进第 2 个 Warp，导致第 2 个 Warp 里绝大部分通道白白浪费。</p>
-<p class="text-blue"><span class="arrow">↳</span> 线程块大小必须永远取 32 的整数倍——通常是 128、256 或 512——这样每个 Warp 都能塞得严严实实，不留空跑的通道。硬件底层那个“32”的魔法数字，一路向上穿透，直接决定了你在代码顶层该如何配置启动参数。</p>
+<p>而 <code>add&lt;&lt;&lt;1, 1&gt;&gt;&gt;()</code>（单线程启动）更是最糟糕的极端情况：一条低频 GPU 通道孤军奋战，身边没有其他线程帮忙隐藏访存延迟，芯片上其余所有单元全部闲置，还得白白承受把数据搬进 GPU 再搬回来的传输开销。你把一台专为百万级并发打造的机器拿来跑单线程任务，性能自然惨败给主频高得多、专为单线程执行设计的单个 CPU 核心。</p>
+<p>正因如此，实际工程中的 GPU 代码绝不会使用 2 或 37 这种线程块大小。一个 37 线程的块会先填满 1 个 32 线程的 Warp，多出来的 5 个线程则会溢入第 2 个 Warp，导致第 2 个 Warp 中绝大部分通道白白闲置。</p>
+<p class="text-blue"><span class="arrow">↳</span> 线程块大小总是取 32 的整数倍——通常是 128、256 或 512——让每个 Warp 都满编塞实，不留空闲通道。硬件底层“32”这个关键数字一路向上传导，直接决定了你在顶层该如何启动代码。</p>
 <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
 <svg viewBox="0 0 700 470" width="100%" height="auto" style="display:block;font-family:'Patrick Hand',cursive;overflow:visible;">
             <defs>
@@ -518,7 +518,7 @@
             <rect x="222" y="166" width="11" height="15" fill="none" stroke="var(--ink-navy)" stroke-width="1" opacity="0.5" filter="url(#k17e)"/>
             <text x="130" y="250" fill="var(--ink-navy)" font-size="13" text-anchor="middle">活跃 2 / 32</text>
             <text x="130" y="270" fill="var(--ink-red)" font-size="13" text-anchor="middle" font-weight="bold">效率 6.25%</text>
-            <text x="130" y="290" fill="var(--ink-red)" font-size="13" text-anchor="middle" font-weight="bold" font-style="italic">极差!</text>
+            <text x="130" y="290" fill="var(--ink-red)" font-size="13" text-anchor="middle" font-weight="bold" font-style="italic">极差！</text>
             <text x="350" y="106" fill="var(--ink-blue)" font-size="13" text-anchor="middle" font-weight="bold">块大小 = 32</text>
             <text x="350" y="124" fill="var(--ink-navy)" font-size="11" text-anchor="middle">1 Warp 满编</text>
             <rect x="262" y="150" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
@@ -555,10 +555,10 @@
             <rect x="442" y="166" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
             <text x="350" y="250" fill="var(--ink-navy)" font-size="13" text-anchor="middle">活跃 32 / 32</text>
             <text x="350" y="270" fill="var(--ink-green)" font-size="13" text-anchor="middle" font-weight="bold">效率 100%</text>
-            <text x="350" y="290" fill="var(--ink-green)" font-size="13" text-anchor="middle" font-weight="bold" font-style="italic">完美!</text>
+            <text x="350" y="290" fill="var(--ink-green)" font-size="13" text-anchor="middle" font-weight="bold" font-style="italic">完美！</text>
             <text x="570" y="106" fill="var(--ink-blue)" font-size="13" text-anchor="middle" font-weight="bold">块大小 = 37</text>
             <text x="570" y="124" fill="var(--ink-navy)" font-size="11" text-anchor="middle">占 2 个 Warp</text>
-            <text x="498" y="140" fill="var(--ink-navy)" font-size="10" text-anchor="start">warp 0</text>
+            <text x="498" y="140" fill="var(--ink-navy)" font-size="10" text-anchor="start">Warp 0</text>
             <rect x="498" y="146" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
             <rect x="510" y="146" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
             <rect x="522" y="146" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
@@ -591,7 +591,7 @@
             <rect x="654" y="162" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
             <rect x="666" y="162" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
             <rect x="678" y="162" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
-            <text x="498" y="196" fill="var(--ink-navy)" font-size="10" text-anchor="start">warp 1</text>
+            <text x="498" y="196" fill="var(--ink-navy)" font-size="10" text-anchor="start">Warp 1</text>
             <rect x="498" y="202" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
             <rect x="510" y="202" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
             <rect x="522" y="202" width="11" height="15" fill="var(--ink-green)" stroke="var(--ink-green)" stroke-width="1" filter="url(#k17e)"/>
@@ -626,7 +626,7 @@
             <rect x="678" y="218" width="11" height="15" fill="none" stroke="var(--ink-navy)" stroke-width="1" opacity="0.5" filter="url(#k17e)"/>
             <text x="570" y="250" fill="var(--ink-navy)" font-size="13" text-anchor="middle">活跃 37 / 64</text>
             <text x="570" y="270" fill="var(--ink-red)" font-size="13" text-anchor="middle" font-weight="bold">效率 57.8%</text>
-            <text x="570" y="290" fill="var(--ink-red)" font-size="13" text-anchor="middle" font-weight="bold" font-style="italic">浪费!</text>
+            <text x="570" y="290" fill="var(--ink-red)" font-size="13" text-anchor="middle" font-weight="bold" font-style="italic">浪费！</text>
             <line x1="60" y1="314" x2="640" y2="314" stroke="var(--ink-blue)" stroke-width="0.8" stroke-dasharray="3,4" filter="url(#k17e)"/>
             <text x="350" y="344" fill="var(--ink-blue)" font-size="14" text-anchor="middle" font-weight="bold">合理块大小 — 永远取 32 的倍数</text>
             <rect x="230" y="360" width="64" height="34" rx="5" fill="none" stroke="var(--ink-green)" stroke-width="1.8" filter="url(#k17e)"/>

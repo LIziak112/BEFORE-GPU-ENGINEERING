@@ -54,7 +54,7 @@
 <h2><span class="hl-green">2. 张量并行（Tensor Parallelism）</span></h2>
 <p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">那么，当模型本身大到单颗芯片都塞不下时该怎么办？现在你必须拆分模型本身，而不仅仅是拆分数据了。</p>
 <p>第二种方法叫张量并行，直接把模型的单个网络层劈开分给多颗 GPU。把模型里一次庞大的矩阵运算纵向切分，每颗 GPU 只存这一层的一部分权重，只算这一层的一部分活。</p>
-<p>代价立竿见影且极其严酷。因为你把同一道运算硬拆到了多块芯片上，芯片之间必须不断把各自的局部结果拼起来才能完成这一步计算——而且这种汇总发生在模型深处、贯穿每一层、覆盖每一个 token。结果就是张量并行会产生持续不断、密度极高的通信，计算每推进一个 token，芯片之间就得来回倒腾好几轮数据。这种切法只有在 GPU 之间连着极快、极短的高速互联通道（如 NVLink）时才玩得转，因为通信实在太频繁，哪怕一丝延迟都会立刻吞噬全部性能。你只能把张量并行局限在紧挨在一起的一小簇高带宽芯片内部，绝不能跨过慢速网络去铺开。</p>
+<p>代价立竿见影且极其严酷。因为你把同一道运算硬拆到了多块芯片上，芯片之间必须不断把各自的局部结果拼起来才能完成这一步计算——而且这种汇总发生在模型深处、贯穿每一层、覆盖每一个 Token。结果就是张量并行会产生持续不断、密度极高的通信，计算每推进一个 Token，芯片之间就得高频交换多轮数据。这种切法只有在 GPU 之间连着极快、极短的高速互联通道（如 NVLink）时才行得通，因为通信实在太频繁，哪怕一丝延迟都会立刻吞噬全部性能。你只能把张量并行局限在紧挨在一起的一小簇高带宽芯片内部，绝不能跨过慢速网络去铺开。</p>
 <!-- Section: Pipeline Parallelism -->
 <h2><span class="hl-blue">3. 流水线并行（Pipeline Parallelism）</span></h2>
 <p>第三种方法叫流水线并行，换了个方向下刀。它不劈开单个网络层，而是把一整层一整层分别放进不同的 GPU：前几层放第一颗芯片，中间层放下一颗，后几层再放另一颗，就像工厂装配线上的各个工位。</p>
@@ -70,7 +70,7 @@
 <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
 <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
 <p>把全局收拢一下：模型体量撑破了单颗 GPU 的边界，逼着你把它拆到多颗芯片上；而只要一拆，就必然产生通信，因为原本连成一体的计算如今横跨了物理分离的多块硅片。</p>
-<p>数据并行复制整套模型，只在步末同步时集中通信；张量并行切分每一层，通信密不透风，因此必须死守最快互联、局限在本地节点内；流水线并行按层排成装配线，交接轻量却容易冒出闲置气泡，需要靠源源不断的微批次流把气泡压扁。</p>
+<p>数据并行复制整套模型，只在步末同步时集中通信；张量并行切分每一层，通信持续不断，因此必须依赖最快的高速互联、限制在单机节点内部；流水线并行按层排成装配线，交接轻量却容易冒出闲置气泡，需要靠源源不断的微批次流把气泡压扁。</p>
 <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">一旦你的任务撑破了单台机器的边界，<br/>
 <span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">真正的敌人就不再是计算本身，而是让机器彼此对话的代价。</strong></span><br/>
             一切优秀的分布式设计，归根结底都是在想方设法让机器少说话。</p>

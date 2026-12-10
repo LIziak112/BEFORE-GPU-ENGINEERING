@@ -130,7 +130,7 @@
         "text-red"
       ],
       "src_html": "<span class=\"arrow\">↳</span> The punchline of the slope: you buy a new chip with double the FLOPS, so the workers can now carve 200 a second. What changed? Nothing. The road is still delivering 20 bricks a second. The workers just sit idle twice as fast. <strong class=\"hl-pink\">Zero speedup.</strong>",
-      "zh_html": "<span class=\"arrow\">↳</span> 斜坡区最扎心的真相就在这儿：你花大价钱买了块 FLOPS 翻倍的新芯片，工人现在每秒能雕 200 块砖。结果呢？什么也没变。马路每秒依然只送来 20 块砖，工人只是以两倍的速度干完、然后更早开始发呆。<strong class=\"hl-pink\">零加速。</strong>"
+      "zh_html": "<span class=\"arrow\">↳</span> 斜坡区最残酷的现实就在这儿：你花大价钱买了块 FLOPS 翻倍的新芯片，工人现在每秒能雕 200 块砖。结果呢？什么也没变。马路每秒依然只送来 20 块砖，工人只是以两倍的速度干完、然后更早开始发呆。<strong class=\"hl-pink\">零加速。</strong>"
     },
     {
       "id": "block_15",
@@ -218,7 +218,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "That is why raising a chip's math power without thinking about its bandwidth can be the biggest waste of money there is. A chip running at <span class=\"text-red bold\">20 percent utilization</span> isn't a chip that is lazy. It is a chip whose workers are standing around <strong class=\"hl-yellow\">waiting for a jammed road to clear</strong>.",
-      "zh_html": "这就是为什么只顾着拉高芯片算力、却不看带宽，往往是最大的冤枉钱。一块利用率只有 <span class=\"text-red bold\">20%</span> 的芯片并不是在偷懒，而是满屋子工人都站在那儿，<strong class=\"hl-yellow\">干等着堵死的马路疏通</strong>。"
+      "zh_html": "所以，脱离带宽去单纯拔高芯片算力，往往是最大的资金浪费。一块利用率只有 <span class=\"text-red bold\">20%</span> 的芯片并不是在偷懒，而是满屋子工人都站在那儿，<strong class=\"hl-yellow\">干等着堵死的马路疏通</strong>。"
     },
     {
       "id": "block_27",
@@ -246,7 +246,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "When code hits the flat roof, it means every core is running its hands at full speed and there is simply no faster gear left.",
-      "zh_html": "当代码顶到平顶时，意味着每一颗核心都已经把双手抡到了极限，再也找不到更高的挡位。"
+      "zh_html": "代码顶到平顶，就意味着每一颗核心都已经把双手抡到了极限，再也找不到更高的挡位。"
     },
     {
       "id": "block_31",

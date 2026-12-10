@@ -70,7 +70,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So instead, the kitchen forms teams of 32. Now the head cook manages around <span class=\"hl-yellow\">100 teams</span> instead of 3200 people. The management problem just shrank by a factor of 32, and it did not cost any actual cooking speed.",
-      "zh_html": "换个办法：把后厨按每 32 人编成一队。现在主厨只需要管大约 <span class=\"hl-yellow\">100 个小队</span>，而不再是 3200 个单兵。管理规模瞬间缩小了 32 倍，而且丝毫没有牺牲实际的做菜速度。"
+      "zh_html": "换个办法：把后厨按每 32 人编成一队。现在主厨只需要管大约 <span class=\"hl-yellow\">100 个小队</span>，而不再是 3200 个单兵。管理规模瞬间缩减到原来的 1/32，而且丝毫没有牺牲实际的做菜速度。"
     },
     {
       "id": "block_7",
@@ -123,7 +123,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now the real question underneath all of this: <strong>why bundle at all?</strong> Why not just give every single thread its own manager and let it run free? It feels more flexible, so why is it actually a disaster? There are real physical reasons, and they are worth seeing one by one.",
-      "zh_html": "顺着往下追问核心问题：<strong>到底为什么要把线程捆在一起？</strong>直接给每个线程配一位专属管家、让它们各自放飞岂不是更灵活？为什么这种做法在硬件上反而是一场灾难？背后有三条硬邦邦的物理铁律，值得逐条拆开来看。"
+      "zh_html": "顺着往下追问核心问题：<strong>到底为什么要把线程捆在一起？</strong>直接给每个线程配一位专属管家、让它们各自独立运行，岂不是更灵活？为什么这种做法在硬件上反而是一场灾难？背后有三条硬邦邦的物理铁律，值得逐条拆开来看。"
     },
     {
       "id": "block_14",
@@ -151,14 +151,14 @@
       "tag": "p",
       "classes": [],
       "src_html": "That is a fair amount of equipment for a single worker. Now give every single thread its own copy of all that, and three things break:",
-      "zh_html": "单单伺候一个工人，这套班子就已经不轻了。要是给成千上万个线程全都各自配齐一整套，三件事会瞬间崩盘："
+      "zh_html": "单单服务一个工人，这套装备就已经不轻了。要是给成千上万个线程全都各自配齐一整套，三件事会瞬间崩盘："
     },
     {
       "id": "block_18",
       "tag": "li",
       "classes": [],
       "src_html": "<strong class=\"hl-yellow\">The control tax:</strong> Put a separate supervisor and a separate checker on top of every cook, and a kitchen of 3200 cooks now also has 3200 supervisors and 3200 checkers. The cost and the paperwork of managing that crowd becomes impossible. The scheduler simply melts under its own bookkeeping.",
-      "zh_html": "<strong class=\"hl-yellow\">控制税爆表：</strong>给每位厨师都配一名专属领班和一名质检员，3200 名厨师的后厨就会凭空多出 3200 名领班和 3200 名质检员。管理这支庞大队伍的成本和文书开销直接失控，调度器光记账就把自己压垮了。"
+      "zh_html": "<strong class=\"hl-yellow\">高昂的控制税：</strong>给每位厨师都配一名专属领班和一名质检员，3200 名厨师的后厨就会凭空多出 3200 名领班和 3200 名质检员。管理这支庞大队伍的成本和文书开销直接失控，调度器光记账就把自己压垮了。"
     },
     {
       "id": "block_19",
@@ -179,7 +179,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So the GPU's answer to all three is the <strong class=\"hl-blue\">warp</strong>. One supervisor, one checker, 32 workers underneath. The management cost drops by 32x, the saved space gets filled with more actual workers, and the wiring stays simple because there is one order flowing to the whole group. The chip stays mostly math and barely any management, which is the entire reason it can grind through millions of operations without stalling.",
-      "zh_html": "面对这三道难题，GPU 给出的统一解法就是 <strong class=\"hl-blue\">Warp</strong>：一名领班、一名质检员，下面统管 32 个工人。管理开销瞬间骤降 32 倍，省下来的硅片面积全用来塞进更多计算单元，全组共用一条指令也让走线极其规整。整颗芯片几乎全是算力、几乎没有冗余管理，这正是它能够连轴碾压数百万次运算而不卡壳的根本原因。"
+      "zh_html": "面对这三道难题，GPU 给出的统一解法就是 <strong class=\"hl-blue\">Warp</strong>：一名领班、一名质检员，下面统管 32 个工人。管理开销瞬间骤降至原来的 1/32，省下来的硅片面积全用来塞进更多计算单元，全组共用一条指令也让走线极其规整。整颗芯片几乎全是算力、几乎没有冗余管理，这正是它能够连轴碾压数百万次运算而不卡壳的根本原因。"
     },
     {
       "id": "block_22",
@@ -483,7 +483,7 @@
       "src": "Saves silicon: 32x fewer managers",
       "keep_as_is": false,
       "max_cjk_chars": 19,
-      "zh": "省硅片：管家减少 32 倍"
+      "zh": "省硅片：管家减至 1/32"
     }
   ]
 }

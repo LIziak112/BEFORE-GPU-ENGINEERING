@@ -91,7 +91,7 @@
         "text-blue"
       ],
       "src_html": "<span class=\"arrow\">↳</span> Now you can see why high occupancy looks good. More warps loaded means more backup, more ready work to switch to, more chances to hide the waiting. So far the instinct holds.",
-      "zh_html": "<span class=\"arrow\">↳</span> 到这里，高占用率看起来确实很香：驻留的 Warp 越多，替补席就越厚，随时能切过去干的就绪任务就越多，藏住访存等待的机会也越大。到这一步为止，直觉还是成立的。"
+      "zh_html": "<span class=\"arrow\">↳</span> 到这里，高占用率看起来确实很诱人：驻留的 Warp 越多，替补席就越厚，随时能切过去干的就绪任务就越多，藏住访存等待的机会也越大。到这一步为止，直觉还是成立的。"
     },
     {
       "id": "block_10",
@@ -168,7 +168,7 @@
       "tag": "li",
       "classes": [],
       "src_html": "<strong>Second, each thread now has independent work to chew on.</strong> While the first of its four numbers is still in transit from memory, the thread can already be doing math on instructions queued for the others. It keeps its own pipeline busy instead of just waiting.",
-      "zh_html": "<strong>第二，每个线程手里都有了彼此独立的活可以嚼。</strong>当这四个数里的第一个还在从内存往回搬的路上时，这个线程就已经可以对排在后面的其他数据执行运算，靠自己就把流水线喂得饱饱的，不必傻等。"
+      "zh_html": "<strong>第二，每个线程手里都有了彼此独立的计算可以推进。</strong>当这四个数里的第一个还在从内存往回搬的路上时，这个线程就已经可以对排在后面的其他数据执行运算，靠自己就能让流水线保持满载运转，不必原地空等。"
     },
     {
       "id": "block_21",
@@ -203,7 +203,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Take registers. Say an SM has a fixed budget of them. If each thread uses few registers, loads of threads fit and occupancy is high. But the moment your code gets complex and each thread needs more variables, each thread eats more registers, and suddenly <strong class=\"hl-red bold\">only half as many threads fit on the SM</strong>. The rest wait in line. Your occupancy just got cut in half, not by choice but because you ran out of register space.",
-      "zh_html": "拿寄存器举例。一颗 SM 的寄存器总预算是一定的。如果每个线程只占很少几个寄存器，SM 里就能塞进一大批线程，占用率自然高；可一旦你的代码变复杂、每个线程需要存放更多局部变量，单线程吃掉的寄存器翻倍，瞬间就<strong class=\"hl-red bold\">只能塞下原来一半的线程</strong>，剩下的只能在门外排队。你的占用率就这样腰斩了——不是你主动调低的，而是寄存器池已经被分完了。"
+      "zh_html": "拿寄存器举例。一颗 SM 的寄存器总预算是一定的。如果每个线程只占很少几个寄存器，SM 里就能塞进一大批线程，占用率自然高；可一旦你的代码变复杂、每个线程需要存放更多局部变量，单线程占用的寄存器变多，SM 里瞬间就<strong class=\"hl-red bold\">只能塞下原来一半的线程</strong>，剩下的只能在门外排队。你的占用率就这样腰斩了——不是你主动调低的，而是寄存器池已经被分完了。"
     },
     {
       "id": "block_26",

@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Here's the strangest fact about a GPU. Its individual cores are not smart and they are not fast. Each one is a <strong class=\"hl-green\">dumb little worker</strong> with a slow clock, far weaker than a single CPU core. And yet the GPU as a whole runs circles around the CPU on the right work.",
-      "zh_html": "GPU 身上有一个最反直觉的事实：它的单个核心既不聪明，跑得也不快。每个核心都只是一个主频偏低的<strong class=\"hl-green\">“笨”小工人</strong>，单打独斗远不如一颗 CPU 核心。可在合适的任务上，整块 GPU 却能把 CPU 甩开几条街。"
+      "zh_html": "GPU 身上有一个最反直觉的事实：它的单个核心既不聪明，跑得也不快。每个核心都只是一个主频偏低的<strong class=\"hl-green\">“笨”小工人</strong>，单打独斗远不如一颗 CPU 核心。可在合适的任务上，整块 GPU 却能把 CPU 远远甩在身后。"
     },
     {
       "id": "block_3",
@@ -95,7 +95,7 @@
         "text-blue"
       ],
       "src_html": "A CPU hates the wait. Its entire philosophy is, do not let the core sit idle, not for a microsecond. So it spends enormous resources making the wait disappear. Big caches keep data parked right next to the core so it rarely has to reach far. A branch predictor guesses what data will be needed next and fetches it early. Out-of-order execution lets it grab whatever work is ready and do that first instead of stalling. All of this is the CPU trying to <strong class=\"hl-blue\">erase the delay entirely</strong> so its one precious core never stops.",
-      "zh_html": "CPU 痛恨等待。它的整套设计哲学只有一句话：绝不让核心闲着，哪怕一微秒也不行。于是它不惜血本地砸入硅片资源，千方百计让等待消失：用硕大的缓存把数据停在核心触手可及的地方，尽量少跑远路；用分支预测提前猜下一步要什么数据并预先取回；用乱序执行顺手抓起任何已经就绪的指令先算，绝不原地干等。所做的一切，都是为了<strong class=\"hl-blue\">彻底抹除延迟</strong>，好让这颗金贵的核心永不停摆。"
+      "zh_html": "CPU 痛恨等待。它的整套设计哲学只有一句话：绝不让核心闲着，哪怕一微秒也不行。于是它不惜血本地砸入硅片资源，千方百计让等待消失：用硕大的缓存把数据停在核心触手可及的地方，尽量少跑远路；用分支预测提前预判下一步需要什么并尽早预取；用乱序执行顺手抓起任何已经就绪的指令先算，绝不原地干等。所做的一切，都是为了<strong class=\"hl-blue\">彻底抹除延迟</strong>，好让这颗金贵的核心永不停摆。"
     },
     {
       "id": "block_10",
@@ -130,7 +130,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "But a <strong>GPU-style dhaba</strong> has ten tables. Table one orders, and the roti will take five minutes. So the manager tells table one to wait, and instantly turns to table two whose order is ready and gets them going. Then table three. Then four. By the time he's worked through the other tables, table one's roti is done, and he swaps right back to them.",
-      "zh_html": "但一家 <strong>GPU 风格的烤饼小馆</strong>摆了十张桌子。1 号桌刚点完单，烤饼得等五分钟，掌柜二话不说让 1 号桌先歇着，转身立刻伺候已经准备好的 2 号桌，接着 3 号桌、4 号桌。等把其他几桌都打理完，1 号桌的饼刚好出炉，掌柜立刻无缝切回去上菜。"
+      "zh_html": "但一家 <strong>GPU 风格的烤饼小馆</strong>摆了十张桌子。1 号桌刚点完单，烤饼得等五分钟，掌柜二话不说让 1 号桌先歇着，转身立刻招呼已经准备好的 2 号桌，接着 3 号桌、4 号桌。等把其他几桌都打理完，1 号桌的饼刚好出炉，掌柜立刻无缝切回去上菜。"
     },
     {
       "id": "block_15",
@@ -148,7 +148,7 @@
         "text-blue"
       ],
       "src_html": "That's <strong class=\"hl-yellow\">latency hiding</strong> exactly. The delay did not get smaller. Table one still waited its full five minutes. But because there were always other tables with ready work to switch to, the cook stayed busy the entire time.",
-      "zh_html": "这就是如假包换的<strong class=\"hl-yellow\">延迟隐藏</strong>。单次等待并没有变短——1 号桌依然老老实实等足了五分钟。但因为总有其他就绪的餐桌可以立刻切过去伺候，厨师从头到尾都没闲着。"
+      "zh_html": "这就是如假包换的<strong class=\"hl-yellow\">延迟隐藏</strong>。单次等待并没有变短——1 号桌依然老老实实等足了五分钟。但因为总有其他就绪的餐桌可以立刻切过去招呼，厨师从头到尾都没闲着。"
     },
     {
       "id": "block_17",
@@ -613,7 +613,7 @@
       "src": "Ready next",
       "keep_as_is": false,
       "max_cjk_chars": 6,
-      "zh": "下一桌就绪"
+      "zh": "候补就绪"
     },
     {
       "id": "svg_0_t_20_s_0",
@@ -649,7 +649,7 @@
       "src": "Ordering...",
       "keep_as_is": false,
       "max_cjk_chars": 6,
-      "zh": "点单中……"
+      "zh": "正在点单"
     },
     {
       "id": "svg_0_t_22_s_0",
@@ -685,7 +685,7 @@
       "src": "Switches to T2 while T1 waits,",
       "keep_as_is": false,
       "max_cjk_chars": 17,
-      "zh": "1 号桌等待时切去伺候 2 号桌，"
+      "zh": "1 号桌等待时切去招呼 2 号桌，"
     },
     {
       "id": "svg_0_t_24_s_0",

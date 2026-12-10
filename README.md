@@ -82,7 +82,7 @@
 
 #### 同步与并发冒险
 
-- [第 23 章：__syncthreads 究竟在保护什么](synchronization-hazards/chapter-23.html)
+- [第 23 章：__syncthreads() 究竟在保护什么](synchronization-hazards/chapter-23.html)
 - [第 24 章：为什么会发生竞态条件](synchronization-hazards/chapter-24.html)
 - [第 25 章：什么才算“正确”的 CUDA 代码](synchronization-hazards/chapter-25.html)
 

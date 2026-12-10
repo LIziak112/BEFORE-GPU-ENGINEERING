@@ -116,7 +116,7 @@
             <rect x="345" y="120" width="30" height="40" fill="var(--hl-blue)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <text x="360" y="137" fill="var(--ink-black)" font-size="11" font-weight="bold" text-anchor="middle">T1</text>
             <rect x="345" y="145" width="30" height="15" fill="var(--hl-green)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="1" filter="url(#handdrawn)" />
-            <text x="360" y="156" fill="var(--ink-black)" font-size="9" text-anchor="middle">寄存</text>
+            <text x="360" y="156" fill="var(--ink-black)" font-size="9" text-anchor="middle">Reg</text>
 
             <!-- T2 -->
             <path d="M 400,105 L 400,115" fill="none" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
@@ -124,7 +124,7 @@
             <rect x="385" y="120" width="30" height="40" fill="var(--hl-blue)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <text x="400" y="137" fill="var(--ink-black)" font-size="11" font-weight="bold" text-anchor="middle">T2</text>
             <rect x="385" y="145" width="30" height="15" fill="var(--hl-green)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="1" filter="url(#handdrawn)" />
-            <text x="400" y="156" fill="var(--ink-black)" font-size="9" text-anchor="middle">寄存</text>
+            <text x="400" y="156" fill="var(--ink-black)" font-size="9" text-anchor="middle">Reg</text>
 
             <!-- T3 -->
             <path d="M 440,105 L 440,115" fill="none" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
@@ -132,7 +132,7 @@
             <rect x="425" y="120" width="30" height="40" fill="var(--hl-blue)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <text x="440" y="137" fill="var(--ink-black)" font-size="11" font-weight="bold" text-anchor="middle">T3</text>
             <rect x="425" y="145" width="30" height="15" fill="var(--hl-green)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="1" filter="url(#handdrawn)" />
-            <text x="440" y="156" fill="var(--ink-black)" font-size="9" text-anchor="middle">寄存</text>
+            <text x="440" y="156" fill="var(--ink-black)" font-size="9" text-anchor="middle">Reg</text>
 
             <!-- ellipsis dots -->
             <circle cx="475" cy="140" r="2" fill="var(--ink-navy)" filter="url(#handdrawn)" />
@@ -145,7 +145,7 @@
             <rect x="530" y="120" width="30" height="40" fill="var(--hl-blue)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="1.5" filter="url(#handdrawn)" />
             <text x="545" y="137" fill="var(--ink-black)" font-size="11" font-weight="bold" text-anchor="middle">T32</text>
             <rect x="530" y="145" width="30" height="15" fill="var(--hl-green)" opacity="0.35" stroke="var(--ink-navy)" stroke-width="1" filter="url(#handdrawn)" />
-            <text x="545" y="156" fill="var(--ink-black)" font-size="9" text-anchor="middle">寄存</text>
+            <text x="545" y="156" fill="var(--ink-black)" font-size="9" text-anchor="middle">Reg</text>
 
             <!-- Bottom Text SIMT -->
             <text x="460" y="195" fill="var(--ink-red)" font-size="12" font-weight="bold" text-anchor="middle">独立的硬件线程。</text>
@@ -155,8 +155,8 @@
 <p>换句话说：SIMD 把许多个数打包进一条宽通道，由单个线程驱动；SIMT 则给许多个线程各自配上窄通道，由同一条共享指令驱动。根源出自同一个直觉，执行形态却是镜像对称。</p>
 <!-- Section 4 -->
 <h2><span class="hl-yellow">分支测试：真正见分晓的时刻</span></h2>
-<p>现在上真正能照出差异的试金石：代码出现分支时会怎样？假设你写了这么一句：<code>如果数值大于 10 就翻倍，否则加 5。</code>恰好一半数据走左边，一半数据走右边。两套架构都得硬着头皮处理这件事，而它们各自的处理方式正是全部关键所在。</p>
-<p><strong>SIMD 靠的是<strong class="hl-pink">手动掩码（Manual Masking）</strong>。</strong>硬件一次性检查全部 16 个打包在一起的数值，生成一串位掩码——一排 1 和 0，用来标出哪条通道满足条件。接着它对所有通道都做一遍翻倍，但只保留掩码为 1 的通道结果；再对所有通道都做一遍加 5，只保留掩码为 0 的通道结果。两条分支它都算了一遍，再靠掩码逐通道扔掉不需要的那一半。这套办法确实管用，但极其僵硬，程序员往往得亲手把这些掩码逻辑写出来。碰上复杂的循环，自己手搓掩码简直是一种折磨。</p>
+<p>现在来看真正能照出两者差异的试金石：代码出现分支时会怎样？假设你写了这么一句：<code>如果数值大于 10，就翻倍；否则加 5。</code>恰好一半数据走左边，一半数据走右边。两套架构都得硬着头皮处理这件事，而它们各自的处理方式正是全部关键所在。</p>
+<p><strong>SIMD 靠的是<strong class="hl-pink">手动掩码（Manual Masking）</strong>。</strong>硬件一次性检查全部 16 个打包在一起的数值，生成一串位掩码——一排 1 和 0，用来标出哪条通道满足条件。接着它对所有通道都做一遍翻倍，但只保留掩码为 1 的通道结果；再对所有通道都做一遍加 5，只保留掩码为 0 的通道结果。两条分支它都算了一遍，再靠掩码逐通道扔掉不需要的那一半。这套办法确实管用，但极其僵硬，程序员往往得亲手把这些掩码逻辑写出来。碰上复杂的循环，纯靠手工编写掩码简直是一种折磨。</p>
 <p><strong>SIMT 处理同一个分支靠的是<strong class="hl-blue">硬件串行化</strong>。</strong>Warp 先激活走 <code>if</code> 分支的那 16 个线程，屏蔽掉另外 16 个，跑完第一条路径；然后再翻转过来，屏蔽前 16 个、启用后 16 个，跑完 <code>else</code> 分支。两个阶段里每次都有一半工人坐着空转，Warp 效率直接跌到一半——这就是<strong class="hl-yellow">发散惩罚</strong>。</p>
 <!-- Section 5 -->
 <h2><span class="hl-green">真正的升级：灵活性</span></h2>

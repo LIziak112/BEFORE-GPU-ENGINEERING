@@ -203,7 +203,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Which is why real quantization is careful rather than crude. You handle those outliers specially instead of letting them ruin the range for everyone. You quantize in small groups so a wild value only spoils its own little neighborhood rather than the whole model. You keep the few genuinely sensitive parts of the model at higher precision while squeezing the rest hard, spending your bits where they matter. And you choose how far to push based on how much quality you can afford to lose. It's a dial, not a switch, and the skill is in turning it as far as you can before the answers start to suffer.",
-      "zh_html": "正因如此，工程里的量化从来不是粗放蛮干，而是精雕细琢：对离群值单独开小灶，不让它拉垮全局量程；按小组分段量化，让一个极端值最多只影响自己那一小块邻域，而波及不到整个模型；给少数真正敏感的模块保留更高精度，对其余部分则大胆压缩，把比特花在刀刃上。最终压到哪一档，取决于你能承受多少质量损失——量化是一枚旋钮，而非非黑即白的开关，真功夫在于在回答质量滑坡之前，把旋钮拧到恰到好处的极限。"
+      "zh_html": "正因如此，工程里的量化从来不是粗放蛮干，而是精雕细琢：对离群值单独隔离处理，不让它撑坏全局量程；按小组分块量化，让单个极端值最多只影响自己所在的一小块邻域，而波及不到整个模型；给少数真正敏感的模块保留更高精度，对其余部分则大胆压缩，把比特花在刀刃上。最终压到哪一档，取决于你能承受多少质量损失——量化是一枚旋钮，而非非黑即白的开关，真功夫在于在回答质量滑坡之前，把旋钮拧到恰到好处的极限。"
     },
     {
       "id": "block_26",

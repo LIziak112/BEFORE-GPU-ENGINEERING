@@ -68,7 +68,7 @@
 <li><span class="text-blue bold">访存受限：</span>计算很简单，但数据量极其庞大。想象一下<strong class="hl-blue">拷贝一座庞大的用户档案数据库</strong>——几乎没有任何算术，只是没完没了地把数据从内存搬进处理器。在这种场景下，更快的计算核心毫无用处，因为算术单元从来不是瓶颈，瓶颈在于搬运数据的通道。你需要的是更高的内存带宽，往里堆 FLOPS 纯属白花钱。</li>
 <li><span class="text-red bold">算力受限：</span>数据微乎其微，但算术极其繁重。想象一下<strong class="hl-pink">暴力破解密码</strong>——输入不过是一个 8 字符的字符串，却要拿它跑上数百万轮复杂运算。这时就算把内存高速公路拓得再宽也无济于事，因为根本没多少数据需要搬运。你需要的是更快的处理器和更猛的原始算力，往里堆带宽纯属浪费钱。</li>
 </ol>
-<p>正因如此，“哪块 GPU 最好”从来没有标准答案。需要搬运海量数据的任务渴求 <strong class="hl-yellow">HBM 级别的超高带宽</strong>；对着少量数据死磕重度运算的任务则渴求<strong class="hl-green">原始算力</strong>。选硬件要对齐真正的瓶颈，而不是对着参数表盲买。</p>
+<p>正因如此，“哪块 GPU 最好”从来没有标准答案。需要搬运海量数据的任务渴求 <strong class="hl-yellow">HBM 级别的超高带宽</strong>；在少量数据上密集执行重度运算的任务则渴求<strong class="hl-green">原始算力</strong>。选硬件要对齐真正的瓶颈，而不是对着参数表盲买。</p>
 <!-- Hand-drawn Memory Routing Diagram -->
 <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
 <svg viewBox="0 0 600 260" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
@@ -151,7 +151,7 @@
 <p>这就引出了下一个问题：GPU 用的 HBM 和 GDDR，到底差在哪儿？它们都是 GPU 的显存，但押注的方向截然相反——一个押注高频速度，另一个押注超宽位宽。</p>
 <p><strong>GDDR 就像<span class="hl-blue" style="padding: 0 4px;">单枪匹马的极速外卖员</span>。</strong>它是一颗颗独立焊在 GPU 周围主板上的小芯片，跑在一条相对狭窄的路上，但时钟频率飙得极高。它成本低、供货广，非常适合游戏场景——数据体量不算极端，但要求送得够快。窄街上跑个飞毛腿，正好合拍。</p>
 <p><strong>HBM 则像<span class="hl-pink" style="padding: 0 4px;">庞大的货运专列</span>。</strong>它不再把显存颗粒散铺在主板上，而是像盖高楼一样把多片裸片垂直堆叠起来，紧贴着 GPU 核心安家。它走的是宽到离谱的通道——数千根微型导线并排同步传数据。单条车道的频率或许比 GDDR 慢，但车道实在太宽，一趟就能倾泻出一整卡车的数据。</p>
-<p class="text-blue"><span class="arrow">↳</span> 这就是为什么每一颗正经的 AI 芯片（比如用来训练大模型的 H100 和 A100）全都上了 HBM。LLM 需要<strong class="hl-yellow">成片成海地批量搬运数据</strong>且绝不能堵车，唯有超宽位宽能扛得住。</p>
+<p class="text-blue"><span class="arrow">↳</span> 正因如此，几乎所有主力 AI 芯片（比如训练大模型的 H100 和 A100）都清一色采用 HBM。LLM 需要<strong class="hl-yellow">海量数据的成批吞吐</strong>且绝不能堵车，唯有超宽位宽能扛起这副重担。</p>
 <p>代价则是 HBM 造价高昂、工艺极难，所以它只驻扎在数据中心里，而不会出现在你的游戏主机上。</p>
 <div style="margin-bottom: var(--grid-size); text-align: center;">
 <p class="handwritten-highlight text-blue" style="margin-bottom: 0; text-align: center;">↳ 感受两者差异最直观的画面：</p>

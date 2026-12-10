@@ -29,7 +29,9 @@
     {
       "id": "block_1",
       "tag": "span",
-      "classes": ["annotation"],
+      "classes": [
+        "annotation"
+      ],
       "src_html": "*worked out from first principles*",
       "zh_html": "*从第一性原理出发推导*"
     },
@@ -50,7 +52,9 @@
     {
       "id": "block_4",
       "tag": "p",
-      "classes": ["text-blue"],
+      "classes": [
+        "text-blue"
+      ],
       "src_html": "<span class=\"arrow\">↳</span> So the claim is incomplete. The real question isn't \"does the GPU have more cores.\" It's <strong class=\"hl-green\">\"what kind of work lets thousands of weak cores beat a handful of strong ones?\"</strong> And the answer isn't in the chip. It's in the math.",
       "zh_html": "<span class=\"arrow\">↳</span> 所以这句话只说了一半。真正的问题不是“GPU 的核心是不是更多”，而是<strong class=\"hl-green\">“究竟什么形态的任务，能让几千个弱核心碾压寥寥几个强核心？”</strong>答案并不在芯片里，而在数学结构本身。"
     },
@@ -71,7 +75,10 @@
     {
       "id": "block_7",
       "tag": "p",
-      "classes": ["formula-text", "text-blue"],
+      "classes": [
+        "formula-text",
+        "text-blue"
+      ],
       "src_html": "↳ Answer[slot 1] = (A × X) + (B × Y) + (C × Z)",
       "zh_html": "↳ 结果[第 1 格] = (A × X) + (B × Y) + (C × Z)"
     },
@@ -85,14 +92,18 @@
     {
       "id": "block_9",
       "tag": "p",
-      "classes": ["text-blue"],
+      "classes": [
+        "text-blue"
+      ],
       "src_html": "<span class=\"arrow\">↳</span> There is no order. They're 9 separate little math problems that happen to share input, and they could all be solved at the exact same instant without anyone noticing. That independence is the whole secret. Now watch why the same work splits two completely different ways.",
       "zh_html": "<span class=\"arrow\">↳</span> 它们之间不存在先后顺序。它们只是 9 道恰好共用同一批输入数据的独立小算术题，完全可以在同一瞬间全部算完而互不干扰。这种独立性就是全部秘密。接下来看同一份工作如何在两种芯片上走向截然不同的命运。"
     },
     {
       "id": "block_10",
       "tag": "span",
-      "classes": ["annotation"],
+      "classes": [
+        "annotation"
+      ],
       "src_html": "*each output cell C[i,j] is computed independently from Row i and Col j by its own thread, with zero cross-dependencies.*",
       "zh_html": "*每个输出格 C[i,j] 都由独立线程根据第 i 行与第 j 列单独算得，彼此之间零依赖。*"
     },
@@ -136,7 +147,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So it hands each output cell to its own tiny core. One worker per slot. Millions of slots, millions of workers, all firing together. But to really get why a CPU can't just copy that trick, you have to go one level down...",
-      "zh_html": "于是它把每个输出格子分配给各自的微型核心——一个坑位配一个工人，百万级任务齐发。不过，要真正理解为什么 CPU 没法照搬这招，我们得再往下钻一层……"
+      "zh_html": "于是它把每个输出格子分配给各自的微型核心——一格配一个工人，数百万个格子与工人同时开火。不过，要真正理解为什么 CPU 没法照搬这招，我们得再往下钻一层……"
     },
     {
       "id": "block_17",
@@ -176,7 +187,10 @@
     {
       "id": "block_22",
       "tag": "p",
-      "classes": ["formula-text", "text-blue"],
+      "classes": [
+        "formula-text",
+        "text-blue"
+      ],
       "src_html": "↳ Core = Manager (Control Unit) + Worker (ALU) + Pocket Memory (Registers)",
       "zh_html": "↳ 核心 = 管家（控制单元）+ 工人（ALU）+ 随身口袋（寄存器）"
     },
@@ -206,12 +220,14 @@
       "tag": "p",
       "classes": [],
       "src_html": "<strong class=\"hl-green\">A GPU core</strong> does the exact opposite. It takes one manager and puts it in charge of <em>thousands</em> of workers. One manager shouts \"001\" a single time, and thousands of workers all add at the exact same instant. No worker thinks for itself. That's <strong class=\"hl-yellow\">SIMT (Single Instruction, Multiple Threads)</strong>. One command, a whole army moving in lockstep.",
-      "zh_html": "<strong class=\"hl-green\">GPU 核心</strong>的做法正好相反：它让一位精简的管家统一指挥<em>成百上千</em>个工人。管家只需喊一声“001”，成千上万个工人就在同一瞬间齐刷刷做加法，谁也不用自己动脑。这就是 <strong class=\"hl-yellow\">SIMT（单指令多线程）</strong>——一道号令，整支大军步调一致地推进。"
+      "zh_html": "<strong class=\"hl-green\">GPU 核心</strong>的做法正好相反：它让一位精简的管家统一指挥<em>数千</em>个工人。管家只需喊一声“001”，数千个工人就在同一瞬间齐刷刷做加法，谁也不用自己动脑。这就是 <strong class=\"hl-yellow\">SIMT（单指令多线程）</strong>——一道号令，整支大军步调一致地推进。"
     },
     {
       "id": "block_27",
       "tag": "p",
-      "classes": ["text-blue"],
+      "classes": [
+        "text-blue"
+      ],
       "src_html": "<span class=\"arrow\">↳</span> So the trade is clean. A CPU core is one genius working alone, fast and independent. A GPU replaces the genius with thousands of obedient workers who only know how to follow the same order together. On an A100 or H100, that's roughly 5,000 to 10,000 of these tiny cores on one chip.",
       "zh_html": "<span class=\"arrow\">↳</span> 这笔交易非常清晰：CPU 核心是一位独行天才，反应快、能独立决断；GPU 则把天才换成成千上万名只懂齐步执行同一道命令的听话工人。在一块 A100 或 H100 上，单芯片里就密密麻麻排布着大约 5,000 到 10,000 个这样的微型核心。"
     },
@@ -227,7 +243,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Thousands of cores are useless if data trickles in. Two things prevent the army from starving:",
-      "zh_html": "如果数据像水滴一样慢吞吞流进来，核心再多也只能干瞪眼。靠以下两点，这支大军才不至于挨饿："
+      "zh_html": "如果数据像水滴一样慢吞吞流进来，核心再多也只能空转等待。靠以下两点，这支大军才不至于挨饿："
     },
     {
       "id": "block_30",
@@ -253,14 +269,19 @@
     {
       "id": "block_33",
       "tag": "p",
-      "classes": ["handwritten-highlight", "text-blue"],
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
       "src_html": "↳ The full chain, bottom to top:",
       "zh_html": "↳ 自底向上的完整因果链："
     },
     {
       "id": "block_34",
       "tag": "p",
-      "classes": ["hl-yellow"],
+      "classes": [
+        "hl-yellow"
+      ],
       "src_html": "Independent math slots → one dumb ALU per slot → wide HBM highway → one command for the army",
       "zh_html": "彼此独立的计算格 → 每格配一个精简 ALU → 超宽 HBM 供数高速路 → 一道指令驱动全军齐发"
     },
@@ -309,7 +330,9 @@
     {
       "id": "block_41",
       "tag": "h2",
-      "classes": ["text-red"],
+      "classes": [
+        "text-red"
+      ],
       "src_html": "↳ The General Takeaway",
       "zh_html": "↳ 本章核心结论"
     },
@@ -323,7 +346,10 @@
     {
       "id": "block_43",
       "tag": "p",
-      "classes": ["handwritten-highlight", "text-red"],
+      "classes": [
+        "handwritten-highlight",
+        "text-red"
+      ],
       "src_html": "And the reason all of AI runs on GPUs instead of CPUs comes down to one quiet property of matrix math... <br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">its pieces don't depend on each other.</span>",
       "zh_html": "整个 AI 时代之所以运行在 GPU 而非 CPU 之上，归根结底只因为矩阵运算的一个安静特性……<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">它的每一个子块，彼此互不依赖。</span>"
     }
@@ -334,7 +360,12 @@
       "svg_idx": 0,
       "text_idx": 0,
       "seg_idx": 0,
-      "attrs": { "x": "102.5", "y": "125", "font-size": "13", "text-anchor": "middle" },
+      "attrs": {
+        "x": "102.5",
+        "y": "125",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Matrix A",
@@ -347,20 +378,30 @@
       "svg_idx": 0,
       "text_idx": 1,
       "seg_idx": 0,
-      "attrs": { "x": "15", "y": "157", "font-size": "13", "text-anchor": "middle" },
+      "attrs": {
+        "x": "15",
+        "y": "157",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Row i",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "第 i 行"
+      "zh": "行 i"
     },
     {
       "id": "svg_0_t_2_s_0",
       "svg_idx": 0,
       "text_idx": 2,
       "seg_idx": 0,
-      "attrs": { "x": "252.5", "y": "-5", "font-size": "14", "text-anchor": "middle" },
+      "attrs": {
+        "x": "252.5",
+        "y": "-5",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Matrix B",
@@ -373,20 +414,30 @@
       "svg_idx": 0,
       "text_idx": 3,
       "seg_idx": 0,
-      "attrs": { "x": "217.5", "y": "10", "font-size": "13", "text-anchor": "middle" },
+      "attrs": {
+        "x": "217.5",
+        "y": "10",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Col j",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "第 j 列"
+      "zh": "列 j"
     },
     {
       "id": "svg_0_t_4_s_0",
       "svg_idx": 0,
       "text_idx": 4,
       "seg_idx": 0,
-      "attrs": { "x": "252.5", "y": "253", "font-size": "13", "text-anchor": "middle" },
+      "attrs": {
+        "x": "252.5",
+        "y": "253",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Result Matrix C",
@@ -399,7 +450,12 @@
       "svg_idx": 0,
       "text_idx": 5,
       "seg_idx": 0,
-      "attrs": { "x": "217.5", "y": "157", "font-size": "13", "text-anchor": "middle" },
+      "attrs": {
+        "x": "217.5",
+        "y": "157",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "C[i,j]",
@@ -412,7 +468,12 @@
       "svg_idx": 0,
       "text_idx": 6,
       "seg_idx": 0,
-      "attrs": { "x": "462.5", "y": "60", "font-size": "14", "text-anchor": "middle" },
+      "attrs": {
+        "x": "462.5",
+        "y": "60",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Parallel Thread Mapping",
@@ -425,7 +486,11 @@
       "svg_idx": 0,
       "text_idx": 7,
       "seg_idx": 0,
-      "attrs": { "x": "355", "y": "88", "font-size": "12" },
+      "attrs": {
+        "x": "355",
+        "y": "88",
+        "font-size": "12"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "• Core #1 ➔ computes C[0,0] (Yellow)",
@@ -438,7 +503,11 @@
       "svg_idx": 0,
       "text_idx": 8,
       "seg_idx": 0,
-      "attrs": { "x": "355", "y": "108", "font-size": "12" },
+      "attrs": {
+        "x": "355",
+        "y": "108",
+        "font-size": "12"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "• Core #2 ➔ computes C[0,1]",
@@ -451,7 +520,11 @@
       "svg_idx": 0,
       "text_idx": 9,
       "seg_idx": 0,
-      "attrs": { "x": "355", "y": "128", "font-size": "12" },
+      "attrs": {
+        "x": "355",
+        "y": "128",
+        "font-size": "12"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "• Core #3 ➔ computes C[0,2]",
@@ -464,7 +537,11 @@
       "svg_idx": 0,
       "text_idx": 10,
       "seg_idx": 0,
-      "attrs": { "x": "355", "y": "148", "font-size": "12" },
+      "attrs": {
+        "x": "355",
+        "y": "148",
+        "font-size": "12"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "• Core #9 ➔ computes C[2,2]",
@@ -477,7 +554,12 @@
       "svg_idx": 0,
       "text_idx": 11,
       "seg_idx": 0,
-      "attrs": { "x": "462.5", "y": "185", "font-size": "13", "text-anchor": "middle" },
+      "attrs": {
+        "x": "462.5",
+        "y": "185",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "No core waits on another!",

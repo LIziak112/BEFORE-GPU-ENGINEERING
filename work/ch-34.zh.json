@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Attention is the operation at the heart of every large language model, and for years the way everyone computed it was quietly wasting almost all of the GPU. The fix, <strong class=\"hl-red\">flash attention</strong>, made models train and run several times faster, and it did it without changing the math at all, without approximating anything.",
-      "zh_html": "注意力机制（Attention）是每一座大语言模型的心脏，可多年来大家计算它的方式，都在悄无声息地浪费掉几乎整块 GPU 的算力。破局者 <strong class=\"hl-red\">FlashAttention</strong> 让模型的训练和推理速度直接提速数倍，而且没有改动任何数学公式，也未做丝毫近似。"
+      "zh_html": "注意力机制（Attention）是每一个大语言模型的心脏，可多年来大家计算它的方式，都在悄无声息地浪费掉几乎整块 GPU 的算力。破局者 <strong class=\"hl-red\">FlashAttention</strong> 让模型的训练和推理速度直接提速数倍，而且没有改动任何数学公式，也未做丝毫近似。"
     },
     {
       "id": "block_3",
@@ -91,7 +91,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And the old approach built that entire grid, wrote it all out to the GPU's main memory, then read it all back to soften it, wrote it out again, then read it back once more to apply it. The grid was far too big to keep in the small fast memory near the cores, so it lived in the <strong class=\"hl-pink\">big slow memory</strong>, and the algorithm shuttled the whole massive thing back and forth several times.",
-      "zh_html": "老办法会老老实实把整张大矩阵造出来，全部写回 GPU 主存；接着再整张读回来做归一化，再写回主存；最后再整张读回来做加权输出。这张矩阵实在太大，核心旁边那点小而快的片上内存根本装不下，只能塞进<strong class=\"hl-pink\">大而慢的全局内存</strong>，算法就这么把这头庞然大物来回倒腾了好几趟。"
+      "zh_html": "老办法会老老实实把整张大矩阵造出来，全部写回 GPU 主显存；接着再整张读回来做归一化，再写回主显存；最后再整张读回来做加权输出。这张矩阵实在太大，核心旁边那点小而快的片上内存根本装不下，只能塞进<strong class=\"hl-pink\">大而慢的全局内存</strong>，算法就这么把这头庞然大物来回搬运了好几趟。"
     },
     {
       "id": "block_10",
@@ -105,7 +105,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And here is why that is a catastrophe, tying back to how a GPU really works. The cores can do the math almost instantly. The slow part is fetching from that main memory.",
-      "zh_html": "结合 GPU 的真实工作方式，你立刻就能看出这为何是一场灾难：核心做算术快如闪电，真正慢到发指的，是从主存里来回搬数据。"
+      "zh_html": "结合 GPU 的真实工作方式，你立刻就能看出这为何是一场灾难：核心做算术快如闪电，真正拖慢全局的，是从主显存里读取数据。"
     },
     {
       "id": "block_12",
@@ -147,7 +147,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Flash attention breaks that chain with a running-total trick. Instead of waiting to see the whole row, it processes the row in small blocks that fit in the fast memory. It keeps a running summary as it goes, a partial result and a little bookkeeping about the totals so far.",
-      "zh_html": "FlashAttention 用一招“滚动汇总”（在线 Softmax）斩断了这条枷锁。它不再傻等整行算完，而是把一行拆成能装进片上快速内存的小块逐块处理，一边算一边维护一份滚动账本——记下当前的部分输出，外加几个关于截至目前总和的轻量统计量。"
+      "zh_html": "FlashAttention 用一招“滚动汇总”（在线 Softmax）斩断了这条枷锁。它不再干等整行算完，而是把一行拆成能装进片上快速内存的小块逐块处理，一边算一边维护一份滚动账本——记下当前的部分输出，外加几个关于截至目前总和的轻量统计量。"
     },
     {
       "id": "block_18",
@@ -196,7 +196,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Because on a modern GPU, <strong class=\"hl-pink\">math is nearly free and memory movement is expensive.</strong> Recomputing a block of scores in fast memory costs a handful of cheap operations. Rereading that block from slow memory would cost a long, expensive trip that stalls the cores. So trading a big slow memory read for some extra fast math is a winning trade, even though it sounds backwards. This is the counterintuitive truth at the center of modern GPU performance: it is often faster to recompute a value than to store it and fetch it back later. <strong class=\"hl-red\">Cheap math beats expensive memory.</strong> Flash attention is that principle taken to its logical extreme.",
-      "zh_html": "因为在现代 GPU 上，<strong class=\"hl-pink\">算术几乎免费，数据搬运却贵得要命。</strong>在快速内存里重算一小块分数，不过消耗屈指可数的廉价运算；而从慢速内存里把它重新读回来，却要付出漫长而昂贵的访存之旅，把核心生生卡死。所以拿一点额外的快速算术去换掉一次笨重的慢速内存读取，是一笔稳赚不赔的买卖——尽管听起来完全反直觉。这正是现代 GPU 性能优化最核心的反直觉真相：把一个值重新算一遍，往往比先存起来再取回来更快。<strong class=\"hl-red\">廉价算力战胜昂贵访存。</strong>FlashAttention 不过是把这条铁律推到了极致。"
+      "zh_html": "因为在现代 GPU 上，<strong class=\"hl-pink\">算术几乎免费，数据搬运却代价高昂。</strong>在快速内存里重算一小块分数，不过消耗屈指可数的廉价运算；而从慢速内存里把它重新读回来，却要付出漫长而昂贵的访存之旅，把核心生生卡死。所以拿一点额外的快速算术去换掉一次笨重的慢速内存读取，是一笔稳赚不赔的买卖——尽管听起来完全反直觉。这正是现代 GPU 性能优化最核心的反直觉真相：把一个值重新算一遍，往往比先存起来再取回来更快。<strong class=\"hl-red\">廉价算力战胜昂贵访存。</strong>FlashAttention 不过是把这条铁律推到了极致。"
     },
     {
       "id": "block_25",

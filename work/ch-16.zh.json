@@ -33,7 +33,7 @@
         "annotation"
       ],
       "src_html": "*the anatomy of a gpu thread*",
-      "zh_html": "*解剖一颗 GPU 线程*"
+      "zh_html": "*解剖 GPU 线程*"
     },
     {
       "id": "block_2",
@@ -102,7 +102,7 @@
         "text-blue"
       ],
       "src_html": "Its global position is its <strong class=\"hl-yellow\">block number times the size of a block, plus its position inside that block</strong>. Block one, thread two, in blocks of four, lands at global position six, so it grabs the sixth item.",
-      "zh_html": "它的全局位置等于<strong class=\"hl-yellow\">所在线程块编号乘以线程块大小，再加上它在块内的位置</strong>。假设每个线程块包含 4 个线程，那么 1 号线程块里的 2 号线程，算出的全局位置就是 6，于是它直接去抓第 6 号元素。"
+      "zh_html": "它的全局位置等于<strong class=\"hl-yellow\">所在线程块编号乘以线程块大小，再加上它在块内的位置</strong>。假设每个线程块包含 4 个线程，那么 1 号线程块里的 2 号线程，算出的全局位置就是 6，于是它直接去读取索引为 6 的元素。"
     },
     {
       "id": "block_11",
@@ -198,7 +198,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The two paths run one after the other instead of together, so the warp does the work in double the time at half the efficiency. This is why branching in GPU code is so costly.",
-      "zh_html": "原本该并行的两条路径被迫一前一后串行执行，Warp 花了双倍时间干完活，效率直接腰斩。这就是为什么在 GPU 代码里写分支代价如此惨重。"
+      "zh_html": "原本可以并行的两条路径被迫一前一后串行执行，整个 Warp 耗时翻倍、执行效率减半——这正是 GPU 代码中分支跳转代价高昂的原因。"
     },
     {
       "id": "block_24",
@@ -235,7 +235,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now you add a few variables, and each thread needs 64 registers. Suddenly only half as many threads fit in the pool. Occupancy drops to 50%, and math units sit idle. You didn't change how many threads you launched; you just used more registers, and the hardware choked.",
-      "zh_html": "现在你随手多加了几个局部变量，每个线程涨到 64 个寄存器。寄存器池瞬间只能装下一半的线程，占用率骤降至 50%，大批算术单元被迫空转。你根本没改启动的线程总数，仅仅多用了几个寄存器，硬件就被活活卡住了脖子。"
+      "zh_html": "现在你多加了几个局部变量，每个线程涨到 64 个寄存器。寄存器池瞬间只能装下一半的线程，占用率骤降至 50%，算术单元随之出现空转。你根本没改启动的线程总数，仅仅多用了几个寄存器，硬件吞吐就受到了掣肘。"
     },
     {
       "id": "block_29",
@@ -258,7 +258,7 @@
         "text-blue"
       ],
       "src_html": "Because standard C++ was designed for the \"Heavy Engine.\" The language assumes threads are independent, memory is flat, and branching is practically free. A compiler translating a standard <code>for</code> loop has no way to know how to chop your data into a grid, how to size the blocks to avoid killing register occupancy, or which variables need to sit in the shared scratchpad to avoid melting the memory bus.",
-      "zh_html": "因为标准 C++ 是为 CPU 那台“重型引擎”量身定做的。这门语言在骨子里假设：线程彼此独立、内存平坦统一、分支跳转几乎免费。编译器面对一个普通的 <code>for</code> 循环时，根本无从得知该如何把你的数据切分成网格、线程块该定多大才不会打爆寄存器占用率，也猜不到哪些变量必须搬进共享暂存器以免把内存总线压垮。"
+      "zh_html": "因为标准 C++ 是为 CPU 那台“重型引擎”量身定做的。这门语言在底层假设：线程彼此独立、内存平坦统一、分支跳转几乎零开销。编译器面对一个普通的 <code>for</code> 循环时，根本无从得知该如何把你的数据切分成网格、线程块该定多大才不会拖垮受寄存器限制的占用率，也无从判断哪些变量必须放进共享暂存器以免压垮内存总线。"
     },
     {
       "id": "block_32",
@@ -1578,7 +1578,7 @@
       "src": ",",
       "keep_as_is": true,
       "max_cjk_chars": 4,
-      "zh": ","
+      "zh": "，"
     },
     {
       "id": "svg_1_t_42_s_2",
@@ -2048,7 +2048,7 @@
       "src": "yes",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "行"
+      "zh": "是"
     },
     {
       "id": "svg_2_t_18_s_1",
@@ -2082,7 +2082,7 @@
       "src": "no",
       "keep_as_is": true,
       "max_cjk_chars": 4,
-      "zh": "no"
+      "zh": "否"
     },
     {
       "id": "svg_2_t_18_s_3",
@@ -2365,7 +2365,7 @@
       "src": "LAPTOP (2 SM)",
       "keep_as_is": false,
       "max_cjk_chars": 8,
-      "zh": "笔电 (2 SM)"
+      "zh": "笔电（2 SM）"
     },
     {
       "id": "svg_2_t_33_s_0",
@@ -2419,7 +2419,7 @@
       "src": "DATA CENTRE (100 SM)",
       "keep_as_is": false,
       "max_cjk_chars": 12,
-      "zh": "数据中心 (100 SM)"
+      "zh": "数据中心（100 SM）"
     },
     {
       "id": "svg_2_t_36_s_0",
@@ -2558,7 +2558,7 @@
       "src": ".",
       "keep_as_is": true,
       "max_cjk_chars": 4,
-      "zh": "."
+      "zh": "。"
     },
     {
       "id": "svg_3_t_1_s_0",
@@ -2935,7 +2935,7 @@
       "src": "WHY 32?",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "为何 32?"
+      "zh": "为何 32？"
     },
     {
       "id": "svg_3_t_22_s_0",
@@ -2969,7 +2969,7 @@
       "src": "too big (64) -> more divergence,",
       "keep_as_is": false,
       "max_cjk_chars": 19,
-      "zh": "太大 (64) -> 分支发散更多，"
+      "zh": "太大（64）-> 分支发散更多，"
     },
     {
       "id": "svg_3_t_23_s_1",
@@ -3666,7 +3666,7 @@
       "src": "1 = active, 0 = idle",
       "keep_as_is": false,
       "max_cjk_chars": 12,
-      "zh": "1 = 活跃, 0 = 空等"
+      "zh": "1 = 活跃，0 = 空等"
     },
     {
       "id": "svg_4_t_37_s_0",
@@ -3858,7 +3858,7 @@
       "src": "200+ cycles (slow!)",
       "keep_as_is": false,
       "max_cjk_chars": 11,
-      "zh": "200+ 周期（极慢!）"
+      "zh": "200+ 周期（极慢！）"
     },
     {
       "id": "svg_5_t_9_s_0",
@@ -3911,7 +3911,7 @@
       "src": "Example SM:",
       "keep_as_is": false,
       "max_cjk_chars": 6,
-      "zh": "示例 SM:"
+      "zh": "示例 SM："
     },
     {
       "id": "svg_5_t_11_s_1",

@@ -4,7 +4,7 @@
   "svg_count": 7,
   "head_title": {
     "src": "Synchronization & Hazards - Chapter 23: What __syncthreads() actually protects",
-    "zh": "同步与并发冒险 - 第 23 章：__syncthreads 究竟在保护什么"
+    "zh": "同步与并发冒险 - 第 23 章：__syncthreads() 究竟在保护什么"
   },
   "nav_prev": {
     "src": "← Chapter 22: Kernel launch overhead",
@@ -24,7 +24,7 @@
       "tag": "h1",
       "classes": [],
       "src_html": "<span class=\"hl-pink\">What <code>__syncthreads()</code> actually protects</span>",
-      "zh_html": "<span class=\"hl-pink\"><code>__syncthreads</code> 究竟在保护什么</span>"
+      "zh_html": "<span class=\"hl-pink\"><code>__syncthreads()</code> 究竟在保护什么</span>"
     },
     {
       "id": "block_1",
@@ -135,7 +135,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Walk through why it hangs. The threads inside the branch arrive at the barrier and stop, waiting for the whole block to show up. But the threads that skipped the branch never reach that barrier at all. They moved on. So the waiting threads wait for teammates who are never coming. They wait forever. The barrier is counting for the entire block, and the count can never complete.",
-      "zh_html": "顺着硬件逻辑走一遍，就能看清它为什么会死锁。进入分支的那批线程到达栅栏后停下来，死等整个线程块的其他同伴到齐。但跳过了分支的那批线程压根不会经过这个栅栏，它们早就往下跑了。于是等在栅栏里的线程，在苦等永远不会现身的队友——等到地老天荒。硬件栅栏按整个线程块的线程数计数，这个计数永远凑不满。"
+      "zh_html": "顺着硬件逻辑走一遍，就能看清它为什么会死锁。进入分支的那批线程到达栅栏后停下来，死等整个线程块的其他同伴到齐。但跳过了分支的那批线程压根不会经过这个栅栏，它们早就往下跑了。于是等在栅栏里的线程，在苦等永远不会现身的队友——永远等下去。硬件栅栏按整个线程块的线程数计数，这个计数永远凑不满。"
     },
     {
       "id": "block_16",
@@ -144,7 +144,7 @@
         "text-red"
       ],
       "src_html": "<span class=\"arrow\">↳</span> Even splitting a barrier across both sides of an if-else doesn't save you, because a data-dependent branch means you can't guarantee the same threads take the same path. The only safe way is to put the barrier <strong class=\"hl-yellow\">outside the branch entirely</strong>, on a line every thread is guaranteed to reach, whether it did the work or not. Everyone participates in the sync, even the ones who had nothing to write.",
-      "zh_html": "<span class=\"arrow\">↳</span> 哪怕你在 <code>if</code> 和 <code>else</code> 两条分支里各放一个栅栏也救不了你：对于数据依赖的条件分支，你无法保证同一组线程走入同一条路径，两条分支里的栅栏在硬件上是彼此独立的停顿点。唯一安全的做法，是把栅栏<strong class=\"hl-yellow\">完全移到分支外面</strong>，放在每个线程无论干没干活都必定会抵达的那一行。哪怕某些线程什么也没写，也必须全员参与同步。"
+      "zh_html": "<span class=\"arrow\">↳</span> 哪怕你在 <code>if</code> 和 <code>else</code> 两条分支里各放一个栅栏也救不了你：一旦分支依赖运行时数据，块内线程就会分流走上不同路径，无法保证所有线程在同一个栅栏点汇合，轻则死锁、重则触发未定义行为。唯一安全的做法，是把栅栏<strong class=\"hl-yellow\">完全移到分支外面</strong>，放在每个线程无论干没干活都必定会抵达的那一行。哪怕某些线程什么也没写，也必须全员参与同步。"
     },
     {
       "id": "block_17",
@@ -332,7 +332,7 @@
       "src": "(writer)",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "(写者)"
+      "zh": "（写者）"
     },
     {
       "id": "svg_0_t_4_s_0",
@@ -422,7 +422,7 @@
       "src": "(visible to all)",
       "keep_as_is": false,
       "max_cjk_chars": 9,
-      "zh": "(全员可见)"
+      "zh": "（全员可见）"
     },
     {
       "id": "svg_0_t_9_s_0",
@@ -476,7 +476,7 @@
       "src": "(reader)",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "(读者)"
+      "zh": "（读者）"
     },
     {
       "id": "svg_0_t_12_s_0",
@@ -638,7 +638,7 @@
       "src": "A load can reach memory before an earlier store has retired.",
       "keep_as_is": false,
       "max_cjk_chars": 35,
-      "zh": "加载可能抢在更早的存储退休前抵达内存。"
+      "zh": "加载可能抢在更早的存储提交前抵达内存。"
     },
     {
       "id": "svg_1_t_4_s_0",
@@ -674,7 +674,7 @@
       "src": "Inst 0:  store → SMEM",
       "keep_as_is": false,
       "max_cjk_chars": 12,
-      "zh": "指令 0: 存 → SMEM"
+      "zh": "指令 0：存 → SMEM"
     },
     {
       "id": "svg_1_t_6_s_0",
@@ -692,7 +692,7 @@
       "src": "Inst 1:  load (own pipeline)",
       "keep_as_is": false,
       "max_cjk_chars": 16,
-      "zh": "指令 1: 读（独立流水线）"
+      "zh": "指令 1：读（独立流水线）"
     },
     {
       "id": "svg_1_t_7_s_0",
@@ -1376,7 +1376,7 @@
       "src": "__syncthreads();   // BAD!",
       "keep_as_is": false,
       "max_cjk_chars": 15,
-      "zh": "__syncthreads();  // 危险!"
+      "zh": "__syncthreads();  // 错误！"
     },
     {
       "id": "svg_3_t_5_s_0",
@@ -1988,7 +1988,7 @@
       "src": "NO",
       "keep_as_is": true,
       "max_cjk_chars": 4,
-      "zh": "NO"
+      "zh": "不行"
     },
     {
       "id": "svg_5_t_8_s_0",
@@ -2420,7 +2420,7 @@
       "src": "T0 (write)",
       "keep_as_is": false,
       "max_cjk_chars": 6,
-      "zh": "T0 (写)"
+      "zh": "T0（写）"
     },
     {
       "id": "svg_6_t_6_s_0",
@@ -2456,7 +2456,7 @@
       "src": "T1 (read)",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "T1 (读)"
+      "zh": "T1（读）"
     },
     {
       "id": "svg_6_t_8_s_0",
@@ -2582,7 +2582,7 @@
       "src": "T0 (read)",
       "keep_as_is": false,
       "max_cjk_chars": 5,
-      "zh": "T0 (读)"
+      "zh": "T0（读）"
     },
     {
       "id": "svg_6_t_15_s_0",
@@ -2618,7 +2618,7 @@
       "src": "T1 (write)",
       "keep_as_is": false,
       "max_cjk_chars": 6,
-      "zh": "T1 (写)"
+      "zh": "T1（写）"
     },
     {
       "id": "svg_6_t_17_s_0",
@@ -2762,7 +2762,7 @@
       "src": "T0 (write)",
       "keep_as_is": false,
       "max_cjk_chars": 6,
-      "zh": "T0 (写)"
+      "zh": "T0（写）"
     },
     {
       "id": "svg_6_t_25_s_0",
@@ -2798,7 +2798,7 @@
       "src": "T1 (write)",
       "keep_as_is": false,
       "max_cjk_chars": 6,
-      "zh": "T1 (写)"
+      "zh": "T1（写）"
     },
     {
       "id": "svg_6_t_27_s_0",

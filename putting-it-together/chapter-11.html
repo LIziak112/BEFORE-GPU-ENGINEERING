@@ -52,7 +52,7 @@
 <p>把 AI 的计算特征和 GPU 的硬件结构摆在一起，你立刻就能看出它们为何天生一对。原因有三点。</p>
 <ul>
 <li><strong>第一，核心计算是纯粹的<span class="hl-green">矩阵乘法</span></strong>，而 GPU 在物理上就是由数千个微型核心排成的网格。两个大矩阵相乘，可以拆解成数百万次彼此独立的简单乘法，GPU 恰好拥有一支能把它们一口气全算完的大军。数学的形状与机器的形状严丝合缝。</li>
-<li><strong>第二，现代 GPU 配备了专为此事打造的硬件单元，叫作 <strong class="hl-blue">Tensor Cores</strong>。</strong>普通核心一次只算一对数字的乘法，而 Tensor Core 一口就能吞下一整个小矩阵，几乎在一拍之内完成相乘，而且硬件电路直接针对 AI 常用的紧凑数值格式做了固化。这块硅片存在的唯一理由，就是把这一种运算做到极致之快。</li>
+<li><strong>第二，现代 GPU 配备了专为此事打造的硬件单元，叫作 <strong class="hl-blue">Tensor Core</strong>。</strong>普通核心一次只算一对数字的乘法，而 Tensor Core 一口就能吞下一整个小矩阵，几乎在一拍之内完成相乘，而且硬件电路直接针对 AI 常用的紧凑数值格式做了固化。这块硅片存在的唯一理由，就是把这一种运算做到极致之快。</li>
 <li><strong>第三，也是最容易被忽略的一点：<span class="hl-yellow">AI 的执行路径上没有任何意外</span>。</strong>数据沿网络向前推进，误差修正沿原路反向回传，全程不存在突然停下来做条件判断再分叉的时刻。因此，同一组里的 32 个线程始终步调一致（Lockstep）地执行相同的乘法指令——没有分支跳转，没有队伍分裂，也<strong class="hl-green">没有那种会拖垮 GPU 性能的停顿</strong>。它就像一支接受检阅的方阵，每一步都整齐划一。</li>
 </ul>
 <!-- Section 3 -->
@@ -111,7 +111,7 @@
               <circle cx="360" cy="110" r="5" fill="var(--ink-red)" stroke="none"/>
               <path d="M 370,110 L 460,110" />
               <rect x="465" y="95" width="30" height="30" fill="none" stroke="var(--ink-navy)" stroke-width="2" />
-              <text x="480" y="115" fill="var(--ink-navy)" font-size="12" stroke="none" text-anchor="middle">加锁</text>
+              <text x="480" y="115" fill="var(--ink-navy)" font-size="12" stroke="none" text-anchor="middle">锁</text>
               <polygon points="460,105 465,110 460,115" fill="var(--ink-red)" stroke="none" />
               <!-- Thread 2 blocked by lock -->
               <circle cx="360" cy="140" r="5" fill="var(--ink-red)" stroke="none"/>

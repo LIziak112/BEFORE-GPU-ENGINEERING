@@ -70,7 +70,7 @@
 <li>接着还有<strong class="hl-blue">缓存（Cache）</strong>。普通内存（RAM）的速度远远喂不饱高速核心，于是 CPU 直接在芯片上修建了庞大的片上存储池——L1、L2、L3 缓存。在一块真实的 CPU 裸片上，缓存往往占去一半以上的总面积，真正干算术活的单元只蜷缩在一个不起眼的小角落。</li>
 </ol>
 <p>正因如此，单个 CPU 核心才会如此庞大。预测器和私有缓存吞掉了数十亿个晶体管，物理面积在几十个核心处就撞上了硬顶。</p>
-<p>反观 GPU 核心，它只是一个微小的、只管埋头算数的“傻瓜”计算单元——没有硕大的私有缓存，也没有复杂的推测电路。一旦把那些“聪明”部件统统砍掉，<strong class="hl-green">单个核心的面积就会缩小 100 倍</strong>。这就是 GPU 能在一块芯片上塞进数千个核心的真正原因。</p>
+<p>反观 GPU 核心，它只是一个微小的、只管埋头算数的“傻瓜”计算单元——没有硕大的私有缓存，也没有复杂的推测电路。一旦把那些“聪明”部件统统砍掉，<strong class="hl-green">单个核心的面积直接缩减到原来的 1/100</strong>。一块芯片能塞进数千个核心，靠的正是这一点。</p>
 <!-- Hand-drawn Core Comparison Diagram -->
 <div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
 <svg viewBox="0 0 600 250" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
@@ -135,7 +135,7 @@
             <text x="440" y="91" fill="var(--ink-black)" font-size="11" font-weight="bold" text-anchor="middle">缓存</text>
             <text x="440" y="205" fill="var(--ink-black)" font-size="13" font-weight="bold" text-anchor="middle">ALU 阵列（数百个微型工人）</text>
           </svg>
-<span class="annotation" style="margin-top: 8px; display: block; font-size: 13px;">*CPU：庞大的管家与缓存伺候一个极速工人；GPU：精简的管家指挥成千上万个专职算数工人。*</span>
+<span class="annotation" style="margin-top: 8px; display: block; font-size: 13px;">*CPU：庞大的管家与缓存服务一个极速工人；GPU：精简的管家指挥数千个专职算术工人。*</span>
 </div>
 <!-- Section 3 -->
 <h2><span class="hl-yellow">延迟 vs. 吞吐量</span></h2>
@@ -147,7 +147,7 @@
 <p>CPU 追求的是单个重任务的极速响应；GPU 追求的是成千上万个小任务齐头并进。这就像拿一辆在车流中灵活穿梭的超级跑车，去对比<span class="text-red">一支速度虽慢、但运力惊人的庞大重卡车队</span>。</p>
 <!-- Section 4 -->
 <h2><span class="hl-blue">那为什么不直接在 GPU 上跑 Windows？</span></h2>
-<p>你可能会想：既然 GPU 核心这么多，直接把操作系统跑在 GPU 上岂不是快到飞起？恰恰相反，操作系统正是 GPU 最不擅长的那类负载。</p>
+<p>你可能会想：既然 GPU 核心这么多，直接把操作系统跑在 GPU 上岂不是快得惊人？恰恰相反，操作系统正是 GPU 最不擅长的那类负载。</p>
 <ul>
 <li><strong class="hl-pink">没完没了的分支跳转：</strong>操作系统时刻都在根据用户的随机点击，做着海量的 <code>if/else</code> 条件判断。</li>
 <li><strong class="hl-blue">步调一致（Lockstep）的铁律：</strong>GPU 要求成千上万个核心在同一瞬间执行完全相同的指令步骤。</li>

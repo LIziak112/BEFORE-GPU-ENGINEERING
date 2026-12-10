@@ -112,7 +112,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And the obvious rescue attempt fails. What if you launch a thread per node and let each follow its own pointer? It doesn't work, because thread one wants the second node but has no idea where it is until thread zero has read the first node's pointer. The threads are <span class=\"hl-blue\">chained by a dependency</span>, each unable to start until the previous reveals the next address. The pointer itself is the barrier.",
-      "zh_html": "最直觉的补救办法也行不通。如果给每个节点都派一个线程，让它们各自顺着指针走呢？照样白搭：线程 1 想读第二个节点，可在线程 0 读出第一个节点的指针之前，线程 1 根本不知道第二个节点在哪儿。线程之间<span class=\"hl-blue\">被依赖链死死拴住</span>，前一个不揭晓下一个地址，后一个就动弹不得。指针本身就是一道不可逾越的屏障。"
+      "zh_html": "最直觉的补救方案同样会落空。如果给每个节点都派一个线程，让它们各自顺着指针走呢？根本行不通：线程 1 想读第二个节点，可在线程 0 读出第一个节点的指针之前，线程 1 根本不知道第二个节点在哪儿。线程之间<span class=\"hl-blue\">被依赖链死死拴住</span>，前一个不揭晓下一个地址，后一个就动弹不得。指针本身就是一道不可逾越的屏障。"
     },
     {
       "id": "block_13",
@@ -154,7 +154,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "But in a linked list walk, <span class=\"hl-yellow\">there is no other ready group</span>, because everything is waiting on the same next pointer to be revealed. Every thread is stuck on the same dependency, so there is nothing to switch to. The scheduler looks for a backup and finds none. The cores sit fully exposed to the memory delay, idling through every single hundreds-of-cycles wait with nothing to fill it. The GPU's whole survival trick depends on having independent work lying around, and a pointer chase provides exactly none.",
-      "zh_html": "但在链表遍历里，<span class=\"hl-yellow\">根本没有其他就绪的线程组</span>，因为所有人都在等同一个“下一个指针”揭晓。所有线程都卡在同一条依赖链上，无从切换。调度器四处寻找替补却扑了个空，核心只能赤裸裸地直面内存延迟，在每一次动辄数百周期的等待里干坐发呆。GPU 整套赖以生存的延迟隐藏绝技，全仰仗四周有充足的独立工作可填缝，而指针追逐提供的独立工作恰好为零。"
+      "zh_html": "但在链表遍历里，<span class=\"hl-yellow\">根本没有其他就绪的线程组</span>，因为所有人都在等同一个“下一个指针”揭晓。所有线程都卡在同一条依赖链上，无从切换。调度器四处寻找替补却扑了个空，核心只能毫无遮蔽地承受全部内存延迟，在每一次长达数百周期的等待中全程空转。GPU 赖以生存的延迟隐藏机制，前提是手头随时有独立的就绪任务可供填补空窗，而指针追逐能提供的独立任务恰好为零。"
     },
     {
       "id": "block_19",
@@ -163,7 +163,7 @@
         "text-blue"
       ],
       "src_html": "<span class=\"arrow\">↳</span> And notice why the GPU can't even see the problem coming. It cannot fetch the next node early, because it doesn't know where the next node is until it finishes reading the current one. The address is <strong class=\"hl-blue\">hidden inside the data you haven't loaded yet</strong>. So there is no guessing ahead, no running start. Every hop is a fresh cold wait.",
-      "zh_html": "<span class=\"arrow\">↳</span> 更要命的是，GPU 连提前预判都做不到。它无法预先抓取下一个节点，因为在读完当前节点之前，它压根不知道下一个节点在哪儿。地址就<strong class=\"hl-blue\">藏在你还没加载进来的数据里面</strong>。没法提前猜测，也没法助跑起跳，每一跳都是一次从零开始的冰冷等待。"
+      "zh_html": "<span class=\"arrow\">↳</span> 更棘手的是，GPU 连提前预判都做不到。它无法预先抓取下一个节点，因为在读完当前节点之前，它压根不知道下一个节点在哪儿。地址就<strong class=\"hl-blue\">藏在你还没加载进来的数据里面</strong>。没法提前猜测，也没法助跑起跳，每一跳都是一次从零开始的冰冷等待。"
     },
     {
       "id": "block_20",

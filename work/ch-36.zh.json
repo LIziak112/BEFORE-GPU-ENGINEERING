@@ -49,7 +49,7 @@
         "text-blue"
       ],
       "src_html": "<span class=\"arrow\">↳</span> <strong class=\"hl-red\">Quantization</strong> is the trick of storing each number in a cruder, smaller form, using far fewer bits, and it is one of the most important techniques in making these models runnable at all.",
-      "zh_html": "<span class=\"arrow\">↳</span> <strong class=\"hl-red\">量化（Quantization）</strong>就是用更少的比特、以更粗糙紧凑的形式来存储每个数字的技巧——正是这项核心技术，才让这些庞然大物真正跑得起来。"
+      "zh_html": "<span class=\"arrow\">↳</span> <strong class=\"hl-red\">量化（Quantization）</strong>就是用更少比特、更粗粒度的紧凑格式来存储每个数字——正是这项关键技术，才让这些庞然大物真正跑得起来。"
     },
     {
       "id": "block_4",
@@ -154,7 +154,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The second problem is subtler and is the real villain: <strong class=\"hl-blue\">outliers.</strong> Most of the weights huddle in a narrow range, but a few are dramatically larger. And if you stretch your small set of levels to cover those rare giant values, then all the normal values get crammed into just a couple of levels near zero, losing almost all their distinction. One extreme value ruins the resolution for everyone else. Handling these outliers gracefully, by giving them special treatment or storing different parts of the model at different crudeness, is most of what makes modern quantization actually work rather than fall apart.",
-      "zh_html": "第二个问题更隐蔽，也才是真正的罪魁祸首：<strong class=\"hl-blue\">离群值（Outliers）。</strong>绝大多数权重都挤在一段窄区间里，但偏偏有极少数数值大得离谱。如果你为了兜住这几个罕见的巨无霸，把本就有限的几个刻度拉得很宽，那么所有正常权重就会被挤进零点附近的寥寥一两档里，彼此间的细微差异荡然无存——一颗极端值，毁掉全场的分辨率。现代量化之所以能真正落地而不至于崩盘，大半功夫都花在妥善驯服这些离群值上：要么给它们开小灶特殊处理，要么对模型的不同部分采用不同粒度的量化精度。"
+      "zh_html": "第二个问题更隐蔽，也才是真正的罪魁祸首：<strong class=\"hl-blue\">离群值（Outliers）。</strong>绝大多数权重都挤在一段窄区间里，但偏偏有极少数数值大得离谱。如果你为了兜住这几个罕见的极端大值，把本就有限的几个刻度拉得很宽，那么所有正常权重就会被挤进零点附近的寥寥一两档里，彼此间的细微差异荡然无存——一个极端值，就毁掉了全局的分辨率。现代量化之所以能真正落地而不至于崩盘，大半功夫都花在妥善驯服这些离群值上：要么将它们单独剥离做特殊处理，要么对模型的不同部分采用不同粒度的量化精度。"
     },
     {
       "id": "block_19",

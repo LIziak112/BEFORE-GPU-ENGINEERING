@@ -89,21 +89,21 @@
       "tag": "p",
       "classes": [],
       "src_html": "And this is where it quietly falls apart, because of one simple fact: different requests want wildly different amounts of text. One user asks for a one-word answer, another wants a thousand-word essay. In a static batch, they all start together and the batch is not finished until the very last request finishes. So the user who wanted one word sits there, already done, occupying a slot in the batch, while the whole group waits for the essay to complete. That finished request is just holding a seat, contributing nothing, and its share of the GPU is being wasted for the entire time it waits.",
-      "zh_html": "可问题恰恰在这里悄然爆发，根源就在于一个简单的事实：不同请求需要生成的文本长度天差地别。有的用户只要一个词的回答，有的用户却要一篇千字长文。在静态批次里，大家同时发车，必须等到最后一个请求彻底结束，整批才算收工。于是那个只要一个词的请求早已算完，却只能干坐着白占一个席位，陪整组人死等那篇长文写完。这笔已完成的请求占着茅坑不产出任何有效计算，它分到的那份 GPU 算力在漫长的等待中全被白白糟蹋。"
+      "zh_html": "可问题恰恰在这里悄然爆发，根源就在于一个简单的事实：不同请求需要生成的文本长度天差地别。有的用户只要一个词的回答，有的用户却要一篇千字长文。在静态批次里，大家同时发车，必须等到最后一个请求彻底结束，整批才算收工。于是那个只要一个词的请求早已算完，却只能干坐着白占一个席位，陪整组人死等那篇长文写完。这笔已完成的请求白白霸占着槽位，不再贡献任何有效计算，分给它的那份 GPU 算力在整段等待期间全被空耗掉了。"
     },
     {
       "id": "block_10",
       "tag": "p",
       "classes": [],
       "src_html": "Think about how bad that gets. If you batch sixteen requests and fifteen of them finish quickly but one keeps generating, those fifteen slots sit there empty, doing nothing, until the long one is done. Your batch that started at sixteen effectively shrinks to one, and the GPU spends most of its time processing a nearly empty batch, sweeping all those parameters from memory to serve a single straggler.",
-      "zh_html": "想想这会有多惨。假设你把 16 个请求打成一批，其中 15 个飞快结束，唯独 1 个还在源源不断地吐字，那么剩下 15 个槽位就会一直空在那里什么也不干，直到这个长尾巴彻底写完。原本 16 路的批次实际萎缩成了 1 路，GPU 大半时间都在跑一个几乎空壳的批次，辛辛苦苦把全套模型参数从内存搬出来，只为伺候最后那一个掉队者。"
+      "zh_html": "想想这会有多惨。假设你把 16 个请求打成一批，其中 15 个飞快结束，唯独 1 个还在源源不断地吐字，那么剩下 15 个槽位就会一直空在那里什么也不干，直到这个长尾巴彻底写完。原本 16 路的批次实际萎缩成了 1 路，GPU 大半时间都在跑一个几乎空壳的批次，大费周章把全套模型参数从显存搬出来，只为服务最后那一个长尾掉队请求。"
     },
     {
       "id": "block_11",
       "tag": "p",
       "classes": [],
       "src_html": "You paid for a full batch and got the efficiency of almost no batch. Worse, brand new users who just arrived have to wait for this whole batch to finish before they can even start, because the batch is a locked group. The waste is enormous, and it comes purely from treating the batch as a rigid all-start, all-finish block.",
-      "zh_html": "你付出了满批次的代价，换回的却是几乎没做批处理的效率。更糟的是，刚排队进来的新用户还得傻等这一整批彻底结束才能上车，因为整个批次是锁死的。这种惊人的浪费，纯粹源于把批次当成了一块“齐步出发、齐步收工”的铁板。"
+      "zh_html": "你付出了满批次的代价，换回的却是几乎没做批处理的效率。更糟的是，刚排队进来的新用户还得干等这一整批彻底结束才能开始处理，因为整个批次是锁死的。这种惊人的浪费，纯粹源于把批次当成了一块“齐步出发、齐步收工”的铁板。"
     },
     {
       "id": "block_12",
@@ -124,14 +124,14 @@
       "tag": "p",
       "classes": [],
       "src_html": "That is <strong class=\"hl-green\">continuous batching</strong>. The key insight is that generation happens one token at a time for everyone in the batch, in lockstep steps, so there is a natural moment between every token where you can rethink the batch.",
-      "zh_html": "这就是<strong class=\"hl-green\">连续批处理</strong>。它的核心洞察在于：批次里的所有请求都是步调一致（Lockstep）地逐个 token 向前推进的，因此每生成一个 token 的间隙，天然就是重新编排批次的最佳切入点。"
+      "zh_html": "这就是<strong class=\"hl-green\">连续批处理</strong>。它的核心洞察在于：批次里的所有请求都是步调一致（Lockstep）地逐个 Token 向前推进的，因此每生成一个 Token 的间隙，天然就是重新编排批次的最佳切入点。"
     },
     {
       "id": "block_15",
       "tag": "p",
       "classes": [],
       "src_html": "So instead of locking the group, you re-evaluate membership at every single step. The moment a request finishes, it leaves the batch immediately and frees its slot, and a waiting new request is slotted in right there to take its place, joining the ongoing batch mid-flight. The batch is no longer a rigid block, it's a rolling roster that continuously evicts the finished and admits the waiting, staying full at all times. This is scheduling at the level of each token rather than each whole batch, and it changes everything.",
-      "zh_html": "于是，不再锁死整组，而是在每一步迭代时都重新盘点成员名单。哪个请求刚一生成完，立刻退出批次、腾出槽位；队列里等着的新请求当场补位，直接中途并入正在运行的批次。批次不再是一块僵硬的铁板，而是一份滚动更新的花名册——源源不断地请走已完成的、接进排队中的，时刻保持满员运转。这把调度粒度从“整批级别”精细到了“单个 token 级别”，一切由此彻底改观。"
+      "zh_html": "于是，不再锁死整组，而是在每一步迭代时都重新盘点成员名单。哪个请求刚一生成完，立刻退出批次、腾出槽位；队列里等着的新请求当场补位，直接中途并入正在运行的批次。批次不再是一块僵硬的铁板，而是一份滚动更新的花名册——源源不断地请走已完成的、接进排队中的，时刻保持满员运转。这把调度粒度从“整批级别”精细到了“单个 Token 级别”，一切由此彻底改观。"
     },
     {
       "id": "block_16",
@@ -166,7 +166,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now the objection that keeps this honest. If requests are constantly joining and leaving the batch every token, isn't the bookkeeping a nightmare, and doesn't jamming new requests in hurt the users already running?",
-      "zh_html": "现在提出一个清醒的质疑：如果每个 token 都在频繁换人，后台的记账管理岂不是一场噩梦？把新请求中途塞进来，难道不会拖慢已经在跑的老用户吗？"
+      "zh_html": "现在提出一个清醒的质疑：如果每个 Token 步都在频繁换人，后台的记账管理岂不是一场噩梦？把新请求中途塞进来，难道不会拖慢已经在跑的老用户吗？"
     },
     {
       "id": "block_21",
@@ -180,7 +180,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And there is a genuine tension: when a fresh request joins, it first has to digest its whole prompt, which is a heavier one-time step that can briefly delay the smooth token-by-token generation of the users already in flight, causing a small hitch in their output. So the system has to balance admitting new users quickly against keeping existing users flowing smoothly. It's a real scheduling art, not a free lunch, but the throughput gain is so large that it's overwhelmingly worth it.",
-      "zh_html": "更存在一道真实的权衡：新请求刚接入时，必须先一次性消化完它的整段提示词（Prompt），这一步计算量重得多，可能会短暂打断正在生成的老用户的流畅输出，带来一丝轻微卡顿。因此系统必须在“尽快接纳新用户”与“保证老用户吐字丝滑”之间拿捏分寸。这是一门真正的调度艺术，绝非免费午餐，但它带来的吞吐量收益实在太大，完全物超所值。"
+      "zh_html": "更存在一道真实的权衡：新请求刚接入时，必须先一次性消化完它的整段提示词（Prompt），这一步计算量重得多，可能会短暂延缓在途请求原本平稳的逐 Token 生成，带来一丝轻微停顿。因此系统必须在“尽快接纳新请求”与“保持在途请求平稳输出”之间拿捏分寸。这是一门真正的调度艺术，绝非免费午餐，但它带来的吞吐量收益实在太大，完全物超所值。"
     },
     {
       "id": "block_23",
@@ -203,7 +203,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Continuous batching fixes it by reworking the batch every single token, instantly evicting finished requests and admitting waiting ones, so the batch stays full and the hardware never idles on empty slots. It costs real scheduling and memory-management complexity and a bit of tension between new and existing users, but it multiplies how many people one GPU can serve.",
-      "zh_html": "连续批处理通过在每个 token 步长动态重组批次来解决这一顽疾：完成的请求立刻离场、等待的请求即时补位，让批次时刻保持满员，硬件不再为空槽位买单。虽然这需要付出不小的调度与显存管理复杂度，也会在新老用户之间制造一点张力，但它让单颗 GPU 能服务的并发人数成倍跃升。"
+      "zh_html": "连续批处理通过在每个 Token 步长动态重组批次来解决这一顽疾：完成的请求立刻离场、等待的请求即时补位，让批次时刻保持满员，硬件不再为空槽位买单。虽然这需要付出不小的调度与显存管理复杂度，也会在新老用户之间制造一点张力，但它让单颗 GPU 能服务的并发人数成倍跃升。"
     },
     {
       "id": "block_26",

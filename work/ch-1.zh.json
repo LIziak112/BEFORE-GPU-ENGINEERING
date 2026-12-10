@@ -26,7 +26,9 @@
     {
       "id": "block_1",
       "tag": "span",
-      "classes": ["annotation"],
+      "classes": [
+        "annotation"
+      ],
       "src_html": "*worked out from first principles*",
       "zh_html": "*从第一性原理出发推导*"
     },
@@ -40,7 +42,9 @@
     {
       "id": "block_3",
       "tag": "p",
-      "classes": ["text-blue"],
+      "classes": [
+        "text-blue"
+      ],
       "src_html": "<span class=\"arrow\">↳</span> The real question I needed to ask wasn't \"Why can't a CPU have 10,000 cores?\" It\n          was more like... <strong>\"Why is a single CPU core so incredibly expensive to build that we can only squeeze a\n            few dozen onto a die?\"</strong> To figure that out, I had to break it down from first principles.",
       "zh_html": "<span class=\"arrow\">↳</span> 所以，真正该问的问题并不是“为什么 CPU 不能有 10,000 个核心”，而是：<strong>“为什么造一个 CPU 核心的硅片代价如此高昂，以至于整块裸片（Die）上最多只能挤进几十个？”</strong>为了搞清楚这件事，我决定从第一性原理拆解到底。"
     },
@@ -117,7 +121,10 @@
     {
       "id": "block_14",
       "tag": "p",
-      "classes": ["handwritten-highlight", "text-blue"],
+      "classes": [
+        "handwritten-highlight",
+        "text-blue"
+      ],
       "src_html": "↳ The part that blew my mind:",
       "zh_html": "↳ 最让我震撼的数字："
     },
@@ -182,14 +189,16 @@
       "tag": "p",
       "classes": [],
       "src_html": "A GPU core, on the other hand, is just a tiny, dumb math unit. No huge cache. No guessing hardware. If you\n          strip away all that \"smart\" stuff, <strong class=\"hl-green\">a core shrinks by a factor of 100</strong>. That is exactly how you\n          fit thousands of them.",
-      "zh_html": "反观 GPU 核心，它只是一个微小的、只管埋头算数的“傻瓜”计算单元——没有硕大的私有缓存，也没有复杂的推测电路。一旦把那些“聪明”部件统统砍掉，<strong class=\"hl-green\">单个核心的面积就会缩小 100 倍</strong>。这就是 GPU 能在一块芯片上塞进数千个核心的真正原因。"
+      "zh_html": "反观 GPU 核心，它只是一个微小的、只管埋头算数的“傻瓜”计算单元——没有硕大的私有缓存，也没有复杂的推测电路。一旦把那些“聪明”部件统统砍掉，<strong class=\"hl-green\">单个核心的面积直接缩减到原来的 1/100</strong>。一块芯片能塞进数千个核心，靠的正是这一点。"
     },
     {
       "id": "block_24",
       "tag": "span",
-      "classes": ["annotation"],
+      "classes": [
+        "annotation"
+      ],
       "src_html": "*cpu: huge manager and cache for one fast worker. gpu: small manager for thousands of dumb workers.*",
-      "zh_html": "*CPU：庞大的管家与缓存伺候一个极速工人；GPU：精简的管家指挥成千上万个专职算数工人。*"
+      "zh_html": "*CPU：庞大的管家与缓存服务一个极速工人；GPU：精简的管家指挥数千个专职算术工人。*"
     },
     {
       "id": "block_25",
@@ -238,7 +247,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "You might wonder why we don't just run an operating system on a GPU to make it crazy fast. Well, an OS is\n          exactly the type of workload a GPU is terrible at.",
-      "zh_html": "你可能会想：既然 GPU 核心这么多，直接把操作系统跑在 GPU 上岂不是快到飞起？恰恰相反，操作系统正是 GPU 最不擅长的那类负载。"
+      "zh_html": "你可能会想：既然 GPU 核心这么多，直接把操作系统跑在 GPU 上岂不是快得惊人？恰恰相反，操作系统正是 GPU 最不擅长的那类负载。"
     },
     {
       "id": "block_32",
@@ -271,14 +280,18 @@
     {
       "id": "block_36",
       "tag": "p",
-      "classes": ["text-blue"],
+      "classes": [
+        "text-blue"
+      ],
       "src_html": "<span class=\"arrow\">↳</span> The chaotic code that a CPU eats for breakfast is the exact thing that breaks a\n          GPU's lockstep model.",
       "zh_html": "<span class=\"arrow\">↳</span> CPU 拿手好戏般轻松消化的杂乱控制流代码，恰恰是击碎 GPU 步调一致执行模型的致命毒药。"
     },
     {
       "id": "block_37",
       "tag": "h2",
-      "classes": ["text-red"],
+      "classes": [
+        "text-red"
+      ],
       "src_html": "↳ The General Takeaway",
       "zh_html": "↳ 本章核心结论"
     },
@@ -299,7 +312,10 @@
     {
       "id": "block_40",
       "tag": "p",
-      "classes": ["text-red", "bold"],
+      "classes": [
+        "text-red",
+        "bold"
+      ],
       "src_html": "But the moment you do that, you stop building a CPU. <br/>\n<span class=\"hl-yellow\">You just built a GPU.</span>",
       "zh_html": "但当你这么做的那一刻，你造出来的就已经不再是 CPU 了。<br/>\n<span class=\"hl-yellow\">你刚刚造出了一颗 GPU。</span>"
     }
@@ -310,7 +326,12 @@
       "svg_idx": 0,
       "text_idx": 0,
       "seg_idx": 0,
-      "attrs": { "x": "160", "y": "25", "font-size": "16", "text-anchor": "middle" },
+      "attrs": {
+        "x": "160",
+        "y": "25",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "CPU CORE",
@@ -323,7 +344,12 @@
       "svg_idx": 0,
       "text_idx": 1,
       "seg_idx": 0,
-      "attrs": { "x": "160", "y": "80", "font-size": "14", "text-anchor": "middle" },
+      "attrs": {
+        "x": "160",
+        "y": "80",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Control (Manager)",
@@ -336,7 +362,12 @@
       "svg_idx": 0,
       "text_idx": 2,
       "seg_idx": 0,
-      "attrs": { "x": "160", "y": "148", "font-size": "14", "text-anchor": "middle" },
+      "attrs": {
+        "x": "160",
+        "y": "148",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Cache (Local Memory)",
@@ -349,7 +380,12 @@
       "svg_idx": 0,
       "text_idx": 3,
       "seg_idx": 0,
-      "attrs": { "x": "160", "y": "198", "font-size": "14", "text-anchor": "middle" },
+      "attrs": {
+        "x": "160",
+        "y": "198",
+        "font-size": "14",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "ALU (Worker)",
@@ -362,7 +398,12 @@
       "svg_idx": 0,
       "text_idx": 4,
       "seg_idx": 0,
-      "attrs": { "x": "440", "y": "25", "font-size": "16", "text-anchor": "middle" },
+      "attrs": {
+        "x": "440",
+        "y": "25",
+        "font-size": "16",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "GPU CORE BLOCK (SM)",
@@ -375,7 +416,12 @@
       "svg_idx": 0,
       "text_idx": 5,
       "seg_idx": 0,
-      "attrs": { "x": "440", "y": "62", "font-size": "12", "text-anchor": "middle" },
+      "attrs": {
+        "x": "440",
+        "y": "62",
+        "font-size": "12",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Control",
@@ -388,7 +434,12 @@
       "svg_idx": 0,
       "text_idx": 6,
       "seg_idx": 0,
-      "attrs": { "x": "440", "y": "91", "font-size": "11", "text-anchor": "middle" },
+      "attrs": {
+        "x": "440",
+        "y": "91",
+        "font-size": "11",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "Cache",
@@ -401,7 +452,12 @@
       "svg_idx": 0,
       "text_idx": 7,
       "seg_idx": 0,
-      "attrs": { "x": "440", "y": "205", "font-size": "13", "text-anchor": "middle" },
+      "attrs": {
+        "x": "440",
+        "y": "205",
+        "font-size": "13",
+        "text-anchor": "middle"
+      },
       "lead_ws": "",
       "trail_ws": "",
       "src": "ALUs (Hundreds of tiny workers)",

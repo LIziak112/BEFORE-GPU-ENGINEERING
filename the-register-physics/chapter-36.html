@@ -40,7 +40,7 @@
 <span class="annotation">*“大致正确”的艺术*</span>
 <!-- Section: Introduction -->
 <p style="margin-top: calc(var(--grid-size) * 1.5);">剥开所有外壳，大语言模型底层不过是一座庞大无比的数字山——数十亿个通过训练学到的权重，编码着模型掌握的全部知识。通常情况下，每个数字都以相当高的精度存储，各自占去不小的一块内存空间。</p>
-<p class="text-blue"><span class="arrow">↳</span> <strong class="hl-red">量化（Quantization）</strong>就是用更少的比特、以更粗糙紧凑的形式来存储每个数字的技巧——正是这项核心技术，才让这些庞然大物真正跑得起来。</p>
+<p class="text-blue"><span class="arrow">↳</span> <strong class="hl-red">量化（Quantization）</strong>就是用更少比特、更粗粒度的紧凑格式来存储每个数字——正是这项关键技术，才让这些庞然大物真正跑得起来。</p>
 <p>它能把模型体积压缩到原来的几分之一，同时让推理速度翻上好几倍；更令人吃惊的是，模型的效果几乎完好无损。搞明白为什么对数字如此“粗放”还能安然无恙，能让你同时看透神经网络的本质与它脚下硬件的脾性。</p>
 <!-- Section: The Bottleneck Target -->
 <h2><span class="hl-yellow">直击靶心：搬运字节</span></h2>
@@ -59,7 +59,7 @@
 <h2><span class="hl-blue">极限与离群值</span></h2>
 <p>接下来这个问题，能区分浮于表面的理解和真正的工程直觉：既然比特越少越省事，为什么不一路砍到极致——干脆每个数字只留 1 比特或 2 比特？</p>
 <p>因为压缩得越狠，有两件事会率先崩盘。第一，档位太少时，相邻刻度之间的跨度会拉得过宽，每个数字的舍入误差大到不再是无害噪声，而是开始实打实地扭曲模型的知识表达。一旦跌破那道底线，近似过于粗糙，模型质量便会断崖式崩塌。</p>
-<p>第二个问题更隐蔽，也才是真正的罪魁祸首：<strong class="hl-blue">离群值（Outliers）。</strong>绝大多数权重都挤在一段窄区间里，但偏偏有极少数数值大得离谱。如果你为了兜住这几个罕见的巨无霸，把本就有限的几个刻度拉得很宽，那么所有正常权重就会被挤进零点附近的寥寥一两档里，彼此间的细微差异荡然无存——一颗极端值，毁掉全场的分辨率。现代量化之所以能真正落地而不至于崩盘，大半功夫都花在妥善驯服这些离群值上：要么给它们开小灶特殊处理，要么对模型的不同部分采用不同粒度的量化精度。</p>
+<p>第二个问题更隐蔽，也才是真正的罪魁祸首：<strong class="hl-blue">离群值（Outliers）。</strong>绝大多数权重都挤在一段窄区间里，但偏偏有极少数数值大得离谱。如果你为了兜住这几个罕见的极端大值，把本就有限的几个刻度拉得很宽，那么所有正常权重就会被挤进零点附近的寥寥一两档里，彼此间的细微差异荡然无存——一个极端值，就毁掉了全局的分辨率。现代量化之所以能真正落地而不至于崩盘，大半功夫都花在妥善驯服这些离群值上：要么将它们单独剥离做特殊处理，要么对模型的不同部分采用不同粒度的量化精度。</p>
 <!-- Takeaway -->
 <div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
 <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>

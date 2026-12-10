@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "When a language model writes you a paragraph, it generates it one word at a time, and each new word has to look back at every word that came before it. So a naive implementation has an ugly property.",
-      "zh_html": "语言模型给你写一段话时，是一个词一个词往外蹦的；而且每吐出一个新词，都必须回头把前面出现过的每一个词全看一遍。于是，最朴素的实现方式会暴露出一个极其难看的特性："
+      "zh_html": "语言模型为你生成一段话时，是一个词接一个词依次产出的；而且每生成一个新词，都必须回头审视此前出现过的每一个词。于是，最朴素的实现方式会暴露出一个相当棘手的缺陷。"
     },
     {
       "id": "block_3",
@@ -126,7 +126,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "You are no longer wasting compute redoing the past, but now you have to hold all those keys and values in memory for every word in the conversation, and that memory bank grows relentlessly. Every new word adds another entry that must be kept for the rest of the conversation. The longer the conversation, the bigger the cache. And it is not small, because the model stores a key and value at every one of its many internal layers, for every word. So this cache balloons into one of the largest consumers of the GPU's precious memory, often dwarfing even the model itself for long conversations.",
-      "zh_html": "你不再浪费算力去重算过去，但现在你必须把整场对话里每一个词的键和值都常驻在内存中，而且这片仓库会毫不留情地越滚越大。每多说一个新词，就多一条必须在整场对话结束前一直留着的记录；对话越长，缓存越臃肿。更要命的是，它的体积一点也不小——模型要在内部几十上百层网络里的每一层，为每一个词各存一份键和值。于是，这块缓存迅速膨胀成 GPU 宝贵显存的最大吞金兽，在长对话场景下，它的占地面积甚至常常把模型权重本身都比下去。"
+      "zh_html": "你不再浪费算力去重算过去，但现在你必须把整场对话里每一个词的键和值都常驻在内存中，而且这片仓库会毫不留情地越滚越大。每多说一个新词，就多一条必须在整场对话结束前一直留着的记录；对话越长，缓存越臃肿。更关键的是，它的体积一点也不小——模型要在内部众多网络层的每一层，为每一个词各存一份键和值。于是，这块缓存迅速膨胀为消耗 GPU 宝贵显存的头号大户；在长对话场景下，它的显存占用甚至常常远远超过模型权重本身。"
     },
     {
       "id": "block_15",
@@ -147,7 +147,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The KV cache makes this worse in a specific way, because now, on top of reading the parameters, every new word must also read the entire growing cache of all previous words' keys and values. The longer the conversation gets, the more cache there is to haul out of memory for each single word. So the cache that saved you from recomputation now becomes a memory-bandwidth burden of its own, and eventually the dominant one. <span class=\"hl-red\">You escaped quadratic compute and landed in a growing memory problem instead.</span>",
-      "zh_html": "KV Cache 用一种非常具体的方式让局面雪上加霜：现在，除了搬运模型参数之外，每生成一个新词，你还必须把前面所有词那份不断膨胀的键和值缓存统统再读一遍。对话拖得越长，每蹦一个词要从内存里拖出来的数据就越多。于是，当初把你从重复计算里解救出来的缓存，摇身一变成了内存带宽的沉重包袱，甚至最终成为压垮带宽的主力。<span class=\"hl-red\">你逃出了平方级算力爆炸的火坑，却一头扎进了不断膨胀的访存泥潭。</span>"
+      "zh_html": "KV Cache 用一种非常具体的方式让局面雪上加霜：现在，除了搬运模型参数之外，每生成一个新词，你还必须把前面所有词那份不断膨胀的键和值缓存统统再读一遍。对话延续得越长，每生成一个词要从显存里搬出来的数据就越多。于是，当初把你从重复计算里解救出来的缓存，摇身一变成了内存带宽的沉重包袱，甚至最终成为压垮带宽的主力。<span class=\"hl-red\">你逃出了平方级算力爆炸的火坑，却一头扎进了不断膨胀的访存泥潭。</span>"
     },
     {
       "id": "block_18",
@@ -182,14 +182,14 @@
       "tag": "p",
       "classes": [],
       "src_html": "Which is why a lot of clever engineering exists purely to tame this cache. The naive way of storing it wastes a great deal of room by reserving the maximum possible space for every conversation up front, most of which sits empty.",
-      "zh_html": "正因如此，业界涌现了大量精巧的工程手段，目标只有一个——驯服这块缓存。最粗暴的存法是一上来就为每路对话预留最大可能长度的连续空间，结果绝大部分地盘都在那儿空着，造成惊人的浪费。"
+      "zh_html": "正因如此，业界涌现了大量精巧的工程手段，目标只有一个——驯服这块缓存。最朴素的存法是一上来就为每路对话预留最大可能长度的连续空间，结果绝大部分地盘都在那儿空着，造成惊人的浪费。"
     },
     {
       "id": "block_23",
       "tag": "p",
       "classes": [],
       "src_html": "Smarter systems store the cache in small pages allocated only as a conversation actually grows, packing many users efficiently into the same memory, much like an operating system manages memory for many programs. Other techniques shrink each entry by storing it in a compressed, lower-precision form, or let several of the model's attention streams share one set of stored keys and values instead of each keeping its own, cutting the cache size by a large factor. All of these exist for one reason: the KV cache is the scarce resource, and <span class=\"hl-yellow\">squeezing more conversations into limited memory is the name of the game.</span>",
-      "zh_html": "更聪明的系统会把缓存切分成一个个小内存页，随着对话真实推进按需分配，像操作系统管理多进程内存那样，把大批用户严丝合缝地塞进同一片显存里。另一些技术则通过低精度压缩给每条记录瘦身，或者让模型里多路注意力头共享同一套键和值，不必各自单存一份，硬生生把缓存体积砍掉好几倍。所有这些优化都指向同一个核心：KV Cache 是最稀缺的硬通货，<span class=\"hl-yellow\">在有限显存里塞进更多并发对话，才是这场博弈的胜负手。</span>"
+      "zh_html": "更聪明的系统会把缓存切分成一个个小内存页，随着对话真实推进按需分配，像操作系统管理多进程内存那样，把大批用户严丝合缝地塞进同一片显存里。另一些技术则通过低精度压缩给每条记录瘦身，或者让模型里多路注意力头共享同一套键和值，不必各自单存一份，把缓存体积大幅缩减至原来的几分之一。所有这些优化都指向同一个核心：KV Cache 是最稀缺的硬通货，<span class=\"hl-yellow\">在有限显存里塞进更多并发对话，才是这场博弈的胜负手。</span>"
     },
     {
       "id": "block_24",

@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "When the 32 threads of a bundle need to share data with each other, the obvious way is to write it into the shared scratchpad memory and have everyone read it back. That works, but it is heavier than it looks, involving a trip to a separate pool of memory, a synchronization barrier so nobody reads too early, and the risk of threads colliding on the same memory windows.",
-      "zh_html": "当同一个 Warp（32 个线程组成的一束）里的线程需要彼此共享数据时，最直观的做法是把数据写进共享的片上暂存器（Scratchpad），再让大家各自读回来。这招确实管用，但比表面看起来重得多：你得绕道去访问另一块独立内存池，插一道同步屏障防止有人抢跑误读，还得承担多个线程撞在同一内存窗口上的冲突风险。"
+      "zh_html": "当同一个 Warp（线程束）内的 32 个线程需要彼此共享数据时，最直观的做法是先把数据写进共享的片上暂存器（Scratchpad），再各自读回来。这种做法确实可行，但开销比表面看起来重得多：既要绕道访问一块独立的内存池，又要插入一道同步屏障防止线程过早读取，还要承担多个线程撞上同一存储体窗口（Bank）的冲突风险。"
     },
     {
       "id": "block_3",
@@ -70,7 +70,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Start with the normal way and why it is clunky. Each thread has its own private working values, held in the fastest storage on the chip, its registers, which no other thread can normally see. So when thread five wants a number that thread twelve computed, it cannot just reach into thread twelve's private storage.",
-      "zh_html": "先看常规做法为什么显得笨重。每个线程都有自己的私有工作数据，存放在芯片上最快的存储——寄存器里，正常情况下别的线程根本看不见。所以，当 5 号线程想要 12 号线程刚算出来的数字时，它没法直接伸手去掏 12 号线程的私有存储。"
+      "zh_html": "先看常规做法为什么笨重。每个线程都有自己的私有工作数据，存放在芯片上最快的存储——寄存器中，正常情况下其他线程完全不可见。因此，当 5 号线程需要 12 号线程算出的数值时，它无法直接跨过去读取 12 号线程的私有存储。"
     },
     {
       "id": "block_7",
@@ -84,7 +84,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "It works, but look at the cost. You went out to a separate memory pool, you forced everyone to stop and wait at the barrier, and if several threads read from the same region of the board they queue up and serialize. Three separate taxes just to pass a number between two threads that are already running side by side.",
-      "zh_html": "这套流程能跑通，但看看代价：你绕道去了一趟独立的内存池，强迫所有人停在屏障前干等；如果好几个线程同时读留言板的同一块区域，它们还得排队串行。仅仅为了在两个本就肩并肩跑着的线程之间传一个数，你硬生生交了三道税。"
+      "zh_html": "这套流程虽然可行，但看看代价：你绕道访问了一块独立的内存池，迫使所有线程停在屏障前等待；如果多个线程读取留言板时撞上同一区域的存储体窗口，它们还得排队串行。仅仅为了在两个本就并肩运行的线程之间传递一个数值，你就不得不连交三道税。"
     },
     {
       "id": "block_9",
@@ -146,14 +146,14 @@
       "tag": "p",
       "classes": [],
       "src_html": "The answer is that the 32 threads of a bundle physically share the same execution hardware and their registers sit together in the same register storage on that one unit. Because they move in lockstep and live in the same physical place, the hardware can wire a direct path between their registers, letting them peek at each other's values in a single step.",
-      "zh_html": "答案在于，同一个 Warp 的 32 个线程在物理上共用同一套执行硬件，它们的寄存器也都紧密排布在同一个执行单元的同一片寄存器堆里。正因为它们步调一致又住在一起，硬件完全可以在它们的寄存器之间直接拉通连线，让它们在单个步骤里互相瞄一眼对方的值。"
+      "zh_html": "答案在于，同一个 Warp 的 32 个线程在物理上共用同一套执行硬件，它们的寄存器也都紧密排布在该执行单元的同一片寄存器堆（Register File）中。正因为它们步调一致且同处一处物理单元，硬件得以在它们的寄存器之间直接铺设数据通路，让它们在单步指令内直接读取彼此的数值。"
     },
     {
       "id": "block_17",
       "tag": "p",
       "classes": [],
       "src_html": "This is a privilege unique to threads within one bundle. Threads in different bundles, living on possibly different parts of the chip and not in lockstep, cannot do this at all, they are stuck with the slow bulletin board. The shuffle is a special power that comes precisely from the tight, lockstep intimacy of a single bundle.",
-      "zh_html": "这是同一个 Warp 内部线程独享的特权。分属不同 Warp 的线程可能落在芯片的不同角落，彼此也不再步调一致，根本玩不了这招，只能老老实实走慢速的留言板。Shuffle 这项特殊能力，恰恰诞生于单个 Warp 内部那种紧密而步调一致的物理亲密度。"
+      "zh_html": "这是同一个 Warp 内部线程独享的特权。分属不同 Warp 的线程可能分布在芯片的不同位置，彼此也不再保持步调一致，根本无法使用这一机制，只能退回共享内存那块慢速留言板。Shuffle 这项特殊能力，恰恰源于单个 Warp 内部那种紧密且步调一致的硬件耦合关系。"
     },
     {
       "id": "block_18",
@@ -188,7 +188,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now the honest limits, because the shuffle is powerful but narrow. It is confined entirely to a single bundle of 32 threads. It cannot pass a value to a thread in a different bundle, because that intimacy of shared hardware and lockstep only exists within one bundle.",
-      "zh_html": "现在聊聊它实打实的局限，因为 Shuffle 虽强，施展范围却很窄：它被严格限定在单个 32 线程的 Warp 之内。它无法把数值传给另一个 Warp 里的线程，因为那种共享硬件与步调一致的亲密关系，只存在于单个 Warp 内部。"
+      "zh_html": "接下来看它的客观局限，因为 Shuffle 虽强，适用范围却很窄：它严格局限于单个 32 线程的 Warp 之内。它无法把数值传给另一个 Warp 里的线程，因为那种共享执行硬件与步调一致的紧密耦合，只存在于单个 Warp 内部。"
     },
     {
       "id": "block_23",
@@ -211,7 +211,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So the whole picture. Threads normally have private registers, so sharing between them means a clunky trip through shared memory with a barrier and possible collisions. But the 32 threads of a bundle are special, running in lockstep on the same hardware with their registers physically together, which lets a shuffle instruction pass values straight from one thread's register to another's in a single synchronized step: no shared memory, no barrier, no collision.",
-      "zh_html": "把整件事串起来看：线程的寄存器通常是私有的，互相传数就得笨重地绕道共享内存，付上同步屏障和潜在访问冲突的代价。但同一个 Warp 的 32 个线程与众不同——它们在同一块硬件上步调一致地运行，寄存器在物理上也紧挨在一起，于是 Shuffle 指令得以在一个天然同步的步骤里，把数值从一个线程的寄存器直接递到另一个线程的寄存器：无共享内存，无屏障，无冲突。"
+      "zh_html": "把整件事串起来看：线程的寄存器通常是私有的，互相传数就得笨重地绕道共享内存，付出同步屏障和潜在访问冲突的代价。但同一个 Warp 的 32 个线程与众不同——它们在同一块硬件上步调一致地运行，寄存器在物理上也紧挨在一起，于是 Shuffle 指令得以在一个天然同步的步骤里，把数值从一个线程的寄存器直接递到另一个线程的寄存器：无需共享内存，无需屏障，也无冲突。"
     },
     {
       "id": "block_26",
@@ -228,7 +228,7 @@
         "text-red"
       ],
       "src_html": "The deeper idea is that the bundle of 32 is not just a scheduling detail.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">It is a tightly bound unit whose members can talk to each other in ways that threads farther apart simply cannot,</strong></span><br/>\n            and the fastest code exploits that closeness wherever it can.",
-      "zh_html": "更深层的洞见在于：32 个线程组成的 Warp 绝不仅仅是一个调度细节。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">它是一个紧密绑定的物理单元，成员之间能用远距离线程根本做不到的方式直接对话，</strong></span><br/>\n而最快的 GPU 代码，总是在一切可能的地方榨干这份近邻红利。"
+      "zh_html": "更深层的洞见在于：32 个线程组成的 Warp 绝不仅仅是一个调度细节。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\"><strong class=\"hl-red bold\">它是一个紧密绑定的物理执行单元，成员之间能以远距离线程根本做不到的方式直接通信，</strong></span><br/>\n而高性能 GPU 代码，总会尽可能充分利用这份近邻优势。"
     }
   ],
   "svg_slots": []

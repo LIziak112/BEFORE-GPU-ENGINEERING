@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "You have a million numbers and you want their sum. On a machine with thousands of cores, how fast can you go? The obvious answer is embarrassing, and fixing it reveals one of the most elegant patterns in all of parallel computing, the one hiding inside every sum, every average, every max, every dot product a neural network computes. It turns a job that looks stubbornly sequential into one that finishes in the blink of an eye.",
-      "zh_html": "手里有一百万个数，你想求它们的总和。在一台坐拥数千个核心的机器上，这活能跑多快？最直觉的答案其实相当尴尬，而修正它的过程，恰恰会揭开整个并行计算世界中最优雅的模式之一——它隐藏在神经网络计算的每一次求和、每一个均值、每一个最大值和每一次点积背后，能把一件表面上死硬串行的差事，变成眨眼间就能收工的并行杰作。"
+      "zh_html": "手里有一百万个数，你想求它们的总和。在一台坐拥数千个核心的机器上，这活能跑多快？最直觉的答案其实相当尴尬，而修正它的过程，恰恰会揭开整个并行计算世界中最优雅的模式之一——它隐藏在神经网络计算的每一次求和、每一个均值、每一个最大值和每一次点积背后，能把一项表面上顽固串行的任务，变成眨眼间就能算完的高效并行操作。"
     },
     {
       "id": "block_3",
@@ -63,7 +63,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Start with the naive approach, because its trap is instructive. One thread, a loop, add each number to a running total, a million times over. It works. But on a chip with thousands of cores, exactly one is working and all the rest sit idle. <span class=\"hl-pink\">You brought an army and sent one soldier.</span> The total time is a million sequential additions. A plain CPU would do this just as well, so the GPU bought you nothing.",
-      "zh_html": "先从最朴素的做法看起，因为它的坑极具启发性。派一个线程写个循环，把每个数依次加到累计总和里，循环一百万次。这当然算得对，可在一块拥有数千核心的芯片上，只有 1 个核心在干活，其余数千个全在旁边干瞪眼。<span class=\"hl-pink\">你拉来了一整支大军，却只派了一名士兵上阵。</span>总耗时等于一百万次串行加法。一颗普通 CPU 照样能干得一样好，GPU 在这里半点便宜没占到。"
+      "zh_html": "先从最朴素的做法看起，因为它的坑极具启发性。派一个线程写个循环，把每个数依次加到累计总和里，循环一百万次。这当然算得对，可在一块拥有数千核心的芯片上，只有 1 个核心在干活，其余数千个全部闲置空转。<span class=\"hl-pink\">你拉来了一整支大军，却只派了一名士兵上阵。</span>总耗时等于一百万次串行加法。普通 CPU 做起来一样出色，搬出 GPU 毫无收益。"
     },
     {
       "id": "block_6",
@@ -84,7 +84,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "That shared total can only be safely updated by one thread at a time, otherwise two threads read the same running value, both add their piece, and one update gets stomped. So the hardware forces them to take turns on that one location. A million threads now stand in a single-file line waiting to touch the total, one at a time. <strong class=\"hl-red\">You launched a million workers and built them a one-lane toll booth.</strong> It's as serial as the loop, sometimes worse, because now there is the overhead of all that queueing on top.",
-      "zh_html": "那个共享总和同一时刻只能由一个线程安全更新，否则两个线程同时读到同一个旧值、各自加上自己的数再写回，其中一个人的更新就会被无情覆盖。于是硬件被迫让它们轮流排队去碰那一个地址。一百万个线程排成单列长队，一个接一个地等着更新总和。<strong class=\"hl-red\">你派出了一百万名工人，却只给他们修了一座单车道收费站。</strong>这跟单线程循环一样串行，有时甚至更慢，因为现在还得额外背上百万级排队的同步开销。"
+      "zh_html": "那个共享总和同一时刻只能由一个线程安全更新，否则两个线程同时读到同一个旧值、各自加上自己的数再写回，其中一次更新就会被直接覆盖。于是硬件只能强制它们轮流访问那同一个地址。一百万个线程排成单列长队，逐个等待更新总和。<strong class=\"hl-red\">你派出了一百万名工人，却只给他们修了一座单车道收费站。</strong>这跟单线程循环一样串行，有时甚至更慢，因为现在还得额外背上百万级排队的同步开销。"
     },
     {
       "id": "block_9",
@@ -189,7 +189,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "There is one subtlety worth knowing, because the naive tournament has a hidden flaw. If in each round you pair up neighbors right next to each other, then as rounds go on the active threads get scattered further and further apart, and this makes the bundles of threads execute inefficiently, with half a bundle working and half idle, and it also causes them to collide while accessing the fast memory.",
-      "zh_html": "还有一个值得掌握的微妙细节，因为最朴素的淘汰赛暗藏缺陷。如果每一轮都把紧挨着的相邻元素两两配对，随着轮次推进，仍然活跃的线程会越散越开。这会让 Warp 执行效率大打折扣——一半线程干活、一半线程干坐——同时还会引发高速共享内存的访问冲突。"
+      "zh_html": "还有一个值得掌握的微妙细节，因为最朴素的淘汰赛暗藏缺陷。如果每一轮都把紧挨着的相邻元素两两配对，随着轮次推进，仍然活跃的线程会越散越开。这会让 Warp 执行效率大打折扣——一半线程干活、一半线程闲置——同时还会引发片上高速内存的访问冲突。"
     },
     {
       "id": "block_24",

@@ -193,7 +193,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "This is why \"which GPU is best\" has no single answer. A job hauling oceans of data wants <strong class=\"hl-yellow\">HBM-class bandwidth</strong>. A job grinding heavy math on little data wants <strong class=\"hl-green\">raw compute power</strong>. You match the hardware to the bottleneck, not to the spec sheet.",
-      "zh_html": "正因如此，“哪块 GPU 最好”从来没有标准答案。需要搬运海量数据的任务渴求 <strong class=\"hl-yellow\">HBM 级别的超高带宽</strong>；对着少量数据死磕重度运算的任务则渴求<strong class=\"hl-green\">原始算力</strong>。选硬件要对齐真正的瓶颈，而不是对着参数表盲买。"
+      "zh_html": "正因如此，“哪块 GPU 最好”从来没有标准答案。需要搬运海量数据的任务渴求 <strong class=\"hl-yellow\">HBM 级别的超高带宽</strong>；在少量数据上密集执行重度运算的任务则渴求<strong class=\"hl-green\">原始算力</strong>。选硬件要对齐真正的瓶颈，而不是对着参数表盲买。"
     },
     {
       "id": "block_24",
@@ -239,7 +239,7 @@
         "text-blue"
       ],
       "src_html": "<span class=\"arrow\">↳</span> That is why every serious AI chip (like the H100s and A100s training large models) uses HBM. LLMs need <strong class=\"hl-yellow\">oceans of data moved in bulk</strong> with no traffic jam, and width is the only thing that delivers that.",
-      "zh_html": "<span class=\"arrow\">↳</span> 这就是为什么每一颗正经的 AI 芯片（比如用来训练大模型的 H100 和 A100）全都上了 HBM。LLM 需要<strong class=\"hl-yellow\">成片成海地批量搬运数据</strong>且绝不能堵车，唯有超宽位宽能扛得住。"
+      "zh_html": "<span class=\"arrow\">↳</span> 正因如此，几乎所有主力 AI 芯片（比如训练大模型的 H100 和 A100）都清一色采用 HBM。LLM 需要<strong class=\"hl-yellow\">海量数据的成批吞吐</strong>且绝不能堵车，唯有超宽位宽能扛起这副重担。"
     },
     {
       "id": "block_30",

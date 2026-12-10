@@ -109,7 +109,7 @@
       "tag": "li",
       "classes": [],
       "src_html": "<strong>Second, modern GPUs carry special hardware built just for this, called <strong class=\"hl-blue\">Tensor Cores</strong>.</strong> A normal core multiplies one pair of numbers at a time. A tensor core swallows a whole small grid and multiplies it in basically one shot, and it's hardwired for the compact number formats AI uses. It's a chunk of silicon that exists for no reason other than to do this one operation faster.",
-      "zh_html": "<strong>第二，现代 GPU 配备了专为此事打造的硬件单元，叫作 <strong class=\"hl-blue\">Tensor Cores</strong>。</strong>普通核心一次只算一对数字的乘法，而 Tensor Core 一口就能吞下一整个小矩阵，几乎在一拍之内完成相乘，而且硬件电路直接针对 AI 常用的紧凑数值格式做了固化。这块硅片存在的唯一理由，就是把这一种运算做到极致之快。"
+      "zh_html": "<strong>第二，现代 GPU 配备了专为此事打造的硬件单元，叫作 <strong class=\"hl-blue\">Tensor Core</strong>。</strong>普通核心一次只算一对数字的乘法，而 Tensor Core 一口就能吞下一整个小矩阵，几乎在一拍之内完成相乘，而且硬件电路直接针对 AI 常用的紧凑数值格式做了固化。这块硅片存在的唯一理由，就是把这一种运算做到极致之快。"
     },
     {
       "id": "block_12",
@@ -301,7 +301,7 @@
       "src": "LOCK",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "加锁"
+      "zh": "锁"
     },
     {
       "id": "svg_0_t_6_s_0",

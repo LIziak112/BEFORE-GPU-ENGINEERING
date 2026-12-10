@@ -10,8 +10,10 @@ import sys
 from pathlib import Path
 from bs4 import BeautifulSoup
 
-REPO = Path("/working_dir/repos/before-gpu-engineering-zh")
-REF = Path("/working_dir/repos/bge-en-ref")
+import os
+REPO = Path(os.environ.get("BGE_REPO_DIR", str(Path(__file__).resolve().parent.parent)))
+_DEFAULT_REF = REPO.parent / "bge-en-ref" if (REPO.parent / "bge-en-ref").exists() else Path("/working_dir/repos/bge-en-ref")
+REF = Path(os.environ.get("BGE_REF_DIR", str(_DEFAULT_REF)))
 TITLES = json.loads((REPO / "translation_meta/chapter_titles.json").read_text(encoding="utf-8"))
 CHAPTERS = {int(k): v for k, v in TITLES["chapters"].items()}
 

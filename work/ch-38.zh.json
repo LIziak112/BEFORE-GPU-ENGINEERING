@@ -56,7 +56,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "It lets you build a model with an enormous number of parameters, far more than usual, while each word only pays the cost of a small fraction of them. It is how you get a huge, knowledgeable model that still runs at the speed of a much smaller one. Understanding the trick, and the sharp tradeoff it hides, is key to how the largest models today are actually built.",
-      "zh_html": "它允许你造出一座参数规模远超常规的巨型模型，而每个词只需为其中极小一部分参数买单。你因此既能拥有博学庞大的模型容量，又能享受小得多的模型般的运行速度。看透这招的原理及其背后尖锐的权衡，你就掌握了当今顶尖超大规模模型的核心构造。"
+      "zh_html": "借助这套架构，模型的总参数规模可以远远突破常规上限，但处理每个词时却只需动用其中极小一部分参数、支付极小一部分算力。这样一来，模型既能坐拥巨型模型的深厚知识容量，又能保持轻量级模型的推理速度。吃透这一机制及其背后尖锐的权衡，就摸清了当今超大规模模型真正的构建之道。"
     },
     {
       "id": "block_5",
@@ -77,7 +77,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "A model twice as large is roughly twice as slow and twice as expensive to run, for every word, always. The full weight of all that knowledge is applied to every token whether it needs it or not. That is the wall: total knowledge and per-word cost are chained together.",
-      "zh_html": "模型规模翻倍，处理每个词的速度就大致慢一倍、开销翻一倍，无一例外。不管当前这个词需不需要，整座知识库的全部重量都会压在它身上。这就是那堵硬墙：总知识量与单字计算成本被铁链锁死在了一起。"
+      "zh_html": "模型规模翻倍，处理每个词的速度就大致慢一倍、开销翻一倍，无一例外。不管当前这个 Token 需不需要，整座知识库的全部重量都会压在它身上。这就是那堵硬墙：总知识量与单字计算成本被铁链锁死在了一起。"
     },
     {
       "id": "block_8",
@@ -98,7 +98,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So what if, instead of one giant network that every word must traverse, you had many smaller specialist networks, and each word only visited the few specialists relevant to it?",
-      "zh_html": "那如果不再建一张每个词都必须硬闯一遍的巨无霸网络，而是拆成许多小巧的专科网络，让每个词只去拜访与自己相关的寥寥几位专家呢？"
+      "zh_html": "那如果不再建一张每个词都必须完整穿过一遍的庞大单一网络，而是拆成许多小巧的专科网络，让每个词只去拜访与自己相关的寥寥几位专家呢？"
     },
     {
       "id": "block_11",
@@ -133,7 +133,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "It's like a hospital: you don't send every patient to every doctor, you have a receptionist who routes each person to the right specialist, and the cardiologist can sit idle while the patient sees the dermatologist. The hospital collectively knows an enormous amount, but any one patient only consumes a tiny slice of that knowledge. The model works the same way: vast collective knowledge, small per-word consumption, connected by a router that sends each token where it belongs.",
-      "zh_html": "这就像一座大型医院：你不会把每位病人都送去把全院医生看个遍，而是由分诊台把病人精准分流给对应的专科医生——病人看皮肤科时，心内科医生完全可以歇着。整座医院集体掌握着海量医学知识，但任何一位病人只消耗其中极小一截。MoE 模型如出一辙：庞大的集体知识库、轻量的单字算力消耗，中间靠一位路由器把每个词元（Token）送到它该去的地方。"
+      "zh_html": "这就像一座大型医院：你不会把每位病人都送去把全院医生看个遍，而是由分诊台把病人精准分流给对应的专科医生——病人看皮肤科时，心内科医生完全可以歇着。整座医院集体掌握着海量医学知识，但任何一位病人只消耗其中极小一截。MoE 模型如出一辙：庞大的集体知识库、轻量的单字算力消耗，中间靠路由器把每个 Token（词元）送到它该去的地方。"
     },
     {
       "id": "block_16",
@@ -168,7 +168,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So it does not make the model cheaper to fit on hardware, it makes it more demanding. What it buys you is that, for a given amount of memory you are willing to dedicate, you get far more knowledge and capability than a dense model of the same running speed. You are spending abundant memory capacity to save scarce compute and keep speed high. It's a trade, not a free win.",
-      "zh_html": "所以它并没有降低装下模型的硬件门槛，反而让显存门槛变得更苛刻。它真正买到的是：在你愿意投入的显存容量下，换来远超同速稠密模型的知识储备与能力上限。你是在用富余的内存容量去换取宝贵的算力与高推理速度——这是一笔实打实的交易，绝非白捡的便宜。"
+      "zh_html": "所以它并没有降低装下模型的硬件门槛，反而让显存门槛变得更苛刻。它真正买到的是：在你愿意投入的显存容量下，换来远超同速稠密模型的知识储备与能力上限。你是在投入充裕的显存容量，去换取宝贵的算力节省与高推理速度——这是一笔实打实的交易，绝非白捡的便宜。"
     },
     {
       "id": "block_21",
@@ -189,7 +189,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And when these models run across many GPUs, with different experts living on different GPUs, a word routed to an expert on another GPU has to send its data across the network to get there and back, so a flurry of tokens all routing to far-flung experts can flood the interconnect. So the elegant idea of \"just activate the relevant experts\" turns into real engineering about balancing load and managing communication.",
-      "zh_html": "其二，当模型跨多张 GPU 部署、不同专家驻扎在不同卡上时，一个词若被路由到另一张 GPU 上的专家，它的数据就得跨互联网络跑个来回；一旦大批词元同时涌向远端专家，整条互联总线瞬间就会被流量淹没。于是，“只激活相关专家”这个优雅的构想，落地时便成了围绕负载均衡与通信调度的硬核工程战。"
+      "zh_html": "其二，当模型跨多张 GPU 部署、不同专家驻扎在不同卡上时，一个词若被路由到另一张 GPU 上的专家，它的数据就得跨互联网络跑个来回；一旦大批 Token 同时涌向远端专家，整条互联总线瞬间就会被流量淹没。于是，“只激活相关专家”这个优雅的构想，落地时便成了围绕负载均衡与通信调度的硬核工程战。"
     },
     {
       "id": "block_24",

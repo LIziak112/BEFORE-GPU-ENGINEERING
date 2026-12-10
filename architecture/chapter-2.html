@@ -111,12 +111,12 @@
             
             <!-- Labels (crisp, no filter) -->
             <text x="102.5" y="125" fill="var(--ink-navy)" font-size="13" font-weight="bold" text-anchor="middle">矩阵 A</text>
-            <text x="15" y="157" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">第 i 行</text>
+            <text x="15" y="157" fill="var(--ink-blue)" font-size="13" font-weight="bold" text-anchor="middle">行 i</text>
             <path d="M 34,152.5 L 45,152.5" fill="none" stroke="var(--ink-blue)" stroke-width="1.2" filter="url(#handdrawn)" />
             <path d="M 40,149.5 L 47,152.5 L 40,155.5 Z" fill="var(--ink-blue)" filter="url(#handdrawn)" />
             
             <text x="252.5" y="-5" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">矩阵 B</text>
-            <text x="217.5" y="10" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">第 j 列</text>
+            <text x="217.5" y="10" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">列 j</text>
             <path d="M 217.5,14 L 217.5,19" fill="none" stroke="var(--ink-red)" stroke-width="1.2" filter="url(#handdrawn)" />
             <path d="M 214.5,17 L 217.5,20 L 220.5,17 Z" fill="var(--ink-red)" filter="url(#handdrawn)" />
             
@@ -141,7 +141,7 @@
 <!-- Section 3 -->
 <h2><span class="hl-yellow">GPU 把任务拆散并发</span></h2>
 <p>面对同样的 1 亿个独立格子，GPU 只问了一个直截了当的问题：<em>既然互不依赖，干嘛还要排队？</em></p>
-<p>于是它把每个输出格子分配给各自的微型核心——一个坑位配一个工人，百万级任务齐发。不过，要真正理解为什么 CPU 没法照搬这招，我们得再往下钻一层……</p>
+<p>于是它把每个输出格子分配给各自的微型核心——一格配一个工人，数百万个格子与工人同时开火。不过，要真正理解为什么 CPU 没法照搬这招，我们得再往下钻一层……</p>
 <!-- Section 4 -->
 <h2><span class="hl-blue">拆开核心内部：ALU vs. 控制单元</span></h2>
 <p>多数人把核心内部当成一个整体，其实它主要由两部分组成：</p>
@@ -155,11 +155,11 @@
 <h2><span class="hl-pink">真正的分叉路口：CPU vs. GPU</span></h2>
 <p>CPU 和 GPU 正是在这里彻底分道扬镳。</p>
 <p><strong class="hl-blue">CPU 核心</strong>是把一位极其庞大、精明的管家，配给寥寥几个工人。每个核心都能独立做复杂决策。正因这位管家体积庞大（吃掉数十亿晶体管），物理上整块芯片只能装下几个核心。</p>
-<p><strong class="hl-green">GPU 核心</strong>的做法正好相反：它让一位精简的管家统一指挥<em>成百上千</em>个工人。管家只需喊一声“001”，成千上万个工人就在同一瞬间齐刷刷做加法，谁也不用自己动脑。这就是 <strong class="hl-yellow">SIMT（单指令多线程）</strong>——一道号令，整支大军步调一致地推进。</p>
+<p><strong class="hl-green">GPU 核心</strong>的做法正好相反：它让一位精简的管家统一指挥<em>数千</em>个工人。管家只需喊一声“001”，数千个工人就在同一瞬间齐刷刷做加法，谁也不用自己动脑。这就是 <strong class="hl-yellow">SIMT（单指令多线程）</strong>——一道号令，整支大军步调一致地推进。</p>
 <p class="text-blue"><span class="arrow">↳</span> 这笔交易非常清晰：CPU 核心是一位独行天才，反应快、能独立决断；GPU 则把天才换成成千上万名只懂齐步执行同一道命令的听话工人。在一块 A100 或 H100 上，单芯片里就密密麻麻排布着大约 5,000 到 10,000 个这样的微型核心。</p>
 <!-- Section 6 -->
 <h2><span class="hl-yellow">喂饱这支算力大军</span></h2>
-<p>如果数据像水滴一样慢吞吞流进来，核心再多也只能干瞪眼。靠以下两点，这支大军才不至于挨饿：</p>
+<p>如果数据像水滴一样慢吞吞流进来，核心再多也只能空转等待。靠以下两点，这支大军才不至于挨饿：</p>
 <ul>
 <li><strong class="hl-green">高内存带宽：</strong>GPU 不走普通内存，而是采用 HBM 这类超宽位宽显存。一块 NVIDIA A100 的显存带宽高达约 1.5 到 2 TB/s，好比专门为工人修了一条十车道高速公路运送原料。</li>
 <li><strong class="hl-blue">高算术强度：</strong>这是最核心的一点。矩阵乘法把一个数读进来后，会在大量行和列的计算中反复复用。每搬运 1 字节数据就能支撑海量算术运算，让核心忙得不可开交，访存延迟顺势就被庞大的计算量遮盖住了（在 A100 上，这对应着约 2 TB/s 带宽与 300+ TFLOPS 算力之间的巨大配比）。</li>

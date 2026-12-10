@@ -106,7 +106,7 @@
     "20": { "path": "the-hardware-hierarchy/chapter-20.html", "part": "the-hardware-hierarchy", "en": "Why shared memory is fast", "zh": "为什么共享内存如此之快" },
     "21": { "path": "the-hardware-hierarchy/chapter-21.html", "part": "the-hardware-hierarchy", "en": "Why RAM isn't visible to the GPU", "zh": "为什么主机内存（RAM）对 GPU 不可见" },
     "22": { "path": "the-hardware-hierarchy/chapter-22.html", "part": "the-hardware-hierarchy", "en": "Kernel launch overhead", "zh": "Kernel 启动开销" },
-    "23": { "path": "synchronization-hazards/chapter-23.html", "part": "synchronization-hazards", "en": "What syncthreads protects", "zh": "__syncthreads 究竟在保护什么" },
+    "23": { "path": "synchronization-hazards/chapter-23.html", "part": "synchronization-hazards", "en": "What syncthreads protects", "zh": "__syncthreads() 究竟在保护什么" },
     "24": { "path": "synchronization-hazards/chapter-24.html", "part": "synchronization-hazards", "en": "Why race conditions happen", "zh": "为什么会发生竞态条件" },
     "25": { "path": "synchronization-hazards/chapter-25.html", "part": "synchronization-hazards", "en": "What makes CUDA code \"correct\"", "zh": "什么才算“正确”的 CUDA 代码" },
     "26": { "path": "scale-and-performance/chapter-26.html", "part": "scale-and-performance", "en": "Why the GPU context switch is free but CPU's is slow", "zh": "为什么 GPU 上下文切换几乎零开销，而 CPU 却很慢" },

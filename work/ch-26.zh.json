@@ -59,7 +59,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The escape is to overwhelm it on purpose. You launch not one batch of threads but dozens of batches per core, far more than can run at once. The threads run in fixed bundles of 32, and each processing unit keeps many such bundles resident at the same time. Now when one bundle fires its memory request and stalls, the scheduler instantly puts it to sleep and wakes another bundle whose data is already sitting ready. When that one stalls, it wakes the next. By the time the scheduler has cycled through enough bundles, the first one's data has finally arrived from memory, and it is ready to run again.",
-      "zh_html": "破局之道，是故意把硬件压满。你不再只启动一批线程，而是给每个核心塞进几十批——数量远远超过同一时刻能同时运行的上限。线程以 32 个为一组固定打包（即 Warp（线程束）），每个 SM（流式多处理器）都会让大量这样的 Warp 同时常驻在片上。这样一来，当某个 Warp 发出访存请求并停顿时，调度器会瞬间让它挂起，立刻唤醒另一个数据已经就绪的 Warp；等这个也停顿了，就再切到下一个。等调度器把这批 Warp 轮换一圈，最初那个 Warp 等的数据终于从内存传回来了，它又可以无缝接着跑。"
+      "zh_html": "破局之道，是故意把硬件压满。你不再只启动一批线程，而是给每个核心塞进几十批——数量远远超过同一时刻能同时运行的上限。线程按 32 个一组固定打包成 Warp（线程束），每个 SM（流式多处理器）都会让大量这样的 Warp 同时常驻在片上。这样一来，当某个 Warp 发出访存请求并停顿时，调度器会瞬间让它挂起，立刻唤醒另一个数据已经就绪的 Warp；等这个也停顿了，就再切到下一个。等调度器把这批 Warp 轮换一圈，最初那个 Warp 等的数据终于从内存传回来了，它又可以无缝接着跑。"
     },
     {
       "id": "block_6",
@@ -101,7 +101,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So ask the key question. When the scheduler switches from one bundle to another, what data moves? <strong class=\"hl-green\">The answer is none.</strong> Nothing is saved, nothing is loaded. Both bundles' full states are already sitting in the register file, permanently, the whole time. The switch is nothing more than the scheduler updating a pointer, telling the execution units to now read from a different slice of the register file. <span class=\"hl-blue\">A pointer flip.</span> That is why it costs zero or one cycle while the CPU's costs thousands. The CPU pays because it has to shuffle state in and out of a small shared space. The GPU pays nothing because it never shuffles, it just points somewhere else in a space large enough to hold everyone at once.",
-      "zh_html": "现在来问那个最核心的问题：当调度器从一个 Warp 切换到另一个 Warp 时，到底搬运了多少数据？<strong class=\"hl-green\">答案是：零。</strong>不用保存任何状态，也不用加载任何状态——两个 Warp 的完整现场自始至终都稳稳躺在片上寄存器堆里。所谓的切换，不过是调度器拨动一下指针，告诉执行单元“下一拍改从寄存器堆的另一块切片读数”。<span class=\"hl-blue\">仅仅是一次指针翻转。</span>这就是为什么 GPU 切换只要 0 到 1 个周期，而 CPU 却要数千个周期。CPU 付出的代价，源于它必须在狭小的共享空间里反复倒腾现场；GPU 零开销，是因为它压根不倒腾——空间大到能同时装下所有人，切换只需换个指向。"
+      "zh_html": "现在来问那个最核心的问题：当调度器从一个 Warp 切换到另一个 Warp 时，到底搬运了多少数据？<strong class=\"hl-green\">答案是：零。</strong>不用保存任何状态，也不用加载任何状态——两个 Warp 的完整现场自始至终都稳稳躺在片上寄存器堆里。所谓的切换，不过是调度器拨动一下指针，告诉执行单元“下一拍改从寄存器堆的另一块切片读数”。<span class=\"hl-blue\">仅仅是一次指针翻转。</span>正因如此，GPU 切换只需 0 到 1 个周期，而 CPU 却要耗费数千个周期。CPU 付出的代价，源于它必须在狭小的共享空间里反复倒腾现场；GPU 零开销，是因为它压根不倒腾——空间大到能同时装下所有人，切换只需换个指向。"
     },
     {
       "id": "block_12",
@@ -460,7 +460,7 @@
       "src": "Wait... wait...",
       "keep_as_is": false,
       "max_cjk_chars": 9,
-      "zh": "漫长等待..."
+      "zh": "漫长等待……"
     },
     {
       "id": "svg_1_t_6_s_0",
@@ -658,7 +658,7 @@
       "src": "All cores request at once...",
       "keep_as_is": false,
       "max_cjk_chars": 16,
-      "zh": "所有核心同时发起访存..."
+      "zh": "所有核心同时发起访存……"
     },
     {
       "id": "svg_1_t_17_s_0",
@@ -892,7 +892,7 @@
       "src": "While some wait...",
       "keep_as_is": false,
       "max_cjk_chars": 10,
-      "zh": "部分等待时..."
+      "zh": "部分等待时……"
     },
     {
       "id": "svg_1_t_30_s_0",

@@ -17,8 +17,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 from bs4 import BeautifulSoup, Comment
 
-REPO_DIR = Path("/working_dir/repos/before-gpu-engineering-zh")
-REF_DIR = Path("/working_dir/repos/bge-en-ref")
+REPO_DIR = Path(os.environ.get("BGE_REPO_DIR", str(Path(__file__).resolve().parent.parent)))
+_DEFAULT_REF = REPO_DIR.parent / "bge-en-ref" if (REPO_DIR.parent / "bge-en-ref").exists() else Path("/working_dir/repos/bge-en-ref")
+REF_DIR = Path(os.environ.get("BGE_REF_DIR", str(_DEFAULT_REF)))
 WORK_DIR = REPO_DIR / "work"
 META_DIR = REPO_DIR / "translation_meta"
 
@@ -63,7 +64,9 @@ def is_keep_as_is_svg_text(s: str) -> bool:
     # Pure symbols, digits, arrows, single letter, or simple identifiers like T0, SM 0, vs
     if re.fullmatch(r"[\d\s\.\,\+\-\×\÷\=\→\←\↓\↑\⋯\…\(\)\[\]\{\}\/\:\;\%\*\&\#\?\!\|\<\>]+", t):
         return True
-    if len(t) <= 2 and re.fullmatch(r"[A-Za-z0-9]+", t):
+    if len(t) == 1 and re.fullmatch(r"[A-Za-z0-9]", t):
+        return True
+    if len(t) == 2 and (re.search(r"\d", t) or t.upper() in {"SM", "OS", "AI", "IO", "L1", "L2", "L3", "PC", "ID", "KV", "UM", "FE", "BK", "TN", "WN", "KG"}):
         return True
     if t.lower() in {"vs", "vs."}:
         return True

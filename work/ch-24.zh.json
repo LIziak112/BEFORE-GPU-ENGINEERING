@@ -8,7 +8,7 @@
   },
   "nav_prev": {
     "src": "← Chapter 23: What syncthreads protects",
-    "zh": "← 第 23 章：__syncthreads 究竟在保护什么"
+    "zh": "← 第 23 章：__syncthreads() 究竟在保护什么"
   },
   "nav_next": {
     "src": "Chapter 25: What makes CUDA code \"correct\" →",
@@ -54,7 +54,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Start with why incrementing a counter is dangerous, because it looks harmless. The trap is that increment is not one operation. It is three. First the thread reads the counter's current value out of memory into a private register. Then it adds one to that register. Then it writes the register back to memory. <strong class=\"hl-green\">Read, modify, write.</strong> Three separate steps with real gaps between them, and those gaps are where the disaster lives.",
-      "zh_html": "先看为什么给计数器加 1 会这么危险——毕竟它表面上人畜无害。陷阱在于，自增在硬件上根本不是一步操作，而是三步：线程先从内存里把计数器的当前值读进自己的私有寄存器；再给这个寄存器加 1；最后把寄存器里的结果写回内存。<strong class=\"hl-green\">读、改、写。</strong>这是三个彼此分离的步骤，步骤之间存在实实在在的时间缝隙，而灾难就潜伏在这些缝隙里。"
+      "zh_html": "先看为什么给计数器加 1 会这么危险——毕竟它乍看之下毫无危险。陷阱在于，自增在硬件上根本不是一步操作，而是三步：线程先从内存里把计数器的当前值读进自己的私有寄存器；再给这个寄存器加 1；最后把寄存器里的结果写回内存。<strong class=\"hl-green\">读、改、写。</strong>这是三个彼此分离的步骤，步骤之间存在实实在在的时间缝隙，而灾难就潜伏在这些缝隙里。"
     },
     {
       "id": "block_5",
@@ -1358,7 +1358,7 @@
       "src": "1. UNPREDICTABLE",
       "keep_as_is": false,
       "max_cjk_chars": 9,
-      "zh": "1. 执行顺序"
+      "zh": "1. 不可预测的"
     },
     {
       "id": "svg_3_t_2_s_0",
@@ -1376,7 +1376,7 @@
       "src": "ORDER",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "不可预测"
+      "zh": "顺序"
     },
     {
       "id": "svg_3_t_3_s_0",
@@ -3140,7 +3140,7 @@
       "src": "WARP-LEVEL vs BLOCK-LEVEL SYNC",
       "keep_as_is": false,
       "max_cjk_chars": 17,
-      "zh": "Warp 级 vs 线程块级同步"
+      "zh": "Warp 级 vs. 线程块级同步"
     },
     {
       "id": "svg_7_t_1_s_0",
@@ -3356,7 +3356,7 @@
       "src": "One Warp (32)",
       "keep_as_is": false,
       "max_cjk_chars": 8,
-      "zh": "单 Warp (32)"
+      "zh": "单 Warp（32）"
     },
     {
       "id": "svg_7_t_13_s_0",

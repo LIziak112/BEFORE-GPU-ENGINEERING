@@ -77,7 +77,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "With one thread, yes. But a GPU has <strong class=\"hl-yellow\">ten thousand</strong>. Picture the low-latency memory as a vending machine that drops one snack instantly — wonderful for one person. But line up ten thousand threads at that one machine and thread number ten thousand waits through ten thousand presses. <strong class=\"hl-red\">The instant response is destroyed by the queue.</strong> Now picture the GPU memory as a dump truck that takes longer to arrive but then drops ten thousand snacks on the floor at once, so every thread grabs its own at the same moment. <strong class=\"hl-green\">The slower start wins because the throughput serves everyone together.</strong>",
-      "zh_html": "如果只有一个线程，确实如此。但 GPU 里有<strong class=\"hl-yellow\">一万个线程</strong>。把低延迟内存想象成一台自动售货机：按一下立刻掉出一包零食，一个人用爽极了。可要是让一万个线程排在这台机器前面，第一万号线程就得苦等前面按完一万次。<strong class=\"hl-red\">排起长队后，所谓的瞬间响应彻底荡然无存。</strong>再把 GPU 显存想象成一辆自卸卡车：它开到现场确实要多花点时间，但车斗一翻，一万包零食同时倾泻在地，每个线程在同一瞬间各自抓走自己那份。<strong class=\"hl-green\">起步慢一点反而大获全胜，因为高吞吐量能同时喂饱所有人。</strong>"
+      "zh_html": "如果只有一个线程，确实如此。但 GPU 里有<strong class=\"hl-yellow\">一万个线程</strong>。把低延迟内存想象成一台自动售货机：按一下立刻掉出一包零食，一个人用起来体验极佳。可要是让一万个线程排在这台机器前面，第一万号线程就得苦等前面按完一万次。<strong class=\"hl-red\">排起长队后，所谓的瞬时响应彻底荡然无存。</strong>再把 GPU 显存想象成一辆自卸卡车：它开到现场确实要多花点时间，但车斗一翻，一万包零食同时倾泻在地，每个线程在同一瞬间各自抓走自己那份。<strong class=\"hl-green\">起步慢一点反而大获全胜，因为高吞吐量能同时喂饱所有线程。</strong>"
     },
     {
       "id": "block_8",
@@ -100,7 +100,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now the bridge between these two worlds, and it is the villain of this whole story. The two memories are joined by a connection called the <strong class=\"hl-pink\">PCIe bus</strong>. Inside the GPU, data moves at well over a <strong class=\"hl-green\">thousand gigabytes per second</strong> — an internal superhighway. The bridge between CPU and GPU moves only a few tens of gigabytes per second. So the bridge is something like <strong class=\"hl-red\">fifteen to thirty times narrower</strong> than the highway it feeds. Every single byte that crosses from the CPU side to the GPU side squeezes through that choke point.",
-      "zh_html": "接下来看看连接这两个世界的桥，它正是全章的头号反派。两套内存之间靠一条叫作 <strong class=\"hl-pink\">PCIe 总线</strong> 的通道相连。在 GPU 内部，数据以远超<strong class=\"hl-green\">每秒一千 GB</strong> 的速度狂奔，堪比片内超级高速公路；而横跨 CPU 与 GPU 之间的这座桥，每秒只能通过区区几十 GB。算下来，这座桥比它所衔接的内部高速路足足<strong class=\"hl-red\">窄了十五到三十倍</strong>。从 CPU 一侧运往 GPU 一侧的每一个字节，都必须硬生生挤过这个咽喉要道。"
+      "zh_html": "接下来看看连接这两个世界的桥，它正是全章的头号反派。两套内存之间靠一条叫作 <strong class=\"hl-pink\">PCIe 总线</strong> 的通道相连。在 GPU 内部，数据以远超<strong class=\"hl-green\">每秒一千 GB</strong> 的速度奔流，堪比内部超级高速公路；而横跨 CPU 与 GPU 之间的这座桥，每秒只能通过区区几十 GB。算下来，这座桥比它所衔接的内部高速路足足<strong class=\"hl-red\">窄了十五到三十倍</strong>。从 CPU 一侧运往 GPU 一侧的每一个字节，都必须挤过这道咽喉关卡。"
     },
     {
       "id": "block_11",
@@ -114,7 +114,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Because the two memories are separate, you can't just compute. You have to do a <strong class=\"hl-blue\">three-step dance</strong> every time. First, copy the input data across the narrow bridge into GPU memory. Second, launch the work, which runs on data now sitting in GPU memory. Third, copy the result back across the bridge. <strong class=\"hl-pink\">Copy in, compute, copy out.</strong> And those three steps are serial — you cannot compute on data that's still crossing the bridge.",
-      "zh_html": "正因为主机内存与设备显存物理隔离，你没法上来就直接算，每次都得跳一套<strong class=\"hl-blue\">三步舞</strong>：第一步，把输入数据跨过窄桥拷贝进 GPU 显存；第二步，启动计算任务，让核心处理已经落户显存的数据；第三步，把结果再跨桥拷贝回主机内存。<strong class=\"hl-pink\">拷入、计算、拷出。</strong>而且这三步严格串行——数据还在过桥的半路上，GPU 根本无从下口计算。"
+      "zh_html": "正因为主机内存与设备显存物理隔离，你没法上来就直接计算，每次都得走完一套<strong class=\"hl-blue\">三步舞</strong>：第一步，把输入数据跨过窄桥拷贝进 GPU 显存；第二步，启动计算任务，让核心处理已经落户显存的数据；第三步，把结果再跨桥拷贝回主机内存。<strong class=\"hl-pink\">拷入、计算、拷出。</strong>而且这三步严格串行——数据还在过桥途中，GPU 根本无法开始计算。"
     },
     {
       "id": "block_13",
@@ -128,7 +128,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now the trap that catches everyone, and it has a name worth knowing: <strong class=\"hl-red\">Amdahl's Law</strong>. Say the actual GPU math takes 1 millisecond — blazing. But moving the data across the narrow bridge takes 100 milliseconds. Your real wall-clock time is 101 milliseconds, <strong class=\"hl-yellow\">almost entirely bridge</strong>. Meanwhile a plain CPU, with the data already sitting right next to it, might finish the whole job in 20. So the GPU, despite doing the math fifty times faster, <strong class=\"hl-pink\">made the program five times slower</strong>.",
-      "zh_html": "现在来看那个几乎所有人都踩过的坑，它有个值得记住的大名：<strong class=\"hl-red\">阿姆达尔定律（Amdahl's Law）</strong>。假设 GPU 真正做算术只花了 1 毫秒，快如闪电；可把数据搬过那座窄桥花了 100 毫秒。最终墙上时钟走过的真实耗时是 101 毫秒，<strong class=\"hl-yellow\">几乎全耗在了过桥上</strong>。反观普通 CPU，数据原本就躺在手边，20 毫秒就能把整件事干完。结果就是：GPU 尽管算得比 CPU 快了五十倍，却<strong class=\"hl-pink\">把整个程序拖慢了五倍</strong>。"
+      "zh_html": "现在来看那个几乎所有人都踩过的坑，它有个值得记住的名字：<strong class=\"hl-red\">阿姆达尔定律（Amdahl's Law）</strong>。假设 GPU 真正做算术只花了 1 毫秒，快如闪电；可把数据搬过那座窄桥花了 100 毫秒。实际测得的端到端总耗时高达 101 毫秒，<strong class=\"hl-yellow\">几乎全耗在了过桥上</strong>。反观普通 CPU，数据原本就躺在手边，20 毫秒就能把整件事做完。结果就是：GPU 尽管算术速度快了五十倍，却<strong class=\"hl-pink\">让整个程序慢了五倍</strong>。"
     },
     {
       "id": "block_15",
@@ -165,7 +165,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "The first defense is <strong class=\"hl-yellow\">reuse</strong> — do enormous math per byte. The perfect GPU job uploads data once, performs a mountain of operations on every element, and sends back a tiny result. Training a neural network is exactly this: you load the weights and a batch, then run an enormous number of operations on them <strong class=\"hl-green\">without touching the CPU again</strong>. Multiplying two large matrices does work that grows with the <strong class=\"hl-blue\">cube of the size</strong> while the data only grows with the square, so the bigger the problem, the more the math drowns out the transfer. <strong class=\"hl-pink\">High math-to-bytes is what makes the bridge crossing worth it.</strong>",
-      "zh_html": "第一道防线是<strong class=\"hl-yellow\">复用（Reuse）</strong>——为每个搬运过来的字节做足海量运算。最契合 GPU 的任务形态是：数据只上传一次，对每个元素执行铺天盖地的计算，最后只传回一个极小的结果。神经网络训练正是典范：把权重和一批样本送进显存后，就能连续跑完海量运算，<strong class=\"hl-green\">全程不再惊动 CPU</strong>。大矩阵乘法亦然：计算量随矩阵尺寸的<strong class=\"hl-blue\">立方增长</strong>，而数据搬运量只随平方增长；问题规模越大，算力耗时就越能彻底淹没传输耗时。<strong class=\"hl-pink\">高算术字节比，才是让过桥费物有所值的根本。</strong>"
+      "zh_html": "第一道防线是<strong class=\"hl-yellow\">复用（Reuse）</strong>——为每个搬运过来的字节做足海量运算。最契合 GPU 的任务形态是：数据只上传一次，对每个元素执行海量计算，最后只传回一个极小的结果。神经网络训练正是典范：把权重和一批样本送进显存后，就能连续跑完庞大运算，<strong class=\"hl-green\">全程不再惊动 CPU</strong>。大矩阵乘法亦然：计算量随矩阵维度的<strong class=\"hl-blue\">立方增长</strong>，而数据搬运量只随平方增长；问题规模越大，计算耗时就越能彻底淹没传输耗时。<strong class=\"hl-pink\">高计算字节比，才是让过桥成本物有所值的关键。</strong>"
     },
     {
       "id": "block_20",
@@ -221,7 +221,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And to see the bridge at its absolute worst, consider the tempting shortcut: why copy at all? Why not let the GPU just reach across the bridge for each value as it computes? Because then every single math instruction — something that should take a cycle or two — now <strong class=\"hl-red\">waits on a full round trip across the slowest connection in the machine</strong>. Instead of hiding memory delay, you've wired the slowest bus directly into the math loop, and the cores spend nearly all their time frozen, waiting for signals to crawl across the motherboard. <strong class=\"hl-pink\">The only winning move is to pay the crossing cost once</strong>, get the data into fast GPU memory, and then feast on that internal superhighway.",
-      "zh_html": "想知道这座桥最可怕的一面，不妨设想一条听起来很诱人的捷径：干嘛要提前拷贝呢？直接让 GPU 在每一步计算时伸手跨桥去主机 RAM 拿一个数不行吗？答案是灾难性的：原本只需一两个周期的算术指令，现在每条都得<strong class=\"hl-red\">干等一次横跨整台机器最慢通道的完整往返</strong>。你非但没有隐藏访存延迟，反而把最慢的 PCIe 总线硬接进了计算内循环，核心几乎把所有时间都耗死在了傻等信号爬过主板的过程中。<strong class=\"hl-pink\">唯一能赢的打法，就是一次性付清过桥费</strong>，把数据搬进高速显存，再在片内超级高速路上放开手脚狂奔。"
+      "zh_html": "想看清这座桥最致命的一面，不妨设想一条听起来很诱人的捷径：干嘛要提前拷贝呢？直接让 GPU 在每一步计算时伸手跨桥去主机 RAM 拿一个数不行吗？后果是灾难性的：原本只需一两个周期的算术指令，现在每条都得<strong class=\"hl-red\">等待一次横跨整台机器最慢通道的完整往返</strong>。你非但没有隐藏访存延迟，反而把最慢的 PCIe 总线硬接进了计算内循环，核心几乎把所有时间都耗费在等待信号爬过主板的漫长往返上。<strong class=\"hl-pink\">唯一正确的打法，是一次性付清过桥成本</strong>，先把数据搬进高速显存，再在 GPU 内部的超级高速路上全速运转。"
     },
     {
       "id": "block_28",
@@ -328,7 +328,7 @@
       "src": "great for ONE — bad for 10,000",
       "keep_as_is": false,
       "max_cjk_chars": 17,
-      "zh": "单人极爽 — 万人崩溃"
+      "zh": "单人极快 — 万人拥堵"
     },
     {
       "id": "svg_0_t_4_s_0",
@@ -490,7 +490,7 @@
       "src": "everyone gets data",
       "keep_as_is": false,
       "max_cjk_chars": 10,
-      "zh": "全员拿到数据"
+      "zh": "所有人同一瞬间"
     },
     {
       "id": "svg_0_t_13_s_0",
@@ -508,7 +508,7 @@
       "src": "at the same time",
       "keep_as_is": false,
       "max_cjk_chars": 9,
-      "zh": "同一瞬间"
+      "zh": "同时拿到数据"
     },
     {
       "id": "svg_0_t_14_s_0",
@@ -634,7 +634,7 @@
       "src": "System RAM (DDR)",
       "keep_as_is": false,
       "max_cjk_chars": 9,
-      "zh": "系统 RAM (DDR)"
+      "zh": "系统 RAM（DDR）"
     },
     {
       "id": "svg_1_t_5_s_0",
@@ -1624,7 +1624,7 @@
       "src": "high math-to-bytes",
       "keep_as_is": false,
       "max_cjk_chars": 10,
-      "zh": "高算术字节比"
+      "zh": "高计算字节比"
     },
     {
       "id": "svg_4_t_9_s_0",
@@ -1750,7 +1750,7 @@
       "src": "Big math per byte hides the bridge cost.",
       "keep_as_is": false,
       "max_cjk_chars": 23,
-      "zh": "高算术字节比能淹没过桥成本。"
+      "zh": "高计算字节比能淹没过桥成本。"
     },
     {
       "id": "svg_5_t_0_s_0",
@@ -2200,7 +2200,7 @@
       "src": "• total time = max(transfer, compute), not their sum",
       "keep_as_is": false,
       "max_cjk_chars": 30,
-      "zh": "• 总耗时 = max(传输, 计算)，而非相加"
+      "zh": "• 总耗时 = max（传输，计算），而非相加"
     },
     {
       "id": "svg_6_t_12_s_0",

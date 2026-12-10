@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Here is a result that makes no sense until you understand one thing about how a GPU schedules work: you make your problem slightly bigger, add just a little more work, and it runs in exactly the same time as before. Or worse, a tiny increase in size suddenly makes it noticeably slower, a jump far bigger than the extra work should cost. The culprit is something called wave quantization, and it is one of the most common reasons a GPU runs at half its potential while every other number looks fine. Understanding it explains a whole class of mysterious performance cliffs.",
-      "zh_html": "如果不懂 GPU 调度任务的一个核心机制，你会撞上一件完全反直觉的怪事：把问题规模稍微调大一点、多塞进一点点计算量，运行时间竟然和之前分毫不差；或者更糟——规模仅仅微增一点，耗时却猛地往上蹿了一大截，增幅远远超过那点新增的工作量。幕后黑手叫作波次量化效应（Wave Quantization），它也是 GPU 明明各项指标看着都很健康、却只跑出一半潜力的最常见元凶之一。吃透它，一整类神出鬼没的性能悬崖瞬间迎刃而解。"
+      "zh_html": "如果不了解 GPU 调度任务的一项底层机制，你很容易遇到一种看似违背直觉的现象：把问题规模稍微调大一点、增加少许工作量，运行耗时竟然与之前完全相同；或者更糟糕——问题规模只略微增加一点，耗时却陡然跳升一大截，增幅远远超出那点新增计算量应有的开销。背后的原因叫作波次量化效应（Wave Quantization），当各项常规指标看起来都很正常、GPU 却只发挥出一半算力潜力时，它往往就是最常见的元凶之一。理解了它，一整类令人费解的性能悬崖便迎刃而解。"
     },
     {
       "id": "block_3",
@@ -63,7 +63,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Start with how a GPU actually runs a big pile of work. You divide your work into many independent blocks, and the chip has a fixed number of physical slots to run them, one set of slots per processing unit, and a fixed number of processing units. So the chip cannot run all your blocks at once. It runs as many as fit in its slots simultaneously, and that batch of simultaneously-running blocks is called a wave. When a wave finishes, the next batch of blocks flows in to fill the freed slots, and so on, wave after wave, until all the blocks are done. The chip chews through your work one wave at a time.",
-      "zh_html": "先看 GPU 实际上如何消化一大堆任务。你把整个任务拆成许多个彼此独立的线程块（Block），而芯片上的物理执行槽位数量是写死的——每个 SM 只有固定数量的槽位，整颗芯片也只有固定数量的 SM。因此芯片不可能把你所有的线程块一股脑同时跑起来：它一次只把物理槽位能塞下的那一批线程块同时拉上场，这批并发执行的线程块就叫作一个波次（Wave）。等这一波跑完腾出槽位，下一批线程块紧跟着涌入填满，如此一波接一波，直到所有线程块全部清空。芯片就是这样一波一波啃完整个任务的。"
+      "zh_html": "先看 GPU 实际上如何执行大批量任务。你把整个任务切分成许多彼此独立的线程块（Block），而芯片上用于运行它们的物理槽位数量是固定的——每个处理单元（SM）拥有固定数量的槽位，整颗芯片也只有固定数量的 SM。因此，芯片无法同时运行所有线程块，只能把当前物理槽位装得下的那一批线程块同时拉起并行执行，这一整批并发运行的线程块就称为一个波次（Wave）。当前波次执行完毕腾出槽位后，下一批线程块随即填入，如此一波接一波推进，直到所有线程块全部执行完毕。芯片正是按波次分批消化全部任务的。"
     },
     {
       "id": "block_6",
@@ -91,7 +91,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So walk through the disaster. Suppose the chip can run a certain number of blocks at once, call it a full wave's worth. If your work happens to be exactly two waves' worth of blocks, wonderful: both waves run completely full, every slot busy, the chip fully used the whole time. But now add just one more block. That single extra block cannot squeeze into the two full waves, so it needs a third wave all to itself. And that third wave runs with just one block active while every other slot on the entire chip sits idle. <strong class=\"hl-red\">You added one block's worth of work, but you paid for a whole extra wave of time</strong>, during which the chip was almost entirely empty. Your one percent more work cost you fifty percent more time.",
-      "zh_html": "我们来推演一下这场灾难。假设芯片一次能同时跑满一定数量的线程块，称其为一整波的容量。如果你的任务恰好等于整整 2 波的线程块，那就再完美不过：两波全员满载，每个槽位都不闲着，整颗芯片从头到尾火力全开。现在，试着只多加 1 个线程块。这孤零零多出来的 1 个线程块塞不进前两波，只能被迫独自开启第 3 波。而在第 3 波里，全芯片上除了这 1 个活跃线程块，其余所有物理槽位全在干坐着发呆。<strong class=\"hl-red\">你只增加了 1 个线程块的工作量，却结结实实付出了整整多一波的时间代价</strong>——而这一波里芯片几乎完全空转。多出 1% 的活，换来了多 50% 的耗时。"
+      "zh_html": "我们来推演一下这种极端情形。假设芯片一次能并行容纳固定数量的线程块，即一整波的容量。如果你的任务恰好等于整整两波的线程块数，那就再理想不过：两波全部满载运行，每个槽位都处于忙碌状态，整颗芯片全程满负荷运转。现在，试着只多加 1 个线程块。这多出来的 1 个线程块装不进前两波，只能单独开启第三波来执行。而在第三波期间，整颗芯片上只有这 1 个线程块在运行，其余所有物理槽位全部处于空闲状态。<strong class=\"hl-red\">你只增加了 1 个线程块的工作量，却付出了整整多跑一波的时间代价</strong>——而这一波期间芯片几乎完全空转。多出 1% 的工作量，却多花了 50% 的运行时间。"
     },
     {
       "id": "block_10",
@@ -129,7 +129,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And the ugliest case is when the last wave is nearly empty, which people call the tail. If your work is one and a bit waves, the first wave runs full and fast, and then the chip spends a second wave running a tiny handful of blocks while almost every processing unit sits idle. <strong class=\"hl-green\">You can easily end up in a situation where half your total runtime is spent on a final wave that is using a small fraction of the chip.</strong> The chip looks busy at the start and then limps to the finish on a nearly-empty last wave. And none of the usual health metrics necessarily scream about this: the work that did run ran fine, there just wasn't enough of it to fill that last wave.",
-      "zh_html": "最难看的情况莫过于最后一波几乎空荡荡，工程上称之为“尾波（Tail）”。假如你的任务量是“一整波多一点”，第 1 波满载飞驰，紧接着芯片却要花一整段第 2 波的时间去跑寥寥几个线程块，其余绝大多数 SM 全在空转。<strong class=\"hl-green\">你很容易就会落入这样一种窘境：总运行时间的一半，全耗在了利用率惨不忍睹的最后一波上。</strong>芯片前半程看着生龙活虎，后半程却拖着残缺的尾波一瘸一拐挪向终点。更隐蔽的是，常见的硬件健康指标未必会为此拉响警报——真正跑起来的那几个线程块本身效率很高，只是数量太少，根本填不满最后一波。"
+      "zh_html": "最糟糕的情形出现在最后一波几乎为空的时候，工程上称之为“尾波（Tail）”。假如你的总任务量是“一整波多一点点”，第一波满载高速完成，紧接着芯片却要花整整第二波的时间去运行寥寥几个线程块，期间绝大多数 SM 都在空转。<strong class=\"hl-green\">你很容易陷入这样的局面：总运行时间的一半，都耗费在芯片利用率极低的最后一波上。</strong>芯片在前半程满载运转，后半程却拖着几乎空置的最后一波缓慢收尾。更隐蔽的是，常规的单核健康指标未必会对此发出警报——实际运行的那几个线程块本身执行得很健康，问题仅仅是数量太少，填不满最后一波。"
     },
     {
       "id": "block_15",
@@ -157,7 +157,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And this is exactly why bigger problems often run more efficiently than small ones, a fact that puzzles people. A small problem might be just a handful of blocks, maybe not even filling a single wave, so a big fraction of the chip is idle the whole time and any tail is a large slice of the total. A huge problem is dozens or hundreds of waves, so even if the last one is ragged and half-empty, it's just one imperfect wave among many, a tiny fraction of the total time. The waste is the same size in absolute terms, one partial wave, but it is a rounding error against a large job and a catastrophe against a small one. Scale doesn't remove the tail, it just drowns it.",
-      "zh_html": "这也顺带解释了一个常让人困惑的现象：为什么大任务跑在 GPU 上的效率往往远高于小任务。一个小任务可能一共就寥寥几个线程块，甚至连第一波都填不满，芯片全程大片闲置，任何残缺尾波都会吃掉总耗时的巨大份额。而一个庞大任务动辄几十上百波，哪怕最后一波照样残缺半空，摊在几十上百个满载波次里也只是微不足道的一小片。从绝对时间看，浪费掉的同样是一个不满载的波次——但在大任务面前它只是四舍五入的零头，在小任务面前却是灭顶之灾。拉大规模并没有消除尾波，只是把它淹没了。"
+      "zh_html": "这也解释了一个常令人困惑的现象：为什么大规模问题在 GPU 上的运行效率往往高于小规模问题。一个小规模问题可能一共只有寥寥几个线程块，甚至连一个完整波次都填不满，芯片全程大片闲置，任何残缺尾波都会占据总耗时的很大比例。而大规模问题动辄跨越数十乃至上百个波次，即便最后一波同样残缺不满，分摊在众多满载波次中也只占总耗时的极小比例。从绝对耗时看，浪费掉的同样是一个不满载波次——但在大规模任务中它只是舍入误差般的零头，在小规模任务中却是严重的性能损失。扩大规模并没有消除尾波，只是将它摊薄淹没了。"
     },
     {
       "id": "block_19",
@@ -180,7 +180,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "<span class=\"hl-green\">Work that spills even slightly past a wave boundary pays for a whole extra, mostly-empty wave</span>, which is why performance climbs in flat steps and why a nearly-empty final wave can waste a huge share of a small job's time. You fix it by shaping your work so the block count lands cleanly on wave boundaries and no wave runs half-empty.",
-      "zh_html": "<span class=\"hl-green\">哪怕只越过波次边界一点点，也必须为整个几乎空转的新波次买单</span>，这正是性能呈台阶状跳变、且残缺尾波能吞噬小任务半壁耗时江山的根源。解法是精心切分任务，让总线程块数严丝合缝地对齐波次边界，不留半空波次。"
+      "zh_html": "<span class=\"hl-green\">哪怕工作量只越过波次边界一点点，也必须为整个几乎空转的额外波次买单</span>，这正是性能呈平顶台阶状跳变、以及残缺尾波会耗掉小任务大半运行时间的根源。解法是合理调整任务切分，让线程块总数干净地对齐波次边界，避免出现半空运行的波次。"
     },
     {
       "id": "block_22",

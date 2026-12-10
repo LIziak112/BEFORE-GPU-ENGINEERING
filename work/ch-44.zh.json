@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Multiplying two matrices is the single most important operation a GPU does. It is the heart of every neural network layer, every attention calculation, nearly all the heavy lifting in AI.",
-      "zh_html": "两个矩阵相乘，是 GPU 干得最重要的一件事。它是每一层神经网络、每一次注意力机制计算的核心，几乎撑起了现代 AI 全部的重头算力。"
+      "zh_html": "两个矩阵相乘，是 GPU 最核心的一项运算。它是每一层神经网络、每一次注意力机制计算的心脏，几乎承担了现代 AI 全部的重头计算。"
     },
     {
       "id": "block_3",
@@ -105,7 +105,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Every piece of the input matrices gets hauled out of slow memory not once, but as many times as there are threads that touch it, which can be hundreds of times over. The actual multiplying is quick, so nearly all the time is spent on this mountain of repeated slow-memory traffic. The operation is badly memory-bound, drowning in redundant fetches.",
-      "zh_html": "输入矩阵里的每一个元素，都不是只从慢速主存搬一次，而是被多少个线程用到就被搬多少次——动辄重复几百遍。真正的乘法算得飞快，于是几乎全部时间都耗死在这座堆积如山的重复访存流量上。整个运算严重访存受限，被海量的冗余读取彻底淹没。"
+      "zh_html": "输入矩阵里的每一个元素，都不是只从慢速主存搬运一次，而是有多少个线程用到它，就要重复搬运多少次——动辄高达数百遍。真正的乘法本身算得很快，于是几乎全部时间都消耗在如山般堆积的重复慢速访存流量上。整个运算严重处于访存受限状态，淹没在海量的冗余读取之中。"
     },
     {
       "id": "block_12",
@@ -129,7 +129,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "That is tiling, and it uses the fast on-chip scratchpad memory that a group of threads shares. Instead of each thread independently streaming its whole row and column from slow memory, the threads cooperate. They break the matrices into small square blocks called <strong class=\"hl-blue\">tiles</strong>.",
-      "zh_html": "这就是分块（Tiling），它动用的正是那块由一组线程共享的高速片上暂存器（Scratchpad）。线程不再各自闷头从慢速主存里流式拖曳整行整列，而是彼此协作，把大矩阵切成一个个小方阵，叫作<strong class=\"hl-blue\">数据块（Tile）</strong>。"
+      "zh_html": "这就是分块（Tiling），它利用的正是那块由同一线程组共享的高速片上暂存器（Scratchpad）。线程不再各自独立地从慢速主存流式拉取整行与整列，而是协同合作，把大矩阵切分成一个个小方阵，称为<strong class=\"hl-blue\">分块（Tile）</strong>。"
     },
     {
       "id": "block_15",
@@ -164,7 +164,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So if a tile is, say, sixteen by sixteen, then each value loaded serves a whole row or column of threads within that tile, meaning you cut the slow-memory traffic by a factor equal to the tile's width. Load once, reuse many times. The mountain of redundant slow fetches collapses to a fraction. And since the operation was memory-bound, slashing the memory traffic by that factor speeds up the whole thing by nearly the same factor. You moved the bottleneck off of memory and back onto the actual math, which is exactly where you want it.",
-      "zh_html": "打个比方，如果一个 Tile 的尺寸是 16 × 16，那么加载进来的每个数值就能服务整个 Tile 里的一整行或一整列线程——这意味着你把慢速主存流量直接砍掉了等于 Tile 宽度的倍数。加载一次，复用多次，那座堆积如山的冗余访存瞬间塌缩成原来的零头。而既然原本的瓶颈正是访存受限，把访存流量削减这么多倍，整体速度就会几乎按同等倍数飙升。你亲手把瓶颈从内存上挪开，重新推回了真正的算术计算——这正是我们最想要的结果。"
+      "zh_html": "举例来说，如果一个 Tile 的尺寸是 16 × 16，那么加载进来的每个数值就能服务该 Tile 内的一整行或一整列线程——这意味着慢速主存流量直接按 Tile 宽度的倍率成倍缩减（降至原来的十六分之一）。加载一次，复用多次，原本堆积如山的冗余慢速访存骤降为原来的零头。既然原本的瓶颈是访存受限，将访存流量按这一倍率削减，整体速度便会按近乎相同的倍率提升。你成功将瓶颈从内存搬运转移回真正的算术运算——这正是优化的目标所在。"
     },
     {
       "id": "block_20",
@@ -188,7 +188,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Because the fast scratchpad is tiny. It can only hold so much, and a tile has to fit inside it. Push the tile too big and it simply does not fit. Worse, the more scratchpad each group of threads claims, the fewer groups can run on the hardware at once, which chokes the GPU's ability to hide delays by switching between groups.",
-      "zh_html": "因为高速片上暂存器实在太小了。它的容量就那么丁点儿，Tile 必须塞得进去；把 Tile 撑得太大，压根就装不下。更糟的是，每组线程霸占的暂存器越多，硬件同一时刻能容纳的线程组就越少，这会活生生掐死 GPU 靠切换线程组来隐藏访存延迟的能力。"
+      "zh_html": "因为高速片上暂存器容量极小。它能容纳的数据十分有限，而 Tile 必须完整放进其中；一旦把 Tile 设得太大，根本装不下。更糟糕的是，每个线程组占用的暂存器越多，硬件同一时刻能并行驻留的线程组就越少，进而严重削弱 GPU 靠切换线程组来隐藏访存延迟的能力。"
     },
     {
       "id": "block_23",

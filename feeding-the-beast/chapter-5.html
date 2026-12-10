@@ -121,7 +121,7 @@
 <h2><span class="hl-pink">斜坡区：访存受限领地</span></h2>
 <p>先看斜坡区，这里是<strong class="hl-blue">访存受限</strong>代码的栖息地。</p>
 <p>访存受限意味着<strong class="hl-blue">数据体量庞大</strong>，但落在数据上的<strong class="hl-yellow">运算很轻</strong>。想象一个任务：抓一个数过来加 1 再写回去，对着堆积如山的数据把这件事重复亿万遍。工人们每秒能雕 <span class="text-blue bold">100 块砖</span>，可那条窄路每秒只送得进 <span class="text-red bold">20 块砖</span>。于是工人眨眼干完这 20 块就只能干坐着发呆，因为后面没货了。他们离 100 的上限还差得远——<strong class="text-red bold">卡住他们的是窄路</strong>，而不是手速。</p>
-<p class="text-red"><span class="arrow">↳</span> 斜坡区最扎心的真相就在这儿：你花大价钱买了块 FLOPS 翻倍的新芯片，工人现在每秒能雕 200 块砖。结果呢？什么也没变。马路每秒依然只送来 20 块砖，工人只是以两倍的速度干完、然后更早开始发呆。<strong class="hl-pink">零加速。</strong></p>
+<p class="text-red"><span class="arrow">↳</span> 斜坡区最残酷的现实就在这儿：你花大价钱买了块 FLOPS 翻倍的新芯片，工人现在每秒能雕 200 块砖。结果呢？什么也没变。马路每秒依然只送来 20 块砖，工人只是以两倍的速度干完、然后更早开始发呆。<strong class="hl-pink">零加速。</strong></p>
 <p>落在斜坡区时，加买算力无异于<strong class="text-red">拿钞票点篝火</strong>，因为算术从来就不是症结所在。</p>
 <!-- Section 3 -->
 <h2><span class="hl-yellow">平顶区：算力受限领地</span></h2>
@@ -135,12 +135,12 @@
 <p>接下来是最容易让人栽跟头的深层转折：你以为代码会永远待在平顶上，所以堆算力永远划算。</p>
 <p>但现实是：当你换上 FLOPS 更高的芯片，<strong class="hl-pink">屋顶本身被抬高了</strong>。工人手速飙升，可负责运送数据的导线依然受制于<span class="text-red bold">原地踏步的物理极限</span>。原本在老芯片上算力受限的程序，换到新芯片上可能瞬间掉进<strong class="hl-blue">访存受限</strong>区。</p>
 <p class="text-red"><span class="arrow">↳</span> 工人一路狂飙，把马路远远甩在了身后。你花钱买了更高的雕刻速度，结果一头撞进了过去从未遇到过的<span class="text-red bold">供料大堵车</span>。</p>
-<p>这就是为什么只顾着拉高芯片算力、却不看带宽，往往是最大的冤枉钱。一块利用率只有 <span class="text-red bold">20%</span> 的芯片并不是在偷懒，而是满屋子工人都站在那儿，<strong class="hl-yellow">干等着堵死的马路疏通</strong>。</p>
+<p>所以，脱离带宽去单纯拔高芯片算力，往往是最大的资金浪费。一块利用率只有 <span class="text-red bold">20%</span> 的芯片并不是在偷懒，而是满屋子工人都站在那儿，<strong class="hl-yellow">干等着堵死的马路疏通</strong>。</p>
 <!-- Section 5 -->
 <h2><span class="hl-pink">核心 vs. FLOPS</span></h2>
 <p>这里有两个概念很容易混为一谈，必须划清界限：<strong class="hl-green">核心与 FLOPS 不是一回事</strong>。</p>
 <p>核心是<strong class="text-blue">物理实体工人</strong>，是光刻在硅片上、你伸手能指出来的真实电路单元；FLOPS 则是<strong class="text-red">速度指标</strong>，衡量所有工人合起来每秒能干多少算术活。提升 FLOPS 有两条路：要么多招工人，要么让每个工人手脚更快。工人是物理对象，FLOPS 是它的产出速率。</p>
-<p>当代码顶到平顶时，意味着每一颗核心都已经把双手抡到了极限，再也找不到更高的挡位。</p>
+<p>代码顶到平顶，就意味着每一颗核心都已经把双手抡到了极限，再也找不到更高的挡位。</p>
 <div style="margin-bottom: var(--grid-size); text-align: center;">
 <p class="handwritten-highlight text-blue" style="margin-bottom: 0; text-align: center;">↳ 核心 = 工人；FLOPS = 雕刻速度。</p>
 <p class="hl-yellow" style="font-family: 'Space Mono', monospace; font-size: 15px; display: inline-block; padding: 0 10px; margin-top: 0; margin-bottom: 0; line-height: var(--grid-size); height: var(--grid-size); border-radius: 4px; letter-spacing: normal;">在平顶区升级算力，在斜坡区升级带宽。</p>

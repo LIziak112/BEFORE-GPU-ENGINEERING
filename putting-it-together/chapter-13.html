@@ -40,8 +40,8 @@
 <h1><span class="hl-yellow">如果 GPU 装上 CPU 风格的大缓存会怎样</span></h1>
 <span class="annotation">*从第一性原理出发推导*</span>
 <!-- Introduction -->
-<p>这里有一个颇具诱惑力的念头：缓存是芯片上最快的存储，它把数据紧贴在核心身旁，让核心几乎不用等待。</p>
-<p class="text-blue">CPU 的缓存硕大无比，GPU 的缓存少得可怜。那为什么不干脆给 GPU 也配上 CPU 风格的超大缓存，让它跑得更快呢？听起来合情合理，<span class="hl-pink">实则是一场灾难</span>——把失败的原因一步步拆透，你学到的芯片设计硬核规律几乎胜过其他任何一课。</p>
+<p>不妨设想一个很诱人的主意：缓存是芯片上速度最快的内存，能把数据紧贴在核心身旁，让核心不必等待。</p>
+<p class="text-blue">CPU 的缓存硕大无比，GPU 的缓存少得可怜。那为什么不干脆给 GPU 也配上 CPU 风格的超大缓存，让它跑得更快呢？听起来合情合理，<span class="hl-pink">实则是一场灾难</span>——把其中的失败机理一步步拆透，你对芯片设计的理解会比学其他任何东西都更深刻。</p>
 <!-- Section 1 -->
 <h2><span class="hl-green">硅片面积的零和博弈</span></h2>
 <p>一切都绕不开一条铁打的物理事实：<strong class="hl-yellow">一块芯片的面积是固定的。</strong></p>
@@ -49,9 +49,9 @@
 <p>你不可能一边把缓存做大，一边原封不动保住所有核心。缓存占用的面积总得有个出处，而那个出处，正是干活的计算工人。</p>
 <!-- Section 2 -->
 <h2><span class="hl-blue">缓存滑块（思想实验）</span></h2>
-<p>不妨把它想象成一根可以左右拖动的滑块，用来把整块芯片切分给“缓存”和“算术核心”。</p>
+<p>不妨把它想象成一个可以左右拖动的滑块，把整块芯片的面积在“缓存”与“算术核心”之间切分。</p>
 <p>把滑块一路推向核心这一头，你大概会得到 85 个核心外加薄薄一条缓存。这就是 <strong class="hl-green">GPU 领地</strong>：把缓存压缩到极小，好腾出空间塞下成千上万个廉价工人埋头苦干。它专为吞吐量而生，一口气吞下数百万次简单运算——这正是 GPU 的本来面目。</p>
-<p class="text-blue">现在试着把滑块往缓存方向拖。推到缓存占去大约三分之一芯片面积时，核心数量随之缩水——比如从 85 个掉到 70 个。结果你得到了一颗两头落空的四不像：说它是 CPU 吧，它既没有深厚缓存，也没有精巧的单线程加速电路，单个任务跑不快；说它是 GPU 吧，你又亲手砍掉了一大截算力大军。样样沾边、样样不精，花大价钱却同时丢掉了两边的绝活。<strong class="hl-pink">这个不伦不类的中间地带是个陷阱。</strong></p>
+<p class="text-blue">现在试着把滑块往缓存方向拖。推到缓存占去大约三分之一芯片面积时，核心数量随之缩水——比如从 85 个掉到 70 个。结果你得到了一颗两头落空的四不像：它算不上一颗合格的 CPU，既缺少深厚的缓存层级，也没有精巧的单线程加速电路，没法让单个任务飞速跑完；它也算不上一颗合格的 GPU，因为你亲手砍掉了一大截并行计算大军。样样通、样样松，花着高昂成本，却同时丢掉了两边的看家本领。<strong class="hl-pink">这种折中的混合地带是个陷阱。</strong></p>
 <p>继续往右拖，直到缓存吃掉大约三分之二的芯片，你就踏进了 <strong class="hl-blue">CPU 领地</strong>。缓存又大又近，单个任务几乎不用等待，延迟极低；但核心数量断崖式下跌，也许只剩 35 个，并行能力一落千丈。它能把单个任务跑成百米冲刺，却再也拉不出 AI 和图形渲染所需的千军万马。</p>
 <p>为了把逻辑推演到底，干脆把滑块推到 100% 缓存的极端。现在整块芯片全是存储，核心数为零——你造了一座气派无比的空仓库，里头连一个干活的工人都没有，产出为零，一行算术也算不出来。这个荒诞的终点恰恰印证了铁律：<strong class="hl-red bold">缓存越多，工人就必然越少，直到一个不剩。</strong></p>
 <!-- SVG Diagram: The Slider -->
@@ -107,7 +107,7 @@
             <text x="600" y="90" fill="var(--ink-red)" font-size="12" font-style="italic" text-anchor="middle">100% 缓存，0 核</text>
             <rect x="560" y="100" width="80" height="100" fill="none" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
             <rect x="560" y="100" width="80" height="100" fill="var(--hl-pink)" filter="url(#handdrawn)" />
-            <text x="600" y="155" fill="var(--ink-black)" font-size="14" text-anchor="middle">空荡</text>
+            <text x="600" y="155" fill="var(--ink-black)" font-size="14" text-anchor="middle">空置</text>
             <text x="600" y="170" fill="var(--ink-black)" font-size="12" text-anchor="middle">大仓库</text>
 
             <!-- Subtitle -->
@@ -119,7 +119,7 @@
 <!-- Section 3 -->
 <h2><span class="hl-pink">隐形代价：缓存一致性</span></h2>
 <p>上面说的还只是第一笔账——为了大缓存，你亲手裁掉了 GPU 赖以安身立命的计算工人。但还有第二笔更隐蔽的账，会让 GPU 装大缓存的处境雪上加霜。</p>
-<p>它叫<strong class="hl-blue">缓存一致性（Cache Coherency）</strong>，是一台纯粹白烧电力的无底洞。</p>
+<p>它叫<strong class="hl-blue">缓存一致性（Cache Coherency）</strong>，纯粹在白白消耗功耗。</p>
 <p class="text-blue">想象一座工厂，每个工人都随身揣着一本小笔记本——也就是各自的私有缓存。突然有个工人改了一个数，把 5 更新成了 10。麻烦来了：其他所有笔记本里抄过这个数的工人，手里瞬间变成了过时的错数。于是整套系统不得不满场狂奔，挨个通知大家：那个数变了，赶紧改本子！</p>
 <p>在只有屈指可数几个核心的 CPU 上，这笔开销还算可控；可 GPU 上有成千上万名工人。要让几千份私有缓存时刻保持口径一致，芯片内部就会刮起一场永不停歇的同步消息风暴。这套对账机制吞掉惊人功耗，却贡献不了半点有效计算。</p>
 <p class="text-blue">于是，一颗同时拥有数千核心和硕大私有缓存的 GPU，绝大部分电力都会白白烧在“给所有人对笔记本”上，而不是用在计算上。<strong class="hl-pink">在几个核心上如虎添翼的缓存，放到几千个核心上，恰恰变成了狂烧功耗的噩梦。</strong></p>
@@ -128,7 +128,7 @@
 <h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 最终定论</h2>
 <p>结论水落石出：这本质上是面向两个相反目标的两套相反策略。</p>
 <p>CPU 的策略是把缓存做到尽可能大，甘愿只留寥寥 4 个或 8 个核心，以此把延迟压到极低，让单个任务一路狂奔、毫不卡顿。</p>
-<p>GPU 的策略恰如一面镜像：把算术单元塞得越满越好，维持数千个核心，刻意把缓存压到极小以节省硅片；至于由此带来的访存延迟，它不靠缓存去扛，而是靠<strong class="hl-green">切换戏法</strong>——让等待中的工人先休眠，立刻唤醒就绪的工人顶上，保证算术单元永不空转。一边拿缓存换低延迟，另一边舍弃缓存、靠隐藏等待换高吞吐量。</p>
+<p>GPU 的策略恰如一面镜像：把算术单元塞得越满越好，维持数千个核心，刻意把缓存压到极小以节省硅片；至于由此带来的访存延迟，它不靠缓存去扛，而是靠<strong class="hl-green">快速切换的巧招</strong>——让等待数据的工人暂时挂起，立刻换上就绪的工人顶替，保证算术单元永不空转。一边拿缓存换低延迟，另一边舍弃缓存、靠隐藏等待换高吞吐量。</p>
 <p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">CPU 问的是：怎样最快把一件事做完？<br/>
             GPU 问的是：怎样一口气把一百万件事做完？<br/>
 <span class="hl-yellow" style="font-family: inherit; font-size: inherit;">一旦你妄想让同一颗芯片同时回答这两个问题，它两个都答不好。</span></p>

@@ -89,7 +89,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So here is what actually happens, and it's painful. The teacher says: <em>\"Group A, do your math now. Group B, sit still and do nothing.\"</em> So 16 students work while the other 16 sit frozen, idle, wasting their time. Then once Group A finishes, the teacher flips it: <em>\"Group A freeze, Group B do your science now.\"</em> The first half goes idle while the second half works.",
-      "zh_html": "接下来发生的一幕非常扎心。老师先下令：<em>“A 组，现在开始算数学题；B 组，原地坐好别动。”</em>于是 16 名学生埋头计算，另外 16 名只能僵在座位上干等、白白浪费时间。等 A 组全部做完，老师再掉转指令：<em>“A 组停笔别动，B 组现在开始做科学题。”</em>前半班彻底闲置，换后半班上场。"
+      "zh_html": "接下来实际发生的一幕代价惨重。老师先下令：<em>“A 组，现在开始算数学题；B 组，原地坐好别动。”</em>于是 16 名学生埋头计算，另外 16 名只能僵在座位上干等、白白浪费时间。等 A 组全部做完，老师再掉转指令：<em>“A 组停笔别动，B 组现在开始做科学题。”</em>前半班彻底闲置，换后半班上场。"
     },
     {
       "id": "block_10",
@@ -119,7 +119,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So the obvious question: the CPU runs <code>if/else</code> all day long and never seems to suffer. Why does branching wreck a GPU but not a CPU? The answer is that a CPU core is a solo runner, not a member of a synchronized dance team, and it carries three pieces of heavy machinery that a GPU core doesn't:",
-      "zh_html": "紧接着就会冒出一个显而易见的问题：CPU 整天都在跑海量的 <code>if/else</code>，怎么从来不见它掉链子？为什么分支语句能把 GPU 拖垮，对 CPU 却不痛不痒？原因在于 CPU 核心是独行侠，而不是团体操队员，而且它随身背着三套 GPU 核心没有的重型装备："
+      "zh_html": "紧接着就会冒出一个显而易见的问题：CPU 整天都在跑海量的 <code>if/else</code>，怎么从来不见它受拖累？为什么分支语句能把 GPU 拖垮，对 CPU 却不痛不痒？原因在于 CPU 核心是独行侠，而不是团体操队员，而且它随身背着三套 GPU 核心没有的重型装备："
     },
     {
       "id": "block_14",
@@ -140,7 +140,7 @@
       "tag": "li",
       "classes": [],
       "src_html": "<strong class=\"hl-pink\">Speculative execution:</strong> Having guessed, the CPU doesn't sit and wait. It runs ahead down the predicted path and gets the work done before the branch is even confirmed. If the guess was right, there's zero delay. If it was wrong, it throws the wasted work away and switches, which costs a little but rarely happens.",
-      "zh_html": "<strong class=\"hl-pink\">推测执行：</strong>猜完之后，CPU 不会傻等结果，而是直接顺着猜好的路径抢跑，在条件真正算出来之前就把活干完了。猜对了就是零延迟；万一猜错，把白算的中间结果丢掉重来即可——虽然有点代价，但极少发生。"
+      "zh_html": "<strong class=\"hl-pink\">推测执行：</strong>猜完之后，CPU 不会原地空等结果，而是直接顺着猜好的路径抢跑，在条件真正算出来之前就把活干完了。猜对了就是零延迟；万一猜错，把白算的中间结果丢掉重来即可——虽然有点代价，但极少发生。"
     },
     {
       "id": "block_17",

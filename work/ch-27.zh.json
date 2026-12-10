@@ -77,7 +77,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Each stage passes to the next independently, which is exactly why it's a relay and not a single call. <span class=\"hl-yellow\">Nobody escorts the work end to end.</span>",
-      "zh_html": "每一级都各自独立地把接力棒传给下一级，这正是为什么它是一场接力赛，而不是一次同步函数调用。<span class=\"hl-yellow\">没有任何部件会从头到尾护送这批任务。</span>"
+      "zh_html": "每一级都各自独立地把接力棒传给下一级——所以它本质上是一场接力赛，而不是一次同步函数调用。<span class=\"hl-yellow\">没有任何部件会从头到尾护送这批任务。</span>"
     },
     {
       "id": "block_8",
@@ -128,14 +128,14 @@
       "tag": "p",
       "classes": [],
       "src_html": "Because something is quietly saving them without their knowledge. The moment you copy the results back from the GPU to the CPU, that copy operation <strong class=\"hl-green\">refuses to begin until all the previously launched GPU work in its line has actually finished.</strong> So the copy itself acts as a hidden checkpoint.",
-      "zh_html": "因为有某种机制在他们毫无察觉的情况下悄悄救了场。当你把计算结果从 GPU 拷贝回 CPU 时，那次拷贝操作<strong class=\"hl-green\">在它前面提交的所有 GPU 任务真正执行完毕之前，绝不会动工。</strong>于是，拷贝操作本身就充当了一道隐形的同步屏障。"
+      "zh_html": "因为有道机制在背后悄悄救了场，只是他们浑然不知。当你把计算结果从 GPU 拷贝回 CPU 时，那次拷贝操作<strong class=\"hl-green\">在同队列中此前提交的所有 GPU 任务真正执行完毕之前，绝不会动工。</strong>于是，拷贝操作本身就充当了一道隐形的同步屏障。"
     },
     {
       "id": "block_15",
       "tag": "p",
       "classes": [],
       "src_html": "Beginners never write an explicit wait, they just copy the data back, and the copy silently blocks until the GPU is done. The bug is there, but the copy hides it, which is why so many people never even learn that launches are asynchronous. Their code works by accident, propped up by a synchronization they didn't know was happening.",
-      "zh_html": "初学者从未写过显式等待，他们只是顺手把数据拷了回来，而拷贝函数默默阻塞住了 CPU，直到 GPU 彻底完工。潜在的逻辑缺陷其实一直都在，只是被拷贝操作掩盖了——这正是为什么许多人写了很久 CUDA，甚至压根不知道 Kernel 启动是异步的。他们的代码只是靠一道自己浑然不知的隐式同步撑着，纯属凑巧跑通。"
+      "zh_html": "初学者从未写过显式等待，只是顺手把数据拷了回来，而拷贝函数默默阻塞住 CPU，直到 GPU 彻底完工。隐患其实一直都在，只是让拷贝操作给遮住了——所以不少人写了很久 CUDA，竟压根不知道 Kernel 启动原本就是异步的。他们的代码全靠一道自己浑然不知的隐式同步撑着，纯属凑巧跑通。"
     },
     {
       "id": "block_16",
@@ -1044,7 +1044,7 @@
       "src": "// BUG!",
       "keep_as_is": false,
       "max_cjk_chars": 4,
-      "zh": "// BUG!"
+      "zh": "// 错误！"
     },
     {
       "id": "svg_2_t_6_s_0",
@@ -1134,7 +1134,7 @@
       "src": "kernel running...",
       "keep_as_is": false,
       "max_cjk_chars": 10,
-      "zh": "Kernel 运行中..."
+      "zh": "Kernel 运行中……"
     },
     {
       "id": "svg_2_t_11_s_0",
@@ -2304,7 +2304,7 @@
       "src": "GPU Memory (VRAM)",
       "keep_as_is": false,
       "max_cjk_chars": 10,
-      "zh": "GPU 显存 (VRAM)"
+      "zh": "GPU 显存（VRAM）"
     },
     {
       "id": "svg_5_t_7_s_0",

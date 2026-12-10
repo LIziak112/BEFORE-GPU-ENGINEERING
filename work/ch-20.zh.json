@@ -68,7 +68,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now the part that makes shared memory special, beyond just being fast. The GPU already has automatic caches that try to keep useful data close. But those are hardware-managed, <strong class=\"hl-red\">guessing on your behalf</strong>. Shared memory is the opposite; <strong class=\"hl-green\">you control it</strong>. You decide exactly which data to stage there and when. That control is the whole point, because it lets you turn a pile of slow, repeated trips to main memory into <strong class=\"hl-blue\">one trip plus many cheap local reuses</strong>.",
-      "zh_html": "再看共享内存除了“快”之外真正特别的地方。GPU 本来就有自动缓存，试图把常用数据留在近处；但那些缓存由硬件全权托管，只能<strong class=\"hl-red\">替你瞎猜该留什么</strong>。共享内存正好相反：<strong class=\"hl-green\">完全由你掌控</strong>。由你精确决定把哪批数据暂存进来、何时暂存。这份掌控权才是精髓所在——它能让你把一堆缓慢、重复的主存长途往返，变成<strong class=\"hl-blue\">一次搬运加上无数次廉价的片上复用</strong>。"
+      "zh_html": "再看共享内存除了“快”之外真正特别的地方。GPU 本来就有自动缓存，试图把常用数据留在近处；但那些缓存由硬件全权托管，只能<strong class=\"hl-red\">替你猜测该保留什么</strong>。共享内存正好相反：<strong class=\"hl-green\">完全由你掌控</strong>。由你精确决定把哪批数据暂存进来、何时暂存。这份掌控权才是精髓所在——它能让你把一堆缓慢、重复的主存长途往返，变成<strong class=\"hl-blue\">一次搬运加上无数次廉价的片上复用</strong>。"
     },
     {
       "id": "block_7",
@@ -140,7 +140,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "It would, and that is precisely what the barrier prevents. The barrier is a rule that says <strong class=\"hl-blue\">every thread in the team must arrive at this line</strong> before any thread is allowed past it. So the fast threads that finish loading early are forced to stop and wait until the slowest one has placed its piece into the scratchpad. Only when the whole tile is guaranteed complete does anyone start reading. The hardware stalls the eager threads on purpose, trading a <strong class=\"hl-pink\">tiny wait for correctness</strong>. Without it, tiling would silently corrupt your results.",
-      "zh_html": "确实如此，而屏障防的正是这件事。屏障立下了一条死规矩：<strong class=\"hl-blue\">队里每个线程都必须抵达这条线</strong>，之后才允许任何人越线继续。于是，早早加载完的快线程会被强制拦下等待，直到最慢的那个线程也把属于它的那份数据放进暂存器。只有当整块数据瓦片（Tile）板上钉钉地加载齐全，大家才一起开读。硬件刻意让心急的线程停顿片刻，用<strong class=\"hl-pink\">微小的等待换取绝对的正确性</strong>。没有这道屏障，分块就会在悄无声息中毁掉你的计算结果。"
+      "zh_html": "确实如此，而屏障防的正是这件事。屏障立下了一条铁律：<strong class=\"hl-blue\">队里每个线程都必须抵达这条线</strong>，之后才允许任何线程越线继续。于是，早早加载完的快线程会被强制拦下等待，直到最慢的那个线程也把属于它的那份数据写入暂存器。只有确保整块数据分块（Tile）完整就绪，大家才获准开始读取。硬件刻意让超前的线程停顿片刻，用<strong class=\"hl-pink\">微小的等待换取绝对的正确性</strong>。没有这道屏障，分块就会在悄无声息中破坏你的计算结果。"
     },
     {
       "id": "block_17",
@@ -175,7 +175,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Now make one team greedy, demanding almost the entire scratchpad. Now <strong class=\"hl-pink\">only one team fits</strong> on the unit. And the moment that single team stalls waiting on main memory, there is no other team to switch to. The cores go idle, because there is no backup work. So you took the fastest memory on the chip, used too much of it, and ended up slower, because you <strong class=\"hl-red\">starved the unit of the parallelism it needs to hide delays</strong>. This is the counterintuitive heart of it: <strong class=\"hl-yellow\">using more of the fast memory can make the whole thing slower.</strong>",
-      "zh_html": "现在换一个贪心的小队，一口气要走几乎整块暂存器。结果整个处理单元上<strong class=\"hl-pink\">只装得下这一支小队</strong>。一旦这唯一的小队在等待主存时卡住，旁边根本没有别的小队可切——核心只能干晾着空转，因为没有备用任务顶上。于是，你明明用上了芯片上最快的内存，却因为占得太狠而让程序整体变慢——因为你<strong class=\"hl-red\">榨干了处理单元用来隐藏延迟的并行度</strong>。这就是最反直觉的核心真相：<strong class=\"hl-yellow\">多用快内存，反而可能拖慢整段程序。</strong>"
+      "zh_html": "现在换一个贪心的小队，一口气占走几乎整块暂存器。结果整个处理单元上<strong class=\"hl-pink\">只装得下这一支小队</strong>。一旦这唯一的小队在等待主存时停顿，旁边根本没有别的小队可切——核心只能被迫空转，因为没有后备任务顶上。于是，你明明用上了芯片上最快的内存，却因为占得太多而让程序整体变慢——因为你<strong class=\"hl-red\">耗尽了处理单元用来隐藏延迟的并行度</strong>。这就是最反直觉的核心真相：<strong class=\"hl-yellow\">多用快内存，反而可能拖慢整段程序。</strong>"
     },
     {
       "id": "block_22",
@@ -191,7 +191,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "So the picture comes together. The scratchpad is fast because it's small and physically close, paid for in chip area. You use it by staging data once and reusing it many times locally, with a barrier in the middle to keep any thread from reading a half-built tile.",
-      "zh_html": "整幅拼图至此严丝合缝。片上暂存器之所以快，是因为它体量小、离核心近，是用寸土寸金的芯片面积换来的。用好它的姿势是：将数据一次性搬进来，在片上反复高速复用，并在中间设一道屏障，防止任何线程抢跑读到半成品。"
+      "zh_html": "整幅拼图至此严丝合缝。片上暂存器之所以快，是因为它容量小、离核心近，是用寸土寸金的芯片面积换来的。正确的使用方式是：把数据一次性暂存进来，在片上反复高速复用，并在中间设一道屏障，防止任何线程抢跑读到未填完的分块。"
     },
     {
       "id": "block_24",
@@ -208,7 +208,7 @@
         "text-red"
       ],
       "src_html": "The deepest lesson is that on a GPU, performance is rarely about doing the math faster.<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">It's about arranging your data so the cores almost never have to wait for it.</span><br/>\n            The scratchpad is the sharpest tool you have for exactly that.",
-      "zh_html": "最深刻的教训在于：在 GPU 上，性能很少取决于算术本身算得有多快。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">真正决定速度的，是把数据安排妥当，让计算核心几乎永远不必干等。</span><br/>\n而片上暂存器，正是你手中最锋利的那把利刃。"
+      "zh_html": "最深刻的启示在于：在 GPU 上，性能很少取决于算术本身算得有多快。<br/>\n<span class=\"hl-yellow\" style=\"font-family: inherit; font-size: inherit;\">真正决定速度的，是把数据安排妥当，让计算核心几乎永远不必等待。</span><br/>\n而片上暂存器，正是为此而生的最锋利武器。"
     }
   ],
   "svg_slots": [
@@ -282,7 +282,7 @@
       "src": "• huge  (GBs)",
       "keep_as_is": false,
       "max_cjk_chars": 8,
-      "zh": "• 容量大 (GB 级)"
+      "zh": "• 容量大（GB 级）"
     },
     {
       "id": "svg_0_t_4_s_0",
@@ -444,7 +444,7 @@
       "src": "• tiny  (KBs)",
       "keep_as_is": false,
       "max_cjk_chars": 8,
-      "zh": "• 容量小 (KB 级)"
+      "zh": "• 容量小（KB 级）"
     },
     {
       "id": "svg_0_t_13_s_0",
@@ -1974,7 +1974,7 @@
       "src": "blowing up the chip",
       "keep_as_is": false,
       "max_cjk_chars": 11,
-      "zh": "芯片面积直接炸穿"
+      "zh": "会撑爆整块芯片"
     },
     {
       "id": "svg_4_t_6_s_0",
@@ -2046,7 +2046,7 @@
       "src": "GBs (global)",
       "keep_as_is": false,
       "max_cjk_chars": 7,
-      "zh": "GB 级(全局)"
+      "zh": "GB 级（全局）"
     },
     {
       "id": "svg_4_t_10_s_0",

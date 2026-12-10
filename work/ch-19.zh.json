@@ -40,7 +40,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "A GPU has thousands of threads, and you would think the natural thing is to tell them all to pause at a line and wait for each other, the way you sync any group of workers. On a GPU, <strong class=\"hl-red\">you cannot do that</strong>. There is no way to make every thread in a launch stop and wait at a global barrier, and the reason why is one of the most beautiful constraints in all of hardware. It comes down to two ideas: that <strong class=\"hl-yellow\">closeness is speed</strong>, and that <strong class=\"hl-pink\">waiting can freeze the whole machine</strong>.",
-      "zh_html": "GPU 上跑着成千上万个线程，你很自然地会想：能不能让它们都在某一行代码前停下来彼此等一等，就像同步任何一群工人那样？在 GPU 上，<strong class=\"hl-red\">你做不到</strong>。你无法让一次启动（Launch）里的所有线程停在一个全局屏障（Global Barrier）前互相等待，背后的原因正是硬件世界里最精妙的物理约束之一。归根结底就两条：<strong class=\"hl-yellow\">距离近就是速度</strong>，以及<strong class=\"hl-pink\">等待可能把整台机器冻死</strong>。"
+      "zh_html": "GPU 上跑着成千上万个线程，你很自然地会想：能不能让它们都在某一行代码前停下来彼此等一等，就像同步任何一群工人那样？在 GPU 上，<strong class=\"hl-red\">你做不到</strong>。你无法让一次启动里的所有线程停在一个全局屏障前互相等待，背后的原因正是硬件设计中最精妙的物理约束之一。归根结底就两条：<strong class=\"hl-yellow\">距离近就是速度</strong>，以及<strong class=\"hl-pink\">等待可能锁死整台机器</strong>。"
     },
     {
       "id": "block_3",
@@ -49,14 +49,14 @@
         "text-blue"
       ],
       "src_html": "<span class=\"arrow\">↳</span> Start with a distinction people blur constantly, because everything else depends on it. A block and an SM are not the same thing.",
-      "zh_html": "<span class=\"arrow\">↳</span> 先厘清一个大家天天混为一谈的区别，因为后面的一切推导都建立在它之上：线程块（Block）和 SM 并不是一回事。"
+      "zh_html": "<span class=\"arrow\">↳</span> 先厘清一个人们经常混为一谈的核心区别，后面的一切推导都建立在它之上：线程块（Block）和 SM 并不是一回事。"
     },
     {
       "id": "block_4",
       "tag": "p",
       "classes": [],
       "src_html": "A <strong class=\"hl-yellow\">block</strong> is software, just a number you pick in your code, a team of say 256 threads. You fully control it. An <strong class=\"hl-blue\">SM</strong> (Streaming Multiprocessor) is hardware, an actual physical room etched into the silicon with real math cores, real wires, and a real slab of fast memory inside it. You cannot change it, NVIDIA built it into the chip. So a block is <strong class=\"hl-green\">a paper plan</strong>, and an SM is <strong class=\"hl-pink\">the building the plan runs in</strong>.",
-      "zh_html": "<strong class=\"hl-yellow\">线程块（Block）</strong>是软件概念，只是你在代码里选定的一个逻辑分组——比如一支由 256 个线程组成的小队，完全由你掌控。<strong class=\"hl-blue\">SM（流式多处理器）</strong>则是硬件实体，是刻在硅片上的一间真实物理房间，里面装着货真价实的计算核心、金属走线和一块高速内存；你改不了它，那是 NVIDIA 造芯片时就焊死在里面的。所以，Block 是<strong class=\"hl-green\">纸面计划</strong>，SM 则是<strong class=\"hl-pink\">执行这份计划的实体大楼</strong>。"
+      "zh_html": "<strong class=\"hl-yellow\">线程块（Block）</strong>是软件概念，只是你在代码里选定的一个逻辑分组——比如一支由 256 个线程组成的小队，完全由你掌控。<strong class=\"hl-blue\">SM（流式多处理器）</strong>则是硬件实体，是蚀刻在硅片上的一间真实物理房间，里面装着货真价实的计算核心、金属走线和一块高速片上内存；你改不了它，那是 NVIDIA 在制造芯片时直接固化在硅片里的。所以，Block 是<strong class=\"hl-green\">纸面计划</strong>，SM 则是<strong class=\"hl-pink\">执行这份计划的实体大楼</strong>。"
     },
     {
       "id": "block_5",
@@ -121,7 +121,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "And the same logic explains why the in-block sync you <em>do</em> have only works inside a block. When you tell a block's threads to all wait for each other, that works because they are all <strong class=\"hl-green\">in the same room</strong>, and the signal travels through <strong class=\"hl-blue\">fast local wires</strong>. One bell in one room, everyone hears it instantly.",
-      "zh_html": "同样的道理，也解释了为什么你<em>确实</em>拥有的块内同步机制只能在单个 Block 内部生效。当你命令一个 Block 里的所有线程彼此等待时，这之所以行得通，是因为它们全都待在<strong class=\"hl-green\">同一间房里</strong>，同步信号走的是<strong class=\"hl-blue\">高速局部导线</strong>——一间屋子里摇响一只铃铛，所有人瞬间就能听见。"
+      "zh_html": "同样的道理，也解释了为什么硬件<em>真正</em>提供的块内同步只能在单个 Block 内部生效。当你命令一个 Block 里的所有线程彼此等待时，这之所以行得通，是因为它们全都待在<strong class=\"hl-green\">同一间房里</strong>，同步信号走的是<strong class=\"hl-blue\">高速局部导线</strong>——一间屋子里摇响一只铃铛，所有人瞬间就能听见。"
     },
     {
       "id": "block_14",
@@ -175,7 +175,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "Each is waiting for the other. The machine freezes forever. This is a circular wait, the textbook recipe for deadlock.",
-      "zh_html": "双方互相死等，机器就此永久冻结。这就是教科书级别的死锁配方——循环等待。"
+      "zh_html": "双方互相死等，机器就此永久卡死。这就是教科书级别的死锁配方——循环等待。"
     },
     {
       "id": "block_21",
@@ -198,7 +198,7 @@
         "text-blue"
       ],
       "src_html": "<span class=\"arrow\">↳</span> The rule emerges from physics, not from laziness. You cannot sync the whole grid because the blocks waiting in the queue can never reach the barrier while the running blocks are stuck waiting for them.",
-      "zh_html": "<span class=\"arrow\">↳</span> 这条规则源于物理规律，而非硬件偷懒。你之所以无法同步整个 Grid，是因为还在队列里排队的 Block 永远不可能抵达屏障——只要正在运行的 Block 还死死占着 SM 等它们。"
+      "zh_html": "<span class=\"arrow\">↳</span> 这条规则源于物理约束，而非设计偷懒：只要正在运行的 Block 还占着 SM 停在原地等待，队列里排队的 Block 就永远无法上场、也永远不可能抵达屏障，因此全网格同步在根本上无法成立。"
     },
     {
       "id": "block_24",
@@ -242,7 +242,7 @@
       "tag": "p",
       "classes": [],
       "src_html": "That same locality is why in-block sync is quick and why cross-chip sync would be slow. And grid-wide waiting is impossible in general because the chip runs work in waves, and a running wave waiting on a queued wave that can't start is a frozen circular wait.",
-      "zh_html": "正是同样的物理局域性，让块内同步快如闪电，也让跨芯片同步慢如蜗牛。至于全网格等待，它在一般情况下根本行不通——因为芯片是按波次跑任务的，让正在跑的波次去等根本上不了场的排队波次，只会酿成永久冻结的循环等待。"
+      "zh_html": "正是同样的物理局域性，让块内同步快如闪电，也让跨芯片同步慢如蜗牛。至于全网格等待，它在一般情况下根本行不通——因为芯片是按波次执行任务的，让正在运行的波次去等根本上不了场的排队波次，只会酿成永久卡死的循环等待。"
     },
     {
       "id": "block_30",
@@ -506,7 +506,7 @@
       "src": "built into the chip — a physical room on silicon",
       "keep_as_is": false,
       "max_cjk_chars": 28,
-      "zh": "焊死在芯片上——硅片上的物理房间"
+      "zh": "固化于芯片内——硅片上的物理房间"
     },
     {
       "id": "svg_0_t_14_s_0",
@@ -560,7 +560,7 @@
       "src": "math cores (ALUs)",
       "keep_as_is": false,
       "max_cjk_chars": 10,
-      "zh": "计算核心 (ALU)"
+      "zh": "计算核心（ALU）"
     },
     {
       "id": "svg_0_t_17_s_0",
@@ -2144,7 +2144,7 @@
       "src": "THE MACHINE FREEZES.",
       "keep_as_is": false,
       "max_cjk_chars": 12,
-      "zh": "整台机器彻底冻死。"
+      "zh": "整台机器彻底锁死。"
     },
     {
       "id": "svg_4_t_24_s_0",
