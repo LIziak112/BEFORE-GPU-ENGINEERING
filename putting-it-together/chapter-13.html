@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>融会贯通 - 第 13 章：如果 GPU 装上 CPU 风格的大缓存会怎样</title>
+<!-- Handwriting and casual fonts -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-12.html">← 第 12 章：什么是延迟隐藏</a>
+<a class="nav-sidebar nav-next" href="chapter-14.html">第 14 章：内存墙与 HBM →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">27 / jun / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span class="active">s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">融会贯通 — </span>第 13 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">如果 GPU 装上 CPU 风格的大缓存会怎样</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Introduction -->
+<p>不妨设想一个很诱人的主意：缓存是芯片上速度最快的内存，能把数据紧贴在核心身旁，让核心不必等待。</p>
+<p class="text-blue">CPU 的缓存硕大无比，GPU 的缓存少得可怜。那为什么不干脆给 GPU 也配上 CPU 风格的超大缓存，让它跑得更快呢？听起来合情合理，<span class="hl-pink">实则是一场灾难</span>——把其中的失败机理一步步拆透，你对芯片设计的理解会比学其他任何东西都更深刻。</p>
+<!-- Section 1 -->
+<h2><span class="hl-green">硅片面积的零和博弈</span></h2>
+<p>一切都绕不开一条铁打的物理事实：<strong class="hl-yellow">一块芯片的面积是固定的。</strong></p>
+<p class="text-blue">这不是可以讨价还价的预算上限，而是物理规律。芯片裸片的大小差不多就跟一块饼干相当，每一平方毫米硅片都是一场<span class="hl-yellow">零和博弈</span>——你把面积花在了一处，就必然要从另一处硬生生扣下来。</p>
+<p>你不可能一边把缓存做大，一边原封不动保住所有核心。缓存占用的面积总得有个出处，而那个出处，正是干活的计算工人。</p>
+<!-- Section 2 -->
+<h2><span class="hl-blue">缓存滑块（思想实验）</span></h2>
+<p>不妨把它想象成一个可以左右拖动的滑块，把整块芯片的面积在“缓存”与“算术核心”之间切分。</p>
+<p>把滑块一路推向核心这一头，你大概会得到 85 个核心外加薄薄一条缓存。这就是 <strong class="hl-green">GPU 领地</strong>：把缓存压缩到极小，好腾出空间塞下成千上万个廉价工人埋头苦干。它专为吞吐量而生，一口气吞下数百万次简单运算——这正是 GPU 的本来面目。</p>
+<p class="text-blue">现在试着把滑块往缓存方向拖。推到缓存占去大约三分之一芯片面积时，核心数量随之缩水——比如从 85 个掉到 70 个。结果你得到了一颗两头落空的四不像：它算不上一颗合格的 CPU，既缺少深厚的缓存层级，也没有精巧的单线程加速电路，没法让单个任务飞速跑完；它也算不上一颗合格的 GPU，因为你亲手砍掉了一大截并行计算大军。样样通、样样松，花着高昂成本，却同时丢掉了两边的看家本领。<strong class="hl-pink">这种折中的混合地带是个陷阱。</strong></p>
+<p>继续往右拖，直到缓存吃掉大约三分之二的芯片，你就踏进了 <strong class="hl-blue">CPU 领地</strong>。缓存又大又近，单个任务几乎不用等待，延迟极低；但核心数量断崖式下跌，也许只剩 35 个，并行能力一落千丈。它能把单个任务跑成百米冲刺，却再也拉不出 AI 和图形渲染所需的千军万马。</p>
+<p>为了把逻辑推演到底，干脆把滑块推到 100% 缓存的极端。现在整块芯片全是存储，核心数为零——你造了一座气派无比的空仓库，里头连一个干活的工人都没有，产出为零，一行算术也算不出来。这个荒诞的终点恰恰印证了铁律：<strong class="hl-red bold">缓存越多，工人就必然越少，直到一个不剩。</strong></p>
+<!-- SVG Diagram: The Slider -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 700 280" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+            <defs>
+              <filter id="handdrawn" filterUnits="userSpaceOnUse" x="0" y="0" width="700" height="280">
+                <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+              </filter>
+            </defs>
+
+            <!-- Title & Slider Background -->
+            <text x="350" y="25" fill="var(--ink-navy)" font-size="18" font-weight="bold" text-anchor="middle">硅片面积滑块（总量恒定 100%）</text>
+            <rect x="50" y="40" width="600" height="15" fill="var(--gray-light)" rx="7" filter="url(#handdrawn)" />
+            <path d="M 50,47 L 650,47" stroke="var(--ink-navy)" stroke-width="2" stroke-dasharray="4,4" filter="url(#handdrawn)" />
+
+            <!-- Positions -->
+            <circle cx="150" cy="47" r="4" fill="var(--ink-navy)" />
+            <circle cx="300" cy="47" r="4" fill="var(--ink-navy)" />
+            <circle cx="450" cy="47" r="4" fill="var(--ink-navy)" />
+            <circle cx="600" cy="47" r="4" fill="var(--ink-navy)" />
+
+            <!-- Chip 1: GPU -->
+            <text x="150" y="75" fill="var(--ink-black)" font-size="14" font-weight="bold" text-anchor="middle">GPU 领地</text>
+            <text x="150" y="90" fill="var(--ink-green)" font-size="12" font-style="italic" text-anchor="middle">15% 缓存，85 核</text>
+            <rect x="110" y="100" width="80" height="100" fill="none" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
+            <rect x="110" y="100" width="80" height="15" fill="var(--hl-pink)" filter="url(#handdrawn)" />
+            <text x="150" y="112" fill="var(--ink-black)" font-size="10" text-anchor="middle">缓存</text>
+            <rect x="110" y="115" width="80" height="85" fill="var(--hl-green)" opacity="0.3" filter="url(#handdrawn)" />
+            <text x="150" y="160" fill="var(--ink-navy)" font-size="12" font-weight="bold" text-anchor="middle">85 核心</text>
+
+            <!-- Chip 2: Hybrid Trap -->
+            <text x="300" y="75" fill="var(--ink-red)" font-size="14" font-weight="bold" text-anchor="middle">混合陷阱</text>
+            <text x="300" y="90" fill="var(--ink-black)" font-size="12" font-style="italic" text-anchor="middle">35% 缓存，70 核</text>
+            <rect x="260" y="100" width="80" height="100" fill="none" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
+            <rect x="260" y="100" width="80" height="35" fill="var(--hl-pink)" filter="url(#handdrawn)" />
+            <text x="300" y="122" fill="var(--ink-black)" font-size="10" text-anchor="middle">缓存</text>
+            <rect x="260" y="135" width="80" height="65" fill="var(--hl-green)" opacity="0.3" filter="url(#handdrawn)" />
+            <text x="300" y="170" fill="var(--ink-navy)" font-size="12" font-weight="bold" text-anchor="middle">70 核心</text>
+
+            <!-- Chip 3: CPU -->
+            <text x="450" y="75" fill="var(--ink-black)" font-size="14" font-weight="bold" text-anchor="middle">CPU 领地</text>
+            <text x="450" y="90" fill="var(--ink-blue)" font-size="12" font-style="italic" text-anchor="middle">65% 缓存，35 核</text>
+            <rect x="410" y="100" width="80" height="100" fill="none" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
+            <rect x="410" y="100" width="80" height="65" fill="var(--hl-pink)" filter="url(#handdrawn)" />
+            <text x="450" y="135" fill="var(--ink-black)" font-size="10" text-anchor="middle">缓存</text>
+            <rect x="410" y="165" width="80" height="35" fill="var(--hl-green)" opacity="0.3" filter="url(#handdrawn)" />
+            <text x="450" y="185" fill="var(--ink-navy)" font-size="12" font-weight="bold" text-anchor="middle">35 核心</text>
+
+            <!-- Chip 4: 100% Cache -->
+            <text x="600" y="75" fill="var(--ink-black)" font-size="14" font-weight="bold" text-anchor="middle">零算力</text>
+            <text x="600" y="90" fill="var(--ink-red)" font-size="12" font-style="italic" text-anchor="middle">100% 缓存，0 核</text>
+            <rect x="560" y="100" width="80" height="100" fill="none" stroke="var(--ink-navy)" stroke-width="2" filter="url(#handdrawn)" />
+            <rect x="560" y="100" width="80" height="100" fill="var(--hl-pink)" filter="url(#handdrawn)" />
+            <text x="600" y="155" fill="var(--ink-black)" font-size="14" text-anchor="middle">空置</text>
+            <text x="600" y="170" fill="var(--ink-black)" font-size="12" text-anchor="middle">大仓库</text>
+
+            <!-- Subtitle -->
+            <text x="350" y="240" fill="var(--ink-black)" font-size="14" font-style="italic" text-anchor="middle">“花在一处的面积，必然是从别处扣下来的。”</text>
+            <path d="M 200,225 L 500,225" stroke="var(--ink-navy)" stroke-width="1" filter="url(#handdrawn)" />
+
+          </svg>
+</div>
+<!-- Section 3 -->
+<h2><span class="hl-pink">隐形代价：缓存一致性</span></h2>
+<p>上面说的还只是第一笔账——为了大缓存，你亲手裁掉了 GPU 赖以安身立命的计算工人。但还有第二笔更隐蔽的账，会让 GPU 装大缓存的处境雪上加霜。</p>
+<p>它叫<strong class="hl-blue">缓存一致性（Cache Coherency）</strong>，纯粹在白白消耗功耗。</p>
+<p class="text-blue">想象一座工厂，每个工人都随身揣着一本小笔记本——也就是各自的私有缓存。突然有个工人改了一个数，把 5 更新成了 10。麻烦来了：其他所有笔记本里抄过这个数的工人，手里瞬间变成了过时的错数。于是整套系统不得不满场狂奔，挨个通知大家：那个数变了，赶紧改本子！</p>
+<p>在只有屈指可数几个核心的 CPU 上，这笔开销还算可控；可 GPU 上有成千上万名工人。要让几千份私有缓存时刻保持口径一致，芯片内部就会刮起一场永不停歇的同步消息风暴。这套对账机制吞掉惊人功耗，却贡献不了半点有效计算。</p>
+<p class="text-blue">于是，一颗同时拥有数千核心和硕大私有缓存的 GPU，绝大部分电力都会白白烧在“给所有人对笔记本”上，而不是用在计算上。<strong class="hl-pink">在几个核心上如虎添翼的缓存，放到几千个核心上，恰恰变成了狂烧功耗的噩梦。</strong></p>
+<!-- Conclusion -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 最终定论</h2>
+<p>结论水落石出：这本质上是面向两个相反目标的两套相反策略。</p>
+<p>CPU 的策略是把缓存做到尽可能大，甘愿只留寥寥 4 个或 8 个核心，以此把延迟压到极低，让单个任务一路狂奔、毫不卡顿。</p>
+<p>GPU 的策略恰如一面镜像：把算术单元塞得越满越好，维持数千个核心，刻意把缓存压到极小以节省硅片；至于由此带来的访存延迟，它不靠缓存去扛，而是靠<strong class="hl-green">快速切换的巧招</strong>——让等待数据的工人暂时挂起，立刻换上就绪的工人顶替，保证算术单元永不空转。一边拿缓存换低延迟，另一边舍弃缓存、靠隐藏等待换高吞吐量。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">CPU 问的是：怎样最快把一件事做完？<br/>
+            GPU 问的是：怎样一口气把一百万件事做完？<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;">一旦你妄想让同一颗芯片同时回答这两个问题，它两个都答不好。</span></p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

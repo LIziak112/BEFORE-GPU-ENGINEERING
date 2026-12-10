@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>全局内存与合并访存 - 第 44 章：什么是内存合并访问？32 个线程：1 次事务 vs. 32 次事务</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-43.html">← 第 43 章：为什么全局内存延迟高达 350 到 1,000 个周期：距离的物理学</a>
+<a class="nav-sidebar nav-next" href="chapter-45.html">第 45 章：DRAM 行缓冲颠簸：为什么离散访存在结构上就注定崩溃 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">全局内存与合并访存 — </span>第 44 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">什么是内存合并访问？32 个线程：1 次事务 vs. 32 次事务</span></h1>
+<span class="annotation">*数据分块（Tile）*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">两个矩阵相乘，是 GPU 最核心的一项运算。它是每一层神经网络、每一次注意力机制计算的心脏，几乎承担了现代 AI 全部的重头计算。</p>
+<p class="text-blue"><span class="arrow">↳</span> 而矩阵乘法的朴素写法与聪明写法——也就是分块（Tiling）——之间的差距，绝不是微不足道的小修小补：同样的算术量、同一块硬件，往往就能拉出将近十倍的速度鸿沟。</p>
+<p>分块（Tiling）正是支配几乎全部 GPU 性能的那条铁律的头号样板：瓶颈从来不在算术本身，而在数据搬运。看透分块究竟如何拯救矩阵乘法，你就等于在一幅具体的画面里吃透了整套 GPU 优化哲学。</p>
+<!-- Section: The Setup -->
+<h2><span class="hl-yellow">问题设定</span></h2>
+<p>先看两个矩阵相乘到底需要算什么。结果矩阵里的每一个元素，都是从第一个矩阵里取出对应的一整行，再从第二个矩阵里取出对应的一整列，一路并排推进，逐对相乘再累加求和。</p>
+<p>因此，为了填满整张结果矩阵，第一个矩阵的每一行都必须和第二个矩阵的每一列相遇一次。总算术量固然庞大，却完美契合并行：每个输出元素都可以交给一个独立线程去算。乍看之下，这简直是 GPU 的天选任务——海量的独立计算。</p>
+<!-- Section: The Fatal Flaw -->
+<h2><span class="hl-pink">致命缺陷</span></h2>
+<p>再看朴素做法以及它的致命硬伤。你给每个输出元素派一个线程，每个线程直接从缓慢的主存里读出自己要的那一行和那一列，然后一路做乘加推进。</p>
+<p>惊人的浪费就藏在这里。想想所有负责计算结果矩阵同一行的线程：它们需要的全都是第一个矩阵里的同一行。可每个线程却各自为政，自己跑去慢速主存把那一整行重新拉一遍。同一行数据被一遍遍从慢速主存拖出来，有几个线程要它就拖几遍；第二个矩阵的每一列也是如出一辙。</p>
+<p>输入矩阵里的每一个元素，都不是只从慢速主存搬运一次，而是有多少个线程用到它，就要重复搬运多少次——动辄高达数百遍。真正的乘法本身算得很快，于是几乎全部时间都消耗在如山般堆积的重复慢速访存流量上。整个运算严重处于访存受限状态，淹没在海量的冗余读取之中。</p>
+<!-- Section: The Fix -->
+<h2><span class="hl-blue">协作加载</span></h2>
+<p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">直指解法的追问顺理成章：既然症结在于相同的行和列被一遍遍从慢速主存重复拉取，我们能不能把每一小块只取一次、放进某个极快的地方，让所有需要它的线程共享这一份副本？</p>
+<p>这就是分块（Tiling），它利用的正是那块由同一线程组共享的高速片上暂存器（Scratchpad）。线程不再各自独立地从慢速主存流式拉取整行与整列，而是协同合作，把大矩阵切分成一个个小方阵，称为<strong class="hl-blue">分块（Tile）</strong>。</p>
+<p>这组线程通力合作，从两个输入矩阵里各搬一个小 Tile 进高速共享暂存器——只跑这一趟慢速主存。等这两个 Tile 安稳落进高速内存，每个线程就从片上暂存器里读取数据完成自己那份乘法，再也不用去碰慢速主存。</p>
+<p>因为一个 Tile 里装着许多线程共同需要的数据，从慢速主存里只加载一次的每个数值，都能在高速内存里被众多线程反复复用。等这组线程把当前这一对 Tile 的算术价值榨干，再一起加载下一对 Tile，一块接一块地横扫整个矩阵，一路把部分和累加起来。</p>
+<!-- Section: The Dramatic Win -->
+<h2><span class="hl-green">悬殊的收益</span></h2>
+<p>现在把这份收益具象化，看看它为什么如此惊人。在朴素版本里，输入矩阵的每个数值有多少个线程用它，就得从慢速主存拖多少次；而在分块版本里，每个数值对于整个 Tile 只从慢速主存拖一次，随后由 Tile 内的所有线程从高速内存里反复复用。</p>
+<p>举例来说，如果一个 Tile 的尺寸是 16 × 16，那么加载进来的每个数值就能服务该 Tile 内的一整行或一整列线程——这意味着慢速主存流量直接按 Tile 宽度的倍率成倍缩减（降至原来的十六分之一）。加载一次，复用多次，原本堆积如山的冗余慢速访存骤降为原来的零头。既然原本的瓶颈是访存受限，将访存流量按这一倍率削减，整体速度便会按近乎相同的倍率提升。你成功将瓶颈从内存搬运转移回真正的算术运算——这正是优化的目标所在。</p>
+<!-- Section: The Tension -->
+<h2><span class="hl-yellow">藏在背后的拉锯</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">接着抛出一个直击核心权衡的反问：既然 Tile 越大、复用次数越多、慢速主存流量越少，干嘛不把 Tile 设得巨大无比，把所有数据全复用个遍？</p>
+<p>因为高速片上暂存器容量极小。它能容纳的数据十分有限，而 Tile 必须完整放进其中；一旦把 Tile 设得太大，根本装不下。更糟糕的是，每个线程组占用的暂存器越多，硬件同一时刻能并行驻留的线程组就越少，进而严重削弱 GPU 靠切换线程组来隐藏访存延迟的能力。</p>
+<p>所以，Tile 的尺寸是一场精妙的平衡：既要足够大以换取可观的复用率，又要足够小以装进暂存器并给足够多的并发线程组留出空间。这是贯穿整颗芯片的永恒张力——高速内存金贵而稀缺，用好它靠的不是越多越好，而是恰到好处。</p>
+<!-- Section: The Subtlety of Loading -->
+<h2><span class="hl-pink">加载姿势里的门道</span></h2>
+<p>还有一个微妙的细节，直连内存系统的交付方式。当线程组从慢速主存搬运一个 Tile 时，必须让线程一起读取彼此相邻的内存地址，这样硬件才能一趟高效扫完，而不是被迫拆成一大堆零散的独立读取。</p>
+<p>因此，写得漂亮的矩阵分块乘法，都会精心编排加载顺序，确保连续的线程去拉取连续的数值，让搬运 Tile 本身就保持高效。分块（Tiling）给你数据复用，精心的加载排布给你高效访存——两者缺一不可，合在一起才能拿满全部加速比。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>纵观全局：矩阵乘法天然要求大量线程反复用到相同的行和列；朴素写法让每个线程各自去慢速主存把它们重新拖一遍，制造出压垮性能的冗余流量，把运算死死钉在访存受限的泥潭里。</p>
+<p>分块（Tiling）破局的方式，是让一组线程协作把小方阵一次性加载进高速片上暂存器，随后在众多线程间反复复用每个数值，将慢速访存流量按 Tile 宽度成倍削减，把瓶颈从访存受限翻转为算力受限。Tile 尺寸必须在稀缺的高速内存约束下拿捏平衡，同时加载过程也要精心排布以保证访存高效。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">这个例子之所以如此举足轻重，是因为正是这一套固定范式：<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">把一小块数据暂存进高速内存，榨干复用价值后再切下一块，</strong></span><br/>
+正是高速矩阵乘法跳动的心脏——而矩阵乘法，本身就是几乎整个现代 AI 跳动的心脏。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

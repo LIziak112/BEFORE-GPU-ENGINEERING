@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GEMM 与综合融会 - 第 52 章：去测量，别瞎猜：自顶向下的性能剖析纪律</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-51.html">← 第 51 章：第二根杠杆：在单个线程内部隐藏延迟</a>
+<a class="nav-sidebar nav-next" href="../the-measurement-mandate/chapter-53.html">第 53 章：消失的 91 TFLOPS →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">28 / aug / 26</span>
+</div>
+<div class="days-row">
+<span class="active">m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">GEMM 与综合融会 — </span>第 52 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">去测量，别瞎猜：自顶向下的性能剖析纪律</span></h1>
+<span class="annotation">*实证主义工程心态*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">在 GPU 编程中，有一幕场景反复上演：某个 Kernel 运行缓慢，你审视代码，发现一处看起来效率不高的写法，于是花了一整周将它重写得十分漂亮，结果一测——整体只快了 3%。这一周白费了，不是因为改写本身有错，而是因为你优化的地方从一开始就不是真正的瓶颈。让 GPU 代码变快的最重要准则，根本不是某项高深技巧，而是拒绝猜测：先测量，找出真正制约性能的瓶颈，只针对它做修改，然后再次测量。</p>
+<p class="text-blue"><span class="arrow">↳</span> 铁律只有一条：<strong class="hl-blue">在实证测量锁定当前活跃瓶颈之前，绝不碰一行代码。</strong></p>
+<!-- Section: The Multi-Ceiling Trap -->
+<h2><span class="hl-yellow">多重天花板陷阱</span></h2>
+<p>先弄清楚为什么凭直觉猜测在 GPU 上极易失灵。GPU 中可能成为性能瓶颈的环节非常多：计算单元、内存带宽、寄存器预算、高速片上暂存器（Scratchpad）、调度器的指令发射速率，甚至主机 CPU 向 GPU 派发任务的耗时。但在任意时刻，真正限制当前 Kernel 的往往只有其中一两项，而非全部。当你阅读代码、凭直觉认为某处访存模式写得很糟时，“写得很糟”这个判断可能完全正确，但“它影响整体性能”这个推论却可能完全错误——因为当前真正限制该 Kernel 的完全是另一项资源。去优化一项并非当前约束的资源不会带来任何收益，因为真正的瓶颈依然原封未动。直觉无法告诉你在众多潜在上限中究竟撞上了哪一道，只有测量可以。</p>
+<!-- Section: The Top-Down Order -->
+<h2><span class="hl-pink">自顶向下的剖析顺序</span></h2>
+<p>第一条原则是在修改任何代码前先测量；第二条更微妙的原则，是先在正确的层级上测量。几乎所有人都会犯同一个错误：还没确认某个 Kernel 在总耗时中究竟占多大比重，就一头扎进它的内部细节里逐项深究。<span class="hl-pink">正确的顺序应当是自顶向下（Top-Down）。</span>先审视整个程序的全局时间线，看清时间真正花在了哪里：GPU 究竟是在持续工作，还是大部分时间都在空闲等待主机 CPU 派发任务？时间是不是消耗在主机与设备之间的数据来回拷贝上？是否某一个阶段的耗时远超其余所有阶段？只有先找到真正主导总运行时间的那部分，才值得深入剖析它的内部细节。</p>
+<p>为什么这一顺序如此关键？因为一个 Kernel 完全可能内部完美无瑕，却对全局耗时无关紧要。设想你把某个 Kernel 优化到了硬件允许的理论极限，但 GPU 在两次启动之间大部分时间都处于空闲状态，等待较慢的主机 CPU 准备下一批任务——你精心优化的 Kernel 飞快执行完毕，随后 GPU 空转等待，接着再执行一次、再空转等待。这就好比把发动机打磨得完美无瑕，车子却根本没装轮子。真正的问题从来不在 Kernel 内部，而在主机向 GPU 供给任务的方式上。只盯着 Kernel 内部细节永远发现不了这一点，唯有先看全局时间线才能一目了然。</p>
+<!-- Section: Symptoms vs Diagnoses -->
+<h2><span class="hl-blue">症状 vs. 诊断</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">顺理成章会冒出一个问题：如果全局时间线显示 GPU 大量空转，是不是就能断定毛病出在主机 CPU 上？</p>
+<p>审慎的回答是“不一定”——这正是性能剖析纪律的核心要义。GPU 空转只是“症状”，绝不是“诊断”。空转的原因可能是主机 CPU 派发任务太慢，也可能是数据正忙着跨 PCIe 来回拷贝，可能是任务间存在同步依赖互相干等，或者干脆就是任务规模太小喂不饱芯片。空转时间只告诉你该往哪片街区排查，并没有直接指认凶手。这就是整套实证心态的缩影：测量数据把你领到案发现场，揪出真凶仍需顺藤摸瓜。数字是证据，不是终审判决。</p>
+<!-- Section: Single-Variable Experiments -->
+<h2><span class="hl-green">单变量对照实验</span></h2>
+<p>同样关键的，是实施修改时的工程纪律。一旦锁定真正的瓶颈并形成原因假设，每次只修改一处——严格只改一处。因为 GPU 的各项性能因素彼此交织，所有资源都取自共享的有限预算，同时修改多处会让你彻底无法归因。如果你一次性重写了访存模式、调整了线程块大小、加入了片上暂存器分块并改动了算术逻辑，最终程序快了 20%，你其实什么也没有学到：<strong class="hl-green">你无从判断究竟是哪一项改动真正起了作用，也不知道其中两项改动是否在相互抵消。</strong>一次修改，一个假设，随即测量——这就是严格的控制变量实验，与科学研究中每次只改变单一变量是同一个道理。</p>
+<!-- Section: Post-Fix Verification -->
+<h2><span class="hl-red">改动后的定向复验</span></h2>
+<p>接下来是最容易被跳过的一步：修改后再次测量，并专门核查你原本试图改善的那项具体指标。仅仅看到整个程序略微变快是不够的，你必须确认自己靶向优化的那道瓶颈确实发生了改善。实战中很容易在修改后看到运行时间因某个无关因素小幅下降，便匆忙宣布胜利，而真正的问题其实原封未动。务必核实你瞄准的那项指标确实发生了变化，而不只是总耗时数字出现了波动。</p>
+<!-- Section: Bottleneck Migration -->
+<h2><span class="hl-yellow">瓶颈迁移</span></h2>
+<p>最深刻也最反直觉的规律就在这里。<strong class="hl-red">当你真正消除当前瓶颈时，一道新的瓶颈就会立即显现</strong>——这乍看像是失败，实则恰恰是优化成功的标志。假设你的 Kernel 原本受限于内存带宽，你修复了访存问题，剖析报告随即显示计算单元成了新的瓶颈。初学者看到新的限制往往以为修改失败了，其实不然：Kernel 确实变快了，只是瓶颈迁移到了下一道更高的天花板上。性能优化的本质正在于此：突破当前的限制上限，进而触及下一道更高的上限，周而复始。不存在“没有任何瓶颈”的状态，区别只在于你当前正顶在哪一道天花板上。</p>
+<p>而它的反面陷阱在于，某项改动可能以不易察觉的方式让性能变得更差。由于各项硬件资源共享同一份有限预算，缓解一处的压力往往会把压力转移到另一处。你可能强行向芯片压入更多并行任务，却无意间挤占了每个线程所需的资源，结果尽管所追逐的那项局部指标改善了，整体运行反而比之前更慢。这正是修改后必须复测的原因：纸面上显而易见的改进，暗地里可能在其他环节付出更高代价，唯有测量实际运行耗时才能给出真相。剖析指标是线索，端到端实际耗时（Wall-Clock Time）才是最终裁判。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>让 GPU 代码跑得更快，主要靠的不是掌握多少精巧技法，而是恪守“拒绝猜测”的工程纪律。</p>
+<p><span class="hl-green">务必先自顶向下测量</span>（看全局时间线），因为只要 GPU 在两次启动间大片闲置，再完美的 Kernel 也毫无意义。每次严格只改一个变量，并复测确认目标瓶颈指标确实发生了移动。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">优化的本质，是一层层敲碎旧瓶颈、去触碰更高的天花板……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">在测量数据指明下刀位置之前，坚决不碰代码。</strong></span></p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>寄存器溢出 - 第 42 章：寄存器溢出何时可以接受，何时又是性能杀手</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-41.html">← 第 41 章：拆分庞然大物</a>
+<a class="nav-sidebar nav-next" href="../global-memory-and-coalescing/chapter-43.html">第 43 章：为什么全局内存延迟高达 350 到 1,000 个周期：距离的物理学 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">寄存器溢出 — </span>第 42 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">寄存器溢出何时可以接受，何时又是性能杀手</span></h1>
+<span class="annotation">*三十二扇服务窗口*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">GPU 线程共享的那块高速片上存储通常被称为片上暂存器（Scratchpad），向来以比主存快上大约 100 倍而闻名。</p>
+<p class="text-blue"><span class="arrow">↳</span> 可这份高速背后藏着一条隐形规则：一旦触犯它，同一块高速内存就会悄无声息地慢上多达 32 倍，让你精心优化的代码瞬间慢如爬行。</p>
+<p>罪魁祸首叫作<strong class="hl-red">存储体冲突（Bank Conflict）</strong>，是 GPU 代码里最常见的隐形性能杀手之一。看懂它你就会明白：高速内存并非无条件地快，只有当所有线程以契合硬件的访存形态去访问时，它才真正快得起来。</p>
+<!-- Section: How it works -->
+<h2><span class="hl-yellow">三十二扇独立的门</span></h2>
+<p>先从这块高速内存为什么快说起。它之所以几乎能在一瞬间同时响应一整个 32 线程 Warp（线程束）的请求，是因为它并不是一扇让所有线程排长队的单门，而是在物理结构上并排建成了 32 扇独立的服务窗口（即存储体，Bank），每一扇都能在同一时刻各自独立地交付数据。</p>
+<p>因此，当一个 Warp 的 32 个线程各自读取一个数值时，最理想的状态是 32 扇窗口同时打开，每扇服务一个线程，整个 Warp 在单个时钟周期内全部拿到数据。32 路请求通过 32 扇独立窗口并行完成——<span class="hl-yellow">这 32 扇窗口之间的并行吞吐，正是它高速的全部源泉。</span></p>
+<!-- Section: The Serialization Trap -->
+<h2><span class="hl-pink">串行化的陷阱</span></h2>
+<p>隐患也直接源自这套设计。共享内存按循环轮转的方式排布在这 32 扇窗口后面：连续的内存槽位依次分配给连续的窗口，满 32 个就绕回起点。也就是说，0 号槽位归 0 号窗口，1 号槽位归 1 号窗口，以此类推；到 31 号槽位之后重新绕回，32 号槽位再次归入 0 号窗口。每扇窗口各自负责名下的那一组槽位。</p>
+<p>核心规则就在这里：<strong class="hl-pink">同一扇窗口在同一时刻只能服务一个线程。</strong>如果同一个 Warp 里恰好有两个线程要取的槽位落在同一扇窗口后面，这扇窗口无法在同一周期内打开两次，只能先服务第一个线程，再服务第二个。这两个线程就此被迫串行执行，在同一扇窗口前排队等待，而其余窗口却处于空闲状态。</p>
+<p>想象一下最糟糕的极端场景：假如 32 个线程要读取的槽位恰好全都映射到同一扇窗口。原本应该 32 扇窗口并行齐开，现在却变成 1 扇窗口让 32 个线程排成单列逐个通过，其余 31 扇窗口全部闲置。本该 1 个周期完成的访存，硬生生拖成了 32 个周期。你遭遇了最严重的 32 倍减速，而且全程访问的明明还是那块高速共享内存。慢的根源不在内存介质，而在于所有线程都挤向了同一扇窗口。这就是存储体冲突——同一个 Warp 内两个或更多线程撞上了同一扇窗口，被迫排队串行。</p>
+<!-- Section: What causes it -->
+<h2><span class="hl-blue">是什么把线程挤到了一起？</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">到底是什么导致线程扎堆挤向同一扇窗口？</p>
+<p>归根结底取决于线程访问槽位之间的间距——也就是步长（Stride）。如果 32 个线程读取 32 个连续槽位，每个线程恰好落在一扇不同的窗口上，完美并行、零冲突。可一旦线程之间的访存步长刚好对准窗口总数（32）的整数倍，循环取模就会把一个又一个线程全部导回同一扇窗口。</p>
+<p>实战中最常触发这种冲突的场景，就是在一个行宽恰好等于窗口数的二维数组里按列纵向读取——这一整列的每个元素都排在同一扇窗口后面。于是，一段看上去再自然不过的“按列读取”代码，就会悄无声息地把整个 Warp 的 32 个线程全部引向同一扇窗口，触发最极端的 32 倍减速，而你单看源码根本看不出任何明显问题。</p>
+<!-- Section: The Exception -->
+<h2><span class="hl-green">唯一的例外：读取同一个值</span></h2>
+<p class="handwritten-highlight text-green" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">这里有个很合理的反问：既然共用一扇窗口就会出事，那如果 32 个线程要读的是完全同一个槽位——不只是同一扇窗，而是同一个地址的同一个值呢？32 个线程挤一扇窗，岂不是最严重的冲突？</p>
+<p>出人意料的是：并不会。这是一个非常精巧的硬件特例。当所有线程请求的是完全相同的那个值时，硬件不会让它们排队串行，而是只读取一次，并在单个时钟周期内将它<strong class="hl-green">同时广播（Broadcast）给所有线程</strong>。</p>
+<p>冲突只发生在多个线程请求不同槽位、却恰好映射到同一扇窗口的时候。读取同一个槽位则是零额外开销的，硬件一次广播即可全部送达。因此，损害性能的并非共用窗口本身，而是不同地址在同一扇窗口上发生碰撞：同一地址，硬件广播，高速完成；不同地址落入同一窗口，排队串行，速度骤降。</p>
+<!-- Section: The Fix -->
+<h2><span class="hl-yellow">解法：内存填充（Padding）</span></h2>
+<p>定位到冲突之后怎么解决？经典手法简单而巧妙：对内存做填充（Padding）。既然按列读取之所以全部挤进同一扇窗口，是因为二维数组的行宽刚好与窗口数量对齐，那你只需把每一行的宽度比实际所需多加 1 个槽位。</p>
+<p>多出这一个填充槽位，每一行的起始位置就会顺次错开一位，使同一列的各个元素均匀错开、落入不同的窗口。你只浪费了一丁点从不使用的填充空间，换回的却是整个 Warp 重新铺满全部 32 扇窗口、恢复单周期读取的高速表现。这是 GPU 编程中投入产出比最高的优化手段之一——用微乎其微的空间开销，挽回高达 32 倍的性能损失。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把全貌收拢起来：共享片上暂存器之所以快，是因为它由多扇彼此独立的窗口（Bank）并行供数，但每扇窗口同一时刻只能服务一个线程。一旦同一个 Warp 内的线程请求的不同槽位映射到同一扇窗口，就会发生冲突并被迫串行执行；最坏情况下，整个 Warp 全部挤向同一扇窗口，运行速度跌至原来的 1/32（慢上 32 倍），表面上却似乎一直在访问高速片上内存。</p>
+<p>这种冲突源于访存步长恰好与窗口数对齐重合，最典型的场景就是按列遍历二维数组。唯一的例外是所有线程读取完全相同的地址——硬件会直接广播，零额外开销。标准的解法则是对数据行做填充（Padding），让访存请求重新均匀分散到所有窗口上。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">更深一层的启示在这类硬件上一以贯之：高性能从来不是自动获得的。<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">哪怕是芯片上最快的内存，也只有当你顺应它的物理结构去访问时，才真正快得起来。</strong></span></p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GEMM 与综合融会 - 第 51 章：第二根杠杆：在单个线程内部隐藏延迟</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-50.html">← 第 50 章：流量方程：吞吐量、延迟与并发</a>
+<a class="nav-sidebar nav-next" href="chapter-52.html">第 52 章：去测量，别瞎猜：自顶向下的性能剖析纪律 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">27 / aug / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span><span class="active">s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">GEMM 与综合融会 — </span>第 51 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">第二根杠杆：在单个线程内部隐藏延迟</span></h1>
+<span class="annotation">*指令级并行（ILP）*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">几乎每个人在学习 GPU 时都会掌握一种在慢速内存追赶期间让芯片保持忙碌的方法：堆高线程数量。当一组线程因等待数据而停顿时，芯片立即切换到另一组已就绪的线程继续执行；只要就绪线程组足够多，计算核心就不会空转。这完全正确，也是随处可见的标准解释。但这只是故事的一半，而缺失的另一半恰好能解释一个真正令人意外的现象：为什么一颗表面容量（占用率）只用到一小部分的 GPU，有时照样能全速运转？隐藏延迟的杠杆其实有两根，而非一根；理解第二根杠杆，会彻底改变你审视 GPU 性能的方式。</p>
+<p class="text-blue"><span class="arrow">↳</span> 秘密在于：<strong class="hl-blue">你完全可以在单个线程内部隐藏延迟，而不必只靠在不同线程组之间来回切换。</strong></p>
+<!-- Section: The First Lever -->
+<h2><span class="hl-yellow">第一根杠杆：线程组间切换</span></h2>
+<p>先回顾人尽皆知的第一根杠杆。GPU 最慢的环节是从遥远的全局内存取数，一趟来回耗时极长。于是当某组线程发出访存请求后被迫停顿，芯片就把这段等待空白填满——切去执行其他数据早已就位的线程组。常驻在 SM 上随时待命的线程组越多，芯片腾挪切换的余地就越大，核心就越不容易空转。这个常驻池子的饱满程度有个专有名词叫占用率（Occupancy），很多人干脆把“把占用率推到极致”当成了调优的全部目标：线程组越多，覆盖面越广，延迟藏得越好。这招确实管用，它就是第一根杠杆。</p>
+<!-- Section: The Accounting Deficit -->
+<h2><span class="hl-pink">算不过来的账本缺口</span></h2>
+<p>可要是以为这是唯一手段，就会掉进坑里。全局内存的等待周期实在太长，而芯片上能塞下的常驻线程组池子又受固定物理资源封顶。老老实实算一笔硬账你就会发现：即便把常驻线程组拉到硬件允许的绝对上限，单靠它自己也常常盖不住整段漫长的访存等待。允许同时驻留的线程组数量根本不够填平内存延迟的鸿沟。如果“堆更多线程组”真的是唯一杠杆，GPU 压根不可能完全隐藏延迟——可现实中它明明做到了。背后一定还有另一股力量在帮忙。</p>
+<!-- Section: The Second Lever -->
+<h2><span class="hl-blue">第二根杠杆：单线程内的指令级并行</span></h2>
+<p>这股力量就是第二根杠杆——指令级并行（ILP），它发生在单组线程内部，而非跨越多组线程。前面我们一直假设每组线程一次只发出一条访存请求，随后便停顿等待数据返回。但如果同一组线程在停下等待之前，连续发出多条彼此独立的访存请求呢？<strong class="hl-blue">它发出第一份数据的请求后并不立即等待，而是紧接着发出第二份、第三份、第四份数据的请求</strong>——这些数据后续都要用到，且彼此之间没有任何数据依赖。如此一来，所有请求同时在内存通路上飞行、延迟彼此重叠，这组线程只需等待一次就能让四份数据陆续抵达，而不必分别付出四次完整的等待时间。同样只有一组线程，同时在途的操作数却增加了数倍。</p>
+<!-- Section: Multiplying the Coverage -->
+<h2><span class="hl-green">乘法放大的延迟覆盖面</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">这就自然引出一个核心问题：既然单个线程组靠自己就能让多条请求同时在途，它还需要靠一大池子其他线程组来隐藏延迟吗？</p>
+<p>答案是不需要——这正是令人意外的关键所在。真正决定能否隐藏等待延迟的，是在途独立操作的总量，而该总量等于“常驻线程组数量 × 每组同时维持在途的请求数”。因此，你可以通过两条路径达到所需的在途总量：要么让大量线程组各自在途执行一项操作，要么让较少线程组各自同时并行多项操作。这两根杠杆呈乘法关系，一根拉得越用力，另一根所需的幅度就可以越小。</p>
+<p>这意味着，常被当作核心调优目标的“常驻线程组池有多满”（即占用率），本身并不是最终目的——它只是换取延迟覆盖面的一种途径，而非唯一途径。由此便引出了一个反直觉的推论：一个常驻线程组数量不多、占用率远低于硬件上限的 Kernel，只要每组线程内部同时维持多条独立操作在途，照样能完全隐藏访存延迟并达到峰值速度。按常规指标衡量，常驻池空了一半，看似利用率不足；但实际运行起来却已满速运转，因为第二根杠杆补足了所需的并发差额。表面指标偏低，实际吞吐却已达满速。</p>
+<!-- Section: Practical Code Structure -->
+<h2><span class="hl-yellow">落地到代码结构</span></h2>
+<p>这第二根杠杆不会凭空掉下来，实际写代码时怎么拉动它？答案藏在单线程的内部代码结构里。不要写成“要一个数 → 等它回来 → 算一下 → 再要下一个数 → 再等”的串行流水账，而要改成先一口气抛出多条彼此独立的加载指令，等发完一轮后再集中消费结果。工程上最常见的手法就是循环展开（Loop Unrolling），让连续几轮迭代的独立访存打包同时发出去；或者调整计算编排，让单个线程同时维护好几个独立累加器，而不是只守着一个结果变量。你是在用代码结构主动替单个线程制造出多条互不依赖的指令流，让硬件能把它们同时送进执行管线。这是代码架构层面的设计选择，而不是启动配置参数能调出来的。</p>
+<!-- Section: The Budget Conflict -->
+<h2><span class="hl-red">同一份预算下的博弈</span></h2>
+<p>这也解释了工程师在调优时经常遭遇却未必明晰的一组矛盾：拉动第二根杠杆需要每个线程占用更多片上暂存资源（主要是寄存器），因为同时维持多项操作在途，就必须同时保存多份中间数值。而单线程占用的资源越多，硬件上能同时驻留的线程组就越少，第一根杠杆的常驻池随之缩小。因此，这两根杠杆并非彼此独立的替代方案，<strong class="hl-red">而是在共享同一份有限的硬件预算、彼此相互制约。</strong>大力提高单线程并行度，常驻线程组自然减少——这正是低占用率 Kernel 依然能高速运转的原因：它把硬件预算投入了第二根杠杆，而非第一根。常见的调优误区是为了强行凑满占用率而过度压缩每个线程可用的寄存器资源，结果反而比不上一个常驻池看似未满、却在单线程内部充分隐藏了延迟的精悍 Kernel。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>隐藏内存延迟需要足够多的在途独立操作来覆盖漫长等待，供给渠道有两条：常驻线程组切换（第一根杠杆）与单线程内指令级并行（ILP，第二根杠杆）。</p>
+<p><span class="hl-green">两根杠杆呈乘法叠加</span>，因此你既可以用大池子的简单线程组跑满，也可以用小池子的忙碌线程组跑满——这正是低占用率也能暗中跑出 100% 吞吐量的奥秘。由于寄存器总量有限，两根杠杆始终存在预算权衡。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">真正的目标是全芯片在途独立操作的总量……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">顶尖代码懂得拉动藏在单线程内部的那根静默杠杆。</strong></span></p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

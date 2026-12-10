@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>寄存器的物理约束 - 第 37 章：数据该放在哪里？寄存器与占用率的权衡</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-36.html">← 第 36 章：为什么不用寄存器造出一整颗 GPU？</a>
+<a class="nav-sidebar nav-next" href="chapter-38.html">第 38 章：占用率究竟是什么？它是比值而非绝对数量，100% 并非目标 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">寄存器的物理约束 — </span>第 37 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">数据该放在哪里？寄存器与占用率的权衡</span></h1>
+<span class="annotation">*巧用更少比特的艺术*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">大模型本质上就是一座由数十亿个数字堆成的巨山，而运行它时最大的难题，就是必须一刻不停地把整座数字山从内存里往外搬。</p>
+<p class="text-blue"><span class="arrow">↳</span> 于是冒出一个听起来几乎太取巧、不像能行得通的想法：<strong class="hl-red">要是把每个数字存得没那么精确、少用几位数字，好让整座数字山直接瘦身，会怎样？</strong></p>
+<p>结果证明，这招叫作量化（Quantization）的操作，能把模型体积缩到原来的四分之一、让速度翻上好几倍，而模型的回答往往几乎没有任何变化。搞清楚这招看似粗暴的技巧为何奏效、又会在什么地方反噬，是运行大模型时最实用的硬核功课之一。</p>
+<!-- Section: The Bottleneck -->
+<h2><span class="hl-yellow">真正的瓶颈：搬运字节</span></h2>
+<p>先看清为什么数字山的体积决定了一切。用模型生成文本时，每吐出一个词，都得把整套参数从内存里彻底扫一遍、送进计算核心。作用在每个数字上的算术极快，所以计算核心绝大部分时间都在干等这股数字洪流从内存涌进来。卡住模型喉咙的是数据搬运，而不是算术运算。</p>
+<p>这一点彻底改变了优化思路：想跑得更快，关键不在于少算，而在于少搬字节。只要每个数字在物理上变得更小，这股洪流就会轻盈得多，整条流水线随之提速。全部动机就凝结在一句话里：<span class="hl-yellow">数字更小、搬运更少、生成更快。</span></p>
+<!-- Section: What is Quantization -->
+<h2><span class="hl-pink">压缩比特</span></h2>
+<p>那把一个数字存得不那么精确，具体意味着什么？正常情况下，模型里的每个数字都用大量比特存储，保留了许多位有效数字——远远超出了模型实际所需的精度。</p>
+<p>量化把这些数字逐个挤进少得多的比特里，只留下一份粗略近似：不必精确记下它是 0.7183926，只需知道它大约是 0.72 就够了。你丢掉了细枝末节，却保住了大致量级。对模型里的每一个数字都照此处理，整座数字山就会大幅缩水——缩小到原来的四分之一，有时甚至更小。</p>
+<!-- Section: Noise Tolerance -->
+<h2><span class="hl-green">为什么不会因此崩坏</span></h2>
+<p>显而易见的质疑紧随其后，也确实切中要害：正是这些数字定义了模型所知的一切，扔掉它们大半精度，怎么可能还吐得出靠谱的回答？把几十亿个数值揉成模糊近似，难道不会毁掉整台机器吗？</p>
+<p>答案是神经网络最令人惊喜的特性之一：它天生极度耐受噪声。模型从不依赖某一个数字分毫不差，<strong class="hl-green">它的输出源自数十亿个数值的集体投票</strong>。这个庞大的集体非常稳健，单个数字上的微小误差在汇总时大多互相抵消或被稀释得无影无踪。</p>
+<p>此外，模型在训练过程中本身就掺杂了各种随机性与近似误差，从一开始就不曾指望过刀锋般精准的数值。把每个数字舍入成粗颗粒版本，只会添上一点轻微毛刺，整体行为几乎纹丝不动。这就像压缩照片：你可以扔掉海量高频细节、把文件压小好几倍，人眼看上去却几乎一模一样。模型和人眼一样，看重的是全局轮廓，而不是小数点后的最后一位。</p>
+<!-- Section: The Mapping Trick -->
+<h2><span class="hl-blue">映射的巧思</span></h2>
+<p>那么，究竟如何把一大段跨度的数值塞进区区几个比特里？诀窍是一套简洁的映射：先查看这组数字的分布区间，找出最大值和最小值，在这段区间上均匀铺开少量粗粒度刻度，再单独记下一个缩放因子，用来在需要时换算回真实数值。</p>
+<p>这样一来，你不再存储每个完整的高精度数值，而是只存它最接近哪个粗刻度（一个极小的整数），外加整组共享的一个缩放系数。使用时乘回缩放系数，即可还原出近似值。本质上这就是一套压缩方案：用单个数值的精确度，换取整组数据的极致紧凑。</p>
+<!-- Section: The Double Payoff -->
+<h2><span class="hl-yellow">一举两得的回报</span></h2>
+<p>这项改动带来双重红利，正是它如此划算的原因。第一，模型占用的显存大幅减少，同一块 GPU 要么能塞进更大的模型，要么能腾出更多工作内存同时服务更多用户。</p>
+<p>第二，也是往往更关键的一点：从内存里取出的每个数字在物理上都变小了，每生成一个词需要搬运的字节数骤减；既然数据搬运本就是瓶颈，整套系统的运行速度便直接翻上几倍。一次改动，同时攻克容量与速度两道难关——这就是量化在工程实践里无处不在的原因，它是性价比最高的杠杆之一。</p>
+<!-- Section: The Catch -->
+<h2><span class="hl-red">隐患所在：离群值</span></h2>
+<p>天下没有免费的午餐，隐患总是如影随形。“量化会毁掉模型”的担忧大体是错的，但并非全错——真正的危险潜伏在极端值里。</p>
+<p>模型里绝大多数数字都老老实实聚在一小段温和区间内，偏偏夹杂着极少数幅度惊人、分量极重的离群值（Outliers）。问题随之爆发：一旦你把有限的粗刻度拉长去兼容这些罕见的巨值，刻度间距就会被撑得极宽，结果所有挤在一起的正常数值统统被压扁成几乎相同的一两个档位，真正承载语义的细微差别瞬间灰飞烟灭。</p>
+<p>因此，简单粗暴地一刀切压缩，极易被寥寥几个离群值绑架，连带毁掉其余所有参数的精度。量化越激进、保留的比特越少，这种反噬就越猛烈。一旦推过头，模型就会开始退化——先是隐约变笨，接着明显胡言乱语。</p>
+<p>正因如此，工程里的量化从来不是粗放蛮干，而是精雕细琢：对离群值单独隔离处理，不让它撑坏全局量程；按小组分块量化，让单个极端值最多只影响自己所在的一小块邻域，而波及不到整个模型；给少数真正敏感的模块保留更高精度，对其余部分则大胆压缩，把比特花在刀刃上。最终压到哪一档，取决于你能承受多少质量损失——量化是一枚旋钮，而非非黑即白的开关，真功夫在于在回答质量滑坡之前，把旋钮拧到恰到好处的极限。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把全貌收束到一起：模型是一座数字山，运行它的瓶颈在于把这座山一遍遍搬过内存总线，因此让每个数字变小，就能直接换来速度与容量的双丰收。</p>
+<p>量化干的正是这件事——以粗代精地存储每个数值。它之所以成立，是因为神经网络天生抗噪，靠的是数十亿个数值的集体合力，而非单个数字的绝对精确。回报是双份的：显存占用更小、字节搬运更少，模型既装得下，也跑得快。</p>
+<p>付出的代价是一点可控的精度损失，绝大多数时候无伤大雅，唯独离群值和敏感层例外——而成熟的量化方案都会对它们重点设防。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">当真正昂贵的是搬运数据时，<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">最聪明的优化往往不是换一种算法，</strong></span><br/>
+            而是干脆把数据本身变小。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>寄存器的物理约束 - 第 36 章：为什么不用寄存器造出一整颗 GPU？</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="../the-memory-wall/chapter-35.html">← 第 35 章：两道硬天花板：一道让你优化算力，另一道让你优化访存</a>
+<a class="nav-sidebar nav-next" href="chapter-37.html">第 37 章：数据该放在哪里？寄存器与占用率的权衡 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">寄存器的物理约束 — </span>第 36 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">为什么不用寄存器造出一整颗 GPU？</span></h1>
+<span class="annotation">*“大致正确”的艺术*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">剥开所有外壳，大语言模型底层不过是一座庞大无比的数字山——数十亿个通过训练学到的权重，编码着模型掌握的全部知识。通常情况下，每个数字都以相当高的精度存储，各自占去不小的一块内存空间。</p>
+<p class="text-blue"><span class="arrow">↳</span> <strong class="hl-red">量化（Quantization）</strong>就是用更少比特、更粗粒度的紧凑格式来存储每个数字——正是这项关键技术，才让这些庞然大物真正跑得起来。</p>
+<p>它能把模型体积压缩到原来的几分之一，同时让推理速度翻上好几倍；更令人吃惊的是，模型的效果几乎完好无损。搞明白为什么对数字如此“粗放”还能安然无恙，能让你同时看透神经网络的本质与它脚下硬件的脾性。</p>
+<!-- Section: The Bottleneck Target -->
+<h2><span class="hl-yellow">直击靶心：搬运字节</span></h2>
+<p>先从动机说起：为什么要刻意把数字变粗糙？运行大模型的一切问题，兜兜转转总会回到同一个瓶颈——<span class="hl-yellow">数据搬运。</span>每次计算都必须把数十亿个权重从内存里拖出来，纯粹的字节搬运量主导了整条执行路径。</p>
+<p>现在设想每个数字不再占满一个完整的高精度槽位，而只占它的四分之一。瞬间，整个模型的存储体积缩小到四分之一，更重要的是，每次运算需要搬运的字节数也降到了四分之一。既然卡死性能的正是字节搬运，直接砍掉四分之三的数据量就是一场大胜——既大幅提速，又让同一块芯片装得下更大的模型。量化精准打在了所有环节最饥渴的那项稀缺资源上。</p>
+<!-- Section: Why It Works -->
+<h2><span class="hl-green">为什么模型不会因此崩坏</span></h2>
+<p>顺理成章的反驳立刻就来了，而且问得很有道理：这些数字当初存得这么精确，总该有它的理由吧？把它们一刀砍成粗糙近似，难道不会把模型彻底搞砸吗？几十亿个数字全做四舍五入，误差层层叠加，最后输出的岂不是一团乱码？</p>
+<p>事实恰恰相反，其中的机理着实出人意料。神经网络并不是那种一处差之毫厘、结果就谬以千里的精密算式，它是一张<strong class="hl-green">庞大且高度冗余的网络</strong>：最终输出由海量数值共同叠加而成，语义分散在成片权重之中，而绝不押注在某一个孤立数字的精确小数位上。</p>
+<p>因此，当你把每个权重略微舍入时，单点误差微乎其微，而且方向随机，在数十亿项汇总时大多彼此抵消。况且网络在训练阶段本就练就了抗噪声的本领，多出一点舍入噪声根本撼动不了它。这就像一张由数百万像素组成的照片：即使大幅削减每个像素可用的色阶数量，整幅画面依然清晰自然——因为图像存在于整体结构之中，而不取决于某一个像素点分毫不差的色值。</p>
+<!-- Section: How It Works -->
+<h2><span class="hl-pink">如何把一个数字“压扁”</span></h2>
+<p>那具体怎么把一个数字压进更少的比特里？核心思路很简单：你几乎用不到高精度格式所能表达的全部数值范围，同一批权重往往全都挤在一段很窄的区间里。</p>
+<p>所以不必用昂贵的通用格式去存每一个数，而是先找出这批权重实际跨度的上下界，把这段区间均匀切分成有限几个档位，每个权重只需记下离它最近的档位编号即可。区区几个比特就能撑起一批刻度，你只需<span class="hl-pink">把每个真实值对齐到最近的档位上。</span>同时记下一个缩放系数，用来记录档位与真实数值之间的映射关系，计算时乘回去就能近似还原原值。听起来简单粗暴，但对皮实抗噪的神经网络而言，已经足够精准。</p>
+<!-- Section: The Limits and Outliers -->
+<h2><span class="hl-blue">极限与离群值</span></h2>
+<p>接下来这个问题，能区分浮于表面的理解和真正的工程直觉：既然比特越少越省事，为什么不一路砍到极致——干脆每个数字只留 1 比特或 2 比特？</p>
+<p>因为压缩得越狠，有两件事会率先崩盘。第一，档位太少时，相邻刻度之间的跨度会拉得过宽，每个数字的舍入误差大到不再是无害噪声，而是开始实打实地扭曲模型的知识表达。一旦跌破那道底线，近似过于粗糙，模型质量便会断崖式崩塌。</p>
+<p>第二个问题更隐蔽，也才是真正的罪魁祸首：<strong class="hl-blue">离群值（Outliers）。</strong>绝大多数权重都挤在一段窄区间里，但偏偏有极少数数值大得离谱。如果你为了兜住这几个罕见的极端大值，把本就有限的几个刻度拉得很宽，那么所有正常权重就会被挤进零点附近的寥寥一两档里，彼此间的细微差异荡然无存——一个极端值，就毁掉了全局的分辨率。现代量化之所以能真正落地而不至于崩盘，大半功夫都花在妥善驯服这些离群值上：要么将它们单独剥离做特殊处理，要么对模型的不同部分采用不同粒度的量化精度。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>全景一目了然：模型本质上是数十亿个数字，以全精度存储和搬运它们，正是让硬件陷入饥饿的真正瓶颈。量化把每个数字压成更粗糙紧凑的形态，一举砍掉内存占用与字节搬运量，直击性能天花板。</p>
+<p>这套看似鲁莽的做法之所以行得通，是因为神经网络<strong class="hl-pink">把语义分散在海量冗余数值之上</strong>，微小的舍入误差会彼此抵消而非持续累积。真正的工程功力，在于拿捏压缩的火候，并驯服那些足以毁掉全局精度的罕见离群值。</p>
+<p>而藏在背后的那条启示，朴素却极有分量……</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">精度从来不是免费的，而其中很大一部分往往被白白浪费。<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">真正的本事，在于精准拿捏你能承受多粗糙的“大致正确”。</strong></span><br/>
+            把宝贵的比特，只花在真正起作用的地方。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>规模与性能 - 第 32 章：什么时候不该用 GPU——以及归约树（Reduction Tree）</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-31.html">← 第 31 章：为什么矩阵加法能线性扩展，链表却寸步难行</a>
+<a class="nav-sidebar nav-next" href="../the-memory-wall/chapter-33.html">第 33 章：你的 ALU 正在空转：内存才是真正的瓶颈 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">规模与性能 — </span>第 32 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">什么时候不该用 GPU——以及归约树（Reduction Tree）</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">手里有一百万个数，你想求它们的总和。在一台坐拥数千个核心的机器上，这活能跑多快？最直觉的答案其实相当尴尬，而修正它的过程，恰恰会揭开整个并行计算世界中最优雅的模式之一——它隐藏在神经网络计算的每一次求和、每一个均值、每一个最大值和每一次点积背后，能把一项表面上顽固串行的任务，变成眨眼间就能算完的高效并行操作。</p>
+<p class="text-blue"><span class="arrow">↳</span> 诀窍在于：<strong class="hl-blue">别再一个个累加了，改办一场淘汰赛。</strong></p>
+<!-- Section: The Trap -->
+<h2><span class="hl-red">单兵作战的陷阱</span></h2>
+<p>先从最朴素的做法看起，因为它的坑极具启发性。派一个线程写个循环，把每个数依次加到累计总和里，循环一百万次。这当然算得对，可在一块拥有数千核心的芯片上，只有 1 个核心在干活，其余数千个全部闲置空转。<span class="hl-pink">你拉来了一整支大军，却只派了一名士兵上阵。</span>总耗时等于一百万次串行加法。普通 CPU 做起来一样出色，搬出 GPU 毫无收益。</p>
+<!-- Section: The Toll Booth -->
+<h2><span class="hl-pink">单车道收费站</span></h2>
+<p>于是自然的念头来了：把所有线程全放出去！给一百万个线程每人发一个数，让它们同时往同一个共享总和里加。可这正是所有人都会踩中的陷阱——它会瞬间崩盘。</p>
+<p>那个共享总和同一时刻只能由一个线程安全更新，否则两个线程同时读到同一个旧值、各自加上自己的数再写回，其中一次更新就会被直接覆盖。于是硬件只能强制它们轮流访问那同一个地址。一百万个线程排成单列长队，逐个等待更新总和。<strong class="hl-red">你派出了一百万名工人，却只给他们修了一座单车道收费站。</strong>这跟单线程循环一样串行，有时甚至更慢，因为现在还得额外背上百万级排队的同步开销。</p>
+<!-- Section: The Associative Property -->
+<h2><span class="hl-blue">隐藏的自由度</span></h2>
+<p>可见两个极端全军覆没：一个线程包揽全部，太串行；一百万个线程争抢同一个坑位，照样是串行，还外加一场大堵车。</p>
+<p>出路藏在加法一条我们平时习以为常、却很少深思的性质里：<strong class="hl-blue">它不在乎你怎么分组结合</strong>。先把 a 和 b 相加再去加 c，与分别算完 a + b 和 c + d 再合并，结果完全相同。顺序和分组都是自由的。这份自由就是整把钥匙——它意味着你不必把所有数都塞进同一个累加器，完全可以同时把大量彼此独立的数对相加。</p>
+<!-- Section: The Tournament -->
+<h2><span class="hl-green">并行淘汰赛</span></h2>
+<p>现在把它想象成一场淘汰赛。第一轮，把一百万个数两两配对，每一对交由专属线程在同一瞬间相加。五十万次加法并行发生，只花了单次加法的时间，手里剩下五十万个局部和。</p>
+<p>第二轮，把这五十万个数继续两两配对并行相加，剩下二十五万个；第三轮，十二万五千个。每一轮都把剩余数字砍掉一半，而每一轮只占一个并行步骤。一路对半折下去——从一百万到五十万、二十五万——大约只需折上 20 轮，就归约成了唯一的最终答案。</p>
+<p>这就是归约树（Reduction Tree）的魔力：<strong class="hl-green">一百万个数求和，从一百万次串行步骤压缩到了大约 20 次并行步骤。</strong>反复折半逼近 1 的速度惊人得近乎荒谬——这和一场千人单败淘汰赛只需 10 轮就能决出冠军是完全一样的道理。</p>
+<!-- Section: Hardware Mapping -->
+<h2><span class="hl-yellow">硬件上的现实落地</span></h2>
+<p>再看这棵归约树如何映射到真实硬件上，这里还多了一层巧妙设计。你不会把百万规模的淘汰赛塞进同一个巨型赛场，因为芯片不同角落的线程之间无法低成本通信。</p>
+<p>相反，你会<span class="hl-yellow">把一百万个数拆成许多小组</span>，每个小组完全在高速片上暂存器（共享内存）内部办自己的微型淘汰赛——在那里组内线程能飞速协作，把各自那份数据一路归约成 1 个局部和。于是，如果把一百万个数按每组一千个拆分，全芯片并行跑完后，你就得到了 1,000 个局部和，每组交出 1 个。</p>
+<!-- Section: Combining the Rest -->
+<h2><span class="hl-blue">合并幸存者</span></h2>
+<p>紧接着是顺理成章的问题：剩下这 1,000 个局部和怎么合起来？这里有两种选法，恰好展示出这个模式的递归之美。</p>
+<p>你可以让每个小组派出的那 1 个局部和对全局总和做一次安全累加——既然现在只有 1,000 个而不是一百万个，之前灾难性的收费站如今轻如鸿毛，1,000 次快速累加几乎没有争抢。或者更优雅一点：把这 1,000 个局部和再送进同一套淘汰赛跑第二趟，把 1,000 归约为 1——归约自己调用了自己。无论选哪条路，<strong class="hl-blue">百万级的大堵车都已经化作千级的涓涓细流</strong>，算不上任何负担。</p>
+<!-- Section: The Hidden Flaw -->
+<h2><span class="hl-pink">对折的巧技</span></h2>
+<p>还有一个值得掌握的微妙细节，因为最朴素的淘汰赛暗藏缺陷。如果每一轮都把紧挨着的相邻元素两两配对，随着轮次推进，仍然活跃的线程会越散越开。这会让 Warp 执行效率大打折扣——一半线程干活、一半线程闲置——同时还会引发片上高速内存的访问冲突。</p>
+<p>解法是一开始就让相距较远的线程配对，<strong class="hl-pink">每一轮像对折纸条一样把数据对半折拢</strong>，确保依然活跃的线程始终紧紧簇拥在一起。同样的淘汰赛，同样的答案，却能让硬件始终吃饱满载。教科书里的归约和工程上跑得飞快的归约，分水岭就在这里。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>拉远看全景：给一堆数字求和表面上看天生串行，而两种最直觉的写法——单线程循环，或百万线程挤爆同一个累加器——都是不折不扣的串行灾难。</p>
+<p>但正因为加法允许自由重组，你可以把它改造成一场淘汰赛，<span class="hl-green">并行配对、逐轮折半，直到只剩唯一结果</span>，把一百万步压成大约 20 步。落到真实硬件上则分两层推进：各小组先在高速片上内存内完成局部归约，再以极低代价合并寥寥无几的幸存者，并通过对折配对让活跃线程始终聚拢以迎合硬件特性。</p>
+<p>这件事之所以意义远超普通求和，是因为这套“通过并行配对把海量数值归约为单一结果”的模式，正是 GPU 计算<strong class="hl-blue">均值、最大值、点积，以及每个大模型里注意力（Attention）和 Softmax 层归一化分母</strong>的底层引擎。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">看似平平无奇的求和，一旦做对……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">就是这台机器最深邃的杀手锏之一。</strong></span></p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

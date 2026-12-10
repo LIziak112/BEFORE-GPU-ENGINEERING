@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>共享内存与分块（Tiling） - 第 47 章：比较并交换（CAS）：通用的原子操作原语</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-46.html">← 第 46 章：什么是谓词执行（Predication）？为什么 GPU 拒绝跳转分支</a>
+<a class="nav-sidebar nav-next" href="chapter-48.html">第 48 章：寄存器分块（Register Tiling）：块中之块 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">23 / aug / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">共享内存与分块 — </span>第 47 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">比较并交换（CAS）：通用的原子操作原语</span></h1>
+<p style="margin-top: calc(var(--grid-size) * 1.5);">硬件为你内置了寥寥几种原子操作——让成百上千个线程安全更新同一块内存而互不踩踏的工具，比如原子加法。但如果你需要的不是简单的加法，而是某种硬件没有内置的自定义更新逻辑呢？事实证明，所有原子操作的底层都站着同一块基石：只要有这一条原语，你就能拼出你能想象到的任何原子更新。它就是比较并交换（Compare-and-Swap，简称 CAS）。看懂了 CAS，你就看懂了多线程在最底层究竟如何协同——它是几乎所有无锁（Lock-free）代码的根基。</p>
+<h2><span class="hl-yellow">过期数据难题</span></h2>
+<p>先看它究竟在解决什么问题。当大量线程需要以某种非平凡的方式更新同一个共享变量时，经典的并发隐患便会出现：一个线程读出当前值，据此算出新值，再写回内存；可就在它“读”与“写”的间隙，另一个线程可能抢先插进来读走了同一个旧值。结果两个线程都基于过期数据计算，后写入的结果直接覆盖了前一个，导致一次更新丢失。硬件内置的原子加法针对“相加”这一特例解决了该问题，因为它把“读—加—写”封装成了不可分割的单一步骤。但加法只是众多更新方式中的一种——带复杂条件求最大值、仅在通过特定校验时才更新、或者修改紧凑打包的复合数据结构（Packed Structure）时该怎么办？硬件不可能为每一种可能的操作都提供专用原子指令。</p>
+<h2><span class="hl-pink">通用原语</span></h2>
+<p>那么，这项通用的底层工具究竟是什么？比较并交换（CAS）是一条不可分割的原子硬件操作，接收三个输入：目标内存地址、你预期该地址当前存放的值，以及你希望写入的新值。硬件会在不可打断的单一步骤内检查该地址是否仍存放着你的预期值：如果是，便写入新值并返回成功；如果不是（说明在你读取之后已有其他线程修改了它），则什么也不写，直接返回失败，并将该地址当前实际存放的最新值交还给你。这就是整条原语的全部逻辑——“检查它是否仍符合预期，仅在相符时才换入新值”，全程作为单一原子动作执行，任何其他线程都无法从中打断。</p>
+<h2><span class="hl-blue">尝试与重试循环</span></h2>
+<p>最精妙的部分来了：单靠这一条原语，怎么就能搭出任意想要的原子更新？答案是一段循环模式。第一步，读出共享位置的当前值；第二步，基于这个值算出你想写入的新值——你想做多复杂的运算都行，毫无限制，因为这一步完全是在你自己的私有副本上本地计算；第三步，发起一次 CAS，告诉硬件：“只有当这个位置依然存着我当初读到的那个值时，才把我的新值写进去。”如果成功，大功告成，你的更新干净落地；如果失败，说明中途有别的线程改掉了数据，你刚才算的基于过期数据，于是直接拿着 CAS 返回的最新当前值回到循环开头重算再试，直到某一次交换成功为止。</p>
+<p>想清楚为什么这段循环绝对正确：你的 CAS 能够成功，唯一前提就是从你读取到你提交之间，那个内存位置的值从未被任何人动过——也就是说，你的计算严格基于最新鲜的数据，更新完全有效。一旦期间有人插手修改，比较必然失败，你立刻作废这次过期尝试、基于最新值重头再来，绝无可能拿旧数据算出的结果把别人的更新覆盖掉。那一次“比较”就是门卫，死死守住“只有视野未过期才允许提交”的底线。这套“读取—计算—尝试交换—失败重试”的循环，能实现字面意义上的任何原子操作，这正是 CAS 被称为通用原语的原因——其余所有原子操作，本质上都只是这套模式的硬件特化加速版。</p>
+<h2><span class="hl-green">重试的代价</span></h2>
+<p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">下面这个反问直指它的真实成本：既然失败了就要重试，线程岂不是可能在循环里反复自旋，把同一段计算白白重做许多遍？没错，这就是它的实际代价。当大批线程同时争抢同一个内存地址时，每一轮只有一个线程能成功提交，其余所有线程都会比较失败，被迫退回循环开头重新计算再试。在高强度竞争（Contention）下，线程往往要重试许多次才能成功，期间所有的重复计算都是无用功。因此，CAS 循环在竞争轻微时非常高效——线程很少发生冲突，几乎每次都能一次通过；可一旦大量线程集中争抢同一个热点地址，性能就会严重退化，所有线程都在循环自旋重试，每次却只能放行一个。这与所有共享位置更新遵循同一条规律：并发协调只有在线程绝大多数时候并不真正碰撞时才足够廉价。</p>
+<p>正因如此，在拥有成千上万并行线程的 GPU 上，应当尽可能避免把所有线程都汇聚到同一个内存地址上。海量线程争抢单一热点引发的重试风暴，会严重拖垮执行性能。高效的模式是让线程先在各自的私有位置上独立计算、只在最后阶段做归并，或者在适用时优先采用硬件内置的专用原子指令；只把 CAS 循环留给其他原语无法表达的自定义更新，并且尽可能将竞争分散到不同地址而非集中于一点。这件工具通用而强大，但它的开销会随着线程在同一地址上的争用程度同步放大。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>全貌已经清晰：硬件只内置了少数固定的原子操作，而比较并交换（CAS）是支撑所有这些操作的通用基石——一条不可分割的“检查并按条件写入”原语。依托它，你可以用一段循环构建出任意原子更新：先读取当前值，在本地自由计算出新值，再尝试仅在原值未变时换入新值，若期间已被其他线程修改则重新计算并重试。它的正确性源于那道提交守卫：只有当你所依据的数据仍为最新时写入才会生效，绝不会用基于旧数据的计算覆盖其他线程的更新。它的代价则是高竞争下的重试开销——冲突稀疏时开销极低，大量线程争抢同一热点时代价高昂。最深层的洞见在于：多线程之间的一切同步协调，归根结底都建立在这句微小而可靠的原子承诺之上——“只有当它仍是我上次看到的值时，我才改写它”；所有的锁、计数器与共享状态更新，都构筑在这同一条保证之上。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

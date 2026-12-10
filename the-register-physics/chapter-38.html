@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>寄存器的物理约束 - 第 38 章：占用率究竟是什么？它是比值而非绝对数量，100% 并非目标</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-37.html">← 第 37 章：数据该放在哪里？寄存器与占用率的权衡</a>
+<a class="nav-sidebar nav-next" href="chapter-39.html">第 39 章：为什么更高的占用率反而会让性能变差 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">寄存器的物理约束 — </span>第 38 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">占用率究竟是什么？它是比值而非绝对数量，100% 并非目标</span></h1>
+<span class="annotation">*专家委员会*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">构建更大语言模型时，迎面撞上的是一道令人头疼的天花板：参数越多，模型越聪明；可每多加一个参数，运行速度就慢一分、成本就涨一截——因为按常规做法，你输入的每一个词都必须走完每一个参数。智能水平与计算开销就这样被死死绑在同一条船上同步攀升。</p>
+<p class="text-blue"><span class="arrow">↳</span> <strong class="hl-red">混合专家架构（Mixture of Experts，MoE）</strong>正是砸碎这道死锁的架构。</p>
+<p>借助这套架构，模型的总参数规模可以远远突破常规上限，但处理每个词时却只需动用其中极小一部分参数、支付极小一部分算力。这样一来，模型既能坐拥巨型模型的深厚知识容量，又能保持轻量级模型的推理速度。吃透这一机制及其背后尖锐的权衡，就摸清了当今超大规模模型真正的构建之道。</p>
+<!-- Section: Dense vs Specialist -->
+<h2><span class="hl-yellow">稠密模型的高墙</span></h2>
+<p>先看传统设计——所谓“稠密模型（Dense Model）”的症结。在稠密模型里，喂进去的每一个词都要穿过整张网络，沿途触碰每一个参数。你想让模型懂得更多，就只能堆更多参数，于是每个词都得把所有新增参数从头到尾完整计算一遍。</p>
+<p>模型规模翻倍，处理每个词的速度就大致慢一倍、开销翻一倍，无一例外。不管当前这个 Token 需不需要，整座知识库的全部重量都会压在它身上。这就是那堵硬墙：总知识量与单字计算成本被铁链锁死在了一起。</p>
+<h2><span class="hl-pink">挣脱锁链：术业专攻的专家</span></h2>
+<p>打破锁链的洞察其实直截了当：每个词真的需要动用整个模型吗？当模型正在处理一个关于烹饪的词时，它真的需要专攻法律条文、诗歌韵律或 Python 代码的那些参数全都同时开工吗？显然不必。对任何一个具体的词来说，模型庞大知识库里的绝大部分都毫不相干。</p>
+<p>那如果不再建一张每个词都必须完整穿过一遍的庞大单一网络，而是拆成许多小巧的专科网络，让每个词只去拜访与自己相关的寥寥几位专家呢？</p>
+<p>这正是混合专家架构的做法。你把一整块庞大的稠密模块替换成一大群较小的模块，叫作<strong class="hl-pink">专家（Experts）</strong>，再配上一位小巧的交通调度员——<strong class="hl-blue">路由器（Router）</strong>。每当一个词到达，路由器快速扫一眼，只挑出极少数专家（往往就一两个）来接手处理。</p>
+<p>这个词只经过被选中的那几位专家，其余绝大多数专家对这个词按兵不动，不花分毫算力。于是你可以拥有一个包含几十位专家、总参数量极为庞大的模型，但每个词实际激活的只是其中一小片。模型的总知识储量惊人，单字计算量却保持轻盈——因为对任意一个词而言，模型的大半部分都被直接跳过了。</p>
+<!-- Section: Why it Works -->
+<h2><span class="hl-green">医院的比喻</span></h2>
+<p>这套设计在现实中真的跑得极好，原因就在于分工专业化。训练过程中，根本不用人为硬性指派，各个专家就会自然分化出各自擅长的领地：这位偏向一类语言模式，那位钻研另一类特征，而路由器则学会了把每个词精准派发给最拿手的专家。</p>
+<p>这就像一座大型医院：你不会把每位病人都送去把全院医生看个遍，而是由分诊台把病人精准分流给对应的专科医生——病人看皮肤科时，心内科医生完全可以歇着。整座医院集体掌握着海量医学知识，但任何一位病人只消耗其中极小一截。MoE 模型如出一辙：庞大的集体知识库、轻量的单字算力消耗，中间靠路由器把每个 Token（词元）送到它该去的地方。</p>
+<!-- Section: The Catch -->
+<h2><span class="hl-red">代价所在：省了算力，吃垮显存</span></h2>
+<p>现在摊开代价——这也是大多数人容易看漏的一环，因为它直指硬件最深层的真相。混合专家听起来像是全方位的免费午餐，其实不然：它省下的是算力，不是内存。</p>
+<p>道理很简单：尽管每个词只动用一两位专家，但你无法提前预知下一个词会点到谁的名——所有专家都有可能被叫到。因此，全部专家、整座庞大的参数山，<strong class="hl-red">必须每时每刻都常驻在 GPU 显存里</strong>随时待命。你不可能只加载当前活跃的那几个，因为下一个词随时可能被路由到别处。于是，尽管每次只拿少数专家参与计算，MoE 模型依然需要极其庞大的显存来安放全部专家。</p>
+<p>这一刀正好戳在运行大模型最痛的软肋上。别忘了，文本生成本就不是卡在算力，而是卡在内存——既卡容量，也卡带宽。混合专家砍掉的是算力（原本就不是头号瓶颈），却让内存压力雪上加霜，因为你现在必须囤下这一整套庞大的专家军团。</p>
+<p>所以它并没有降低装下模型的硬件门槛，反而让显存门槛变得更苛刻。它真正买到的是：在你愿意投入的显存容量下，换来远超同速稠密模型的知识储备与能力上限。你是在投入充裕的显存容量，去换取宝贵的算力节省与高推理速度——这是一笔实打实的交易，绝非白捡的便宜。</p>
+<!-- Section: Thorns -->
+<h2><span class="hl-blue">负载均衡的走钢丝</span></h2>
+<p>还有两根刺也得心里有数。其一，路由器很容易偷懒，把大批词全都一股脑塞给那几个热门专家，冷落其余专家——这既浪费了模型容量，又会在热门专家处造成严重拥堵，因此训练时必须主动施加约束，强行把负载摊匀。</p>
+<p>其二，当模型跨多张 GPU 部署、不同专家驻扎在不同卡上时，一个词若被路由到另一张 GPU 上的专家，它的数据就得跨互联网络跑个来回；一旦大批 Token 同时涌向远端专家，整条互联总线瞬间就会被流量淹没。于是，“只激活相关专家”这个优雅的构想，落地时便成了围绕负载均衡与通信调度的硬核工程战。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>纵观全局：稠密模型把知识量与计算成本死锁在一起，每个词都要为全部参数买单，模型一变大，速度就等比例变慢。混合专家架构把模型拆分成众多专科专家，并将每个词仅路由给其中寥寥几位，从而在坐拥海量知识的同时，让每个词只付出一小截算力。</p>
+<p>它之所以奏效，是因为知识天然会专业分化，对任意单个词而言，绝大多数参数都派不上用场。但它的代价也戳破了真正稀缺的资源是什么：它省下了算力，却索要更庞大的内存——因为哪怕每次只用上几位，所有专家都必须常驻显存随时待命。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">这正是整套硬件体系反复敲打我们的铁律：<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">算力，从来是最容易省下来的东西。</strong></span><br/>
+            内存——无论是容量还是带宽——才是万物终将撞上的那堵高墙。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

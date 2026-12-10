@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GEMM 与综合融会 - 第 50 章：流量方程：吞吐量、延迟与并发</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-49.html">← 第 49 章：波次量化效应（Wave Quantization）：最后一波的隐性代价</a>
+<a class="nav-sidebar nav-next" href="chapter-51.html">第 51 章：第二根杠杆：在单个线程内部隐藏延迟 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">26 / aug / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span class="active">s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">GEMM 与综合融会 — </span>第 50 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">流量方程：吞吐量、延迟与并发</span></h1>
+<span class="annotation">*生产力的底层算术*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">有一条极其简短的方程，几乎一口气解释了关于 GPU 架构的一切：为什么芯片要这样设计、为什么单核更慢的芯片反而产出更高、以及为什么批处理（Batching）能提速。它根本不是 GPU 专属公式，而是脱胎于排队论（利特尔法则，Little's Law），放在超市收银台和放在处理器上同样严丝合缝。一旦看懂它，“吞吐量 vs. 延迟”就不再是口号，而是你可以拿来精确推演的硬算术。</p>
+<p class="text-blue"><span class="arrow">↳</span> 这条方程写出来只有一句话：<strong class="hl-blue">吞吐量 = 并发度 ÷ 延迟。</strong></p>
+<!-- Section: Unpacking the Three Words -->
+<h2><span class="hl-yellow">拆解三个核心词</span></h2>
+<p>先把这三个极易混淆的词彻底拆开。延迟（Latency）是单个事件从头到尾耗时多久——比如跑完一个任务、完成一次访存、处理一条请求。吞吐量（Throughput）是单位时间内总共完成多少件事，即系统另一端倾泻而出的总产出速率。并发度（Concurrency）则是同一瞬间正处在执行途中（In-Flight）、同时被推进的任务总数。流量方程把三者死死锁在一起：你干活的总产出速率，等于同时在跑的任务数量，除以每个任务各自的耗时。</p>
+<!-- Section: Fast vs. Productive -->
+<h2><span class="hl-pink">“跑得快” vs. “产出高”</span></h2>
+<p>这条方程之所以是一切架构权衡的总钥匙，在于它把人们常混为一谈的两个概念彻底劈开：“快”和“高产”。延迟衡量的是干完一件事有多快；吞吐量衡量的是整体产出有多高。方程清楚地表明两者并非一回事，因为吞吐量手里还握着第二根杠杆——并发度，它与单个任务本身跑得快不快毫无关系。<span class="hl-pink">想要拉高总产出，你有两条截然不同的路：要么把每件事做快（压低延迟），要么让更多事同时在途推进（拉高并发度）。</span>两条路线，通往同一个增产终点。</p>
+<!-- Section: The GPU Bet -->
+<h2><span class="hl-red">GPU 的豪赌</span></h2>
+<p>现在看它如何瞬间讲透 GPU 的设计逻辑。单独拎出一个任务来看：它在 GPU 上跑得其实比在 CPU 上更慢、延迟更高，因为单个 GPU 核心比 CPU 核心结构更简单、单任务执行也更慢。因此，如果吞吐量只取决于延迟，GPU 必败无疑。但 GPU 把另一根杠杆推到了极致——它让海量任务同时并发在途，成千上万个任务并行推进。代入方程一看：吞吐量 = 极其庞大的并发度 ÷ 略高的延迟。<strong class="hl-red">巨大的分子彻底压过了略逊一筹的分母</strong>，使 GPU 的总产出远远超过 CPU，尽管其中每一个单独任务完成得都更慢。GPU 赢的不是单任务的速度，而是同一时刻在途的庞大并发量。</p>
+<!-- Section: Hiding Memory Latency -->
+<h2><span class="hl-blue">用并发隐藏内存延迟</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">顺着往下追问，就能触及这颗硬件最深层的设计逻辑：既然吞吐量等于并发度除以延迟，而 GPU 的内存访问延迟又确实很高，它究竟靠什么维持高产出？</p>
+<p>如果并发度固定不变，吞吐量确实会崩溃。但 GPU 的核心设计正是把并发度大幅推高，用来匹配并对冲延迟。透过流量方程来看，这正是延迟隐藏（Latency Hiding）的数学本质：当某个任务因等待慢速内存而停顿时，漫长的延迟本该拖垮吞吐量，但 GPU 同时维持着成千上万个其他任务在途运行，使分子上的并发度随分母上的延迟同步抬升，两者相互抵消。芯片维持高产出靠的不是把内存变快，而是保持足够多的在途工作量，把高延迟“除掉”。这条方程也直接给出了精确的并发门槛：在途工作量必须足以覆盖延迟；一旦低于这一门槛，分母就会占据上风，吞吐量随即骤降。此前所有关于“喂饱芯片”的直觉，底层的数学骨架全在于此。</p>
+<!-- Section: The Arithmetic of Batching -->
+<h2><span class="hl-green">批处理（Batching）的算术本质</span></h2>
+<p>它同样能用一句话讲清批处理（Batching）。为什么把许多请求打包成一批就能提高吞吐量？因为批处理的本质就是主动提高并发度——收集更多彼此独立的任务并让它们同时在途执行，直接推高方程的分子。方程把其中最微妙的一点揭示得一清二楚：<strong class="hl-green">批处理提高吞吐量，完全不需要让任何单个请求变快。</strong>事实上，每个请求为了等待凑批反而可能略微变慢，使单次延迟小幅上升；但并发度大幅跃升，因此总吞吐量依然显著攀升。你用单个请求的微小延迟代价，换取了系统总产出的大幅增长——方程清楚地表明了为什么这笔权衡通常非常划算。</p>
+<!-- Section: The Saturation Ceiling -->
+<h2><span class="hl-yellow">饱和天花板</span></h2>
+<p>同样重要的是，这条方程也指明了它停止生效的边界。你不可能无限制地提高并发度。到达某个临界点后，系统会触及物理天花板：内存总线已经完全饱和，或者所有计算单元均已满载，硬件内部再也没有空间容纳更多真正同时在途的任务。越过这一饱和点后，继续注入更多请求并不会提高有效并发度，只会让请求在队列中排队等待——结果是延迟不断攀升，吞吐量却停滞不前。因此，流量方程划分出两个截然不同的工作区间：饱和之前，提高并发度能以极小代价换来吞吐量增长；饱和之后，继续堆高并发只会徒增排队延迟，换不来任何吞吐收益。摸清特定负载的饱和分界线在哪里，正是运行和调优这类系统的核心实战功底。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>吞吐量 = 并发度 ÷ 延迟：这是一条放之所有排队处理系统皆准的铁律，每一颗处理器概莫能外。</p>
+<p>它把“高产”和“单次极速”彻底分开，指明增产的两条路径：要么压低单次延迟，要么拉高并发度。<span class="hl-green">GPU 把全部筹码都押在了并发度上</span>，甘愿接受偏高的单任务延迟，换取成千上万个任务同时在途。批处理就是主动推高并发度，在触及硬件饱和红线之前，以极小的延迟代价换取吞吐量飙升。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">“跑得快”和“产出高”是两套不同目标、两本不同算术账……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">GPU 的制胜之道，是把并发度一路推到硬件承受的极限。</strong></span></p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

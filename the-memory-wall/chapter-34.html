@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>内存墙 - 第 34 章：什么是算术强度？GPU 性能优化的硬通货</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-33.html">← 第 33 章：你的 ALU 正在空转：内存才是真正的瓶颈</a>
+<a class="nav-sidebar nav-next" href="chapter-35.html">第 35 章：两道硬天花板：一道让你优化算力，另一道让你优化访存 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">内存墙 — </span>第 34 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">什么是算术强度？GPU 性能优化的硬通货</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">注意力机制（Attention）是每一个大语言模型的心脏，可多年来大家计算它的方式，都在悄无声息地浪费掉几乎整块 GPU 的算力。破局者 <strong class="hl-red">FlashAttention</strong> 让模型的训练和推理速度直接提速数倍，而且没有改动任何数学公式，也未做丝毫近似。</p>
+<p class="text-blue"><span class="arrow">↳</span> 它算出的结果与原来分毫不差。全部加速只源于一个朴素的念头：<strong class="hl-blue">永远别去构建一个用完就扔的庞然大物。</strong>看懂它的原理，你就掌握了 GPU 性能优化最关键的一课——真正烧掉时间的不是做算术，而是搬数据。</p>
+<!-- Section: The Conceptual Goal -->
+<h2><span class="hl-yellow">概念目标</span></h2>
+<p>先看注意力机制到底要干什么。序列里的每一个词都要去审视其他所有词，决定该给对方分配多少注意力。因此，给定一段长度的序列，你需要算出任意两个词之间的相关性分数。</p>
+<p>这就得到了一张巨大的正方形分数矩阵——每个词对阵其他所有词。接着，你<span class="hl-yellow">把这些分数平滑归一化成总和为 1 的权重</span>，再用权重加权算出每个词的输出。概念上非常直白：一张两两打分的网格，做归一化，再加权汇总。</p>
+<!-- Section: The Naive Trap -->
+<h2><span class="hl-pink">朴素实现的陷阱</span></h2>
+<p>朴素做法的陷阱就藏在这儿：这张正方形分数矩阵大得惊人。面对长序列，词对数量按序列长度的平方暴涨——序列长度翻倍，矩阵面积直接翻四倍。</p>
+<p>老办法会老老实实把整张大矩阵造出来，全部写回 GPU 主显存；接着再整张读回来做归一化，再写回主显存；最后再整张读回来做加权输出。这张矩阵实在太大，核心旁边那点小而快的片上内存根本装不下，只能塞进<strong class="hl-pink">大而慢的全局内存</strong>，算法就这么把这头庞然大物来回搬运了好几趟。</p>
+<!-- Section: The Memory Catastrophe -->
+<h2><span class="hl-red">访存灾难</span></h2>
+<p>结合 GPU 的真实工作方式，你立刻就能看出这为何是一场灾难：核心做算术快如闪电，真正拖慢全局的，是从主显存里读取数据。</p>
+<p>因此，一个把巨型矩阵反反复复写进读出的算法，几乎所有时间都耗在了<span class="hl-red">等待内存流量上，核心只能干坐着空转。</span>真正用于打分和归一化的计算量微不足道，开销全砸在了把那张巨型矩阵一遍遍从慢速内存里搬进搬出。整个算子彻底沦为访存受限，死死卡在数据搬运上，昂贵的算术单元绝大多数时间都在袖手旁观。</p>
+<!-- Section: The Obstacle -->
+<h2><span class="hl-blue">提速路上的拦路虎</span></h2>
+<p>于是很自然会冒出一个念头：既然问题出在那张巨型矩阵上，我们干脆不存它行不行？直接在核心旁的快速内存里切成小块算，算完一块立刻用掉，压根不往慢速内存里写？</p>
+<p>思路完全正确，但拦路虎卡在了归一化那一步。把分数归一化成总和为 1 的权重，按常规必须同时看到整行所有分数——因为要让它们加起来等于 1，你得除以整行总和，而在看完这一行每一个分数之前，你根本不知道总和是多少。乍看之下，你被迫先算完并存下整行乃至整张矩阵，才能动手做归一化。<strong class="hl-blue">正是这个依赖，把所有人死死拴在了构建完整矩阵的老路上。</strong></p>
+<!-- Section: The Flash Trick -->
+<h2><span class="hl-green">滚动汇总的巧招</span></h2>
+<p>FlashAttention 用一招“滚动汇总”（在线 Softmax）斩断了这条枷锁。它不再干等整行算完，而是把一行拆成能装进片上快速内存的小块逐块处理，一边算一边维护一份滚动账本——记下当前的部分输出，外加几个关于截至目前总和的轻量统计量。</p>
+<p>每当下一小块到来，算法就根据新信息对已有结果做一次精准修正，<span class="hl-green">按比例重新缩放此前的累积值，让整体始终保持一致</span>，效果就跟一开始就看全了新分数一模一样。一块接一块地折叠并入、动态校准，等最后一块算完时，滚动结果与整行一次性算出的结果完全精确等价——不是近似，而是分毫不差。归一化以增量方式完成了，整行分数压根没必要同时存在。</p>
+<!-- Section: The New Shape -->
+<h2><span class="hl-yellow">从未存在过的矩阵</span></h2>
+<p>打通这一关后，整个算子的性质彻底反转。你只需把一小块词向量搬进快速片上内存，就地算出分数，用滚动修正技巧并入结果，然后当场丢弃，接着处理下一块，如此往复。</p>
+<p>那张巨型分数矩阵从未被写进慢速内存，甚至从未在任何地方完整拼装过。它只以<strong class="hl-yellow">片上快速内存里转瞬即逝的微小碎片形式存在，随算随用、用完即弃。</strong>原本巨型矩阵在慢速内存里的好几趟来回搬运，瞬间塌缩为几乎只需扫一遍原始输入。内存流量断崖式下跌，而既然流量曾是唯一瓶颈，整体速度自然暴涨数倍。</p>
+<!-- Section: Recompute vs Fetch -->
+<h2><span class="hl-pink">重算 vs. 访存</span></h2>
+<p>接下来这个反问，会逼出更深一层的底层原则：既然不把矩阵存下来，后续需要时（比如训练的反向传播阶段）就得把其中一部分重新算一遍，而老办法只需直接读回存好的矩阵即可。也就是说，FlashAttention 故意多做了算术，宁可重算打分也不肯写回显存保存。多干活怎么反而跑得更快？</p>
+<p>因为在现代 GPU 上，<strong class="hl-pink">算术几乎免费，数据搬运却代价高昂。</strong>在快速内存里重算一小块分数，不过消耗屈指可数的廉价运算；而从慢速内存里把它重新读回来，却要付出漫长而昂贵的访存之旅，把核心生生卡死。所以拿一点额外的快速算术去换掉一次笨重的慢速内存读取，是一笔稳赚不赔的买卖——尽管听起来完全反直觉。这正是现代 GPU 性能优化最核心的反直觉真相：把一个值重新算一遍，往往比先存起来再取回来更快。<strong class="hl-red">廉价算力战胜昂贵访存。</strong>FlashAttention 不过是把这条铁律推到了极致。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>回看全貌：朴素注意力机制老实地构建出一张两两配对的巨型矩阵，在慢速内存里来回搬运好几趟，把极速核心活活饿着，让整个算子沦为访存受限。</p>
+<p>FlashAttention 拒绝构建这张矩阵，而是把数据切块流式送入片上快速内存，靠增量归一化技巧把每一块折叠进滚动结果，让完整矩阵从未落地。它甚至宁可重算也不肯存储中间结果，因为<strong class="hl-pink">多做一点廉价算术，远比为慢速访存买单更快。</strong></p>
+<p>结果是完全一致的精确答案，速度却提升数倍——纯粹靠少搬数据换来。而这背后藏着一条比单个算法更长久的铁律……</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">在 GPU 上跑得快的秘诀，几乎从来不是少做计算。<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">而是少碰慢速内存……</strong></span><br/>
+            ……哪怕为了做到这一点，你得多算上不少。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

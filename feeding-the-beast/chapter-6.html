@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喂饱算力巨兽 - 第 6 章：GPU 的内存层次结构</title>
+<!-- Handwriting and casual fonts -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-5.html">← 第 5 章：算力受限 vs. 访存受限</a>
+<a class="nav-sidebar nav-next" href="../inside-the-silicon/chapter-7.html">第 7 章：Warp 究竟解决了什么问题？ →</a>
+<!-- Notebook Header (Date and Days) -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">20 / jun / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span class="active">s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">喂饱算力巨兽 — </span>第 6 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">GPU 的内存层次结构</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Introduction -->
+<p>GPU 核心的运算速度几乎冠绝人类造过的一切机器，但它只能处理物理位置紧挨着自己的数据。数据离核心越远，核心干等的时间就越长。为此，芯片用一座<strong class="hl-green">内存阶梯</strong>来破局：顶端最快但容量最小，底端最慢但容量最大。吃透这座阶梯，你就明白了<strong class="hl-yellow">为什么有的代码快如闪电，有的代码却慢如蜗牛</strong>。</p>
+<p class="text-blue"><span class="arrow">↳</span> 把它想象成银行柜台的出纳员：<strong class="hl-blue">出纳员的双手与大脑就是核心</strong>，<strong class="hl-pink">钞票就是数据</strong>。钞票放在哪儿、出纳员要走多远才能拿到，这就是全部的故事。</p>
+<!-- Hand-drawn Staircase Diagram -->
+<div style="margin: calc(var(--grid-size) * 1.5) 0; position: relative; width: 100%;">
+<svg viewBox="0 0 600 300" width="100%" height="auto" style="display: block; font-family: 'Patrick Hand', cursive; overflow: visible;">
+            <defs>
+              <!-- Wobbly hand-drawn filter with userSpaceOnUse to prevent straight-line clipping -->
+              <filter id="handdrawn" filterUnits="userSpaceOnUse" x="0" y="0" width="600" height="300">
+                <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+              </filter>
+            </defs>
+            
+            <!-- Shaded Highlight under the staircase steps for a sketched notebook feel -->
+            <!-- Step 1 (Registers) Highlight -->
+            <polygon points="120,60 200,60 200,110 120,110" fill="var(--hl-yellow)" opacity="0.35" filter="url(#handdrawn)" />
+            <!-- Step 2 (L1 / Shared) Highlight -->
+            <polygon points="200,110 280,110 280,160 200,160" fill="var(--hl-blue)" opacity="0.35" filter="url(#handdrawn)" />
+            <!-- Step 3 (L2 Cache) Highlight -->
+            <polygon points="280,160 360,160 360,210 280,210" fill="var(--hl-green)" opacity="0.35" filter="url(#handdrawn)" />
+            <!-- Step 4 (Global VRAM) Highlight -->
+            <polygon points="360,210 460,210 460,260 360,260" fill="var(--hl-pink)" opacity="0.35" filter="url(#handdrawn)" />
+
+            <!-- The Staircase Line (Double Sketched Path) -->
+            <!-- Layer 1 -->
+            <path d="M 120,60 L 200,60 L 200,110 L 280,110 L 280,160 L 360,160 L 360,210 L 460,210" fill="none" stroke="var(--ink-navy)" stroke-width="2.5" stroke-linecap="round" filter="url(#handdrawn)" />
+            <!-- Layer 2 (Slightly offset to look sketched) -->
+            <path d="M 121,59 L 199,59 L 199,109 L 279,109 L 279,159 L 359,159 L 359,209 L 459,209" fill="none" stroke="var(--ink-blue)" stroke-width="1.2" opacity="0.6" stroke-linecap="round" filter="url(#handdrawn)" />
+
+            <!-- Staircase Step Labels -->
+            <!-- Step 1: Registers -->
+            <text x="160" y="45" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">寄存器</text>
+            <text x="160" y="56" fill="var(--ink-blue)" font-size="10" font-weight="bold" text-anchor="middle">（字节）</text>
+
+            <!-- Step 2: L1 & Shared Memory -->
+            <text x="240" y="95" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">L1 / 共享</text>
+            <text x="240" y="106" fill="var(--ink-blue)" font-size="10" font-weight="bold" text-anchor="middle">（KB 级）</text>
+
+            <!-- Step 3: L2 Cache -->
+            <text x="320" y="145" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">L2 缓存</text>
+            <text x="320" y="156" fill="var(--ink-blue)" font-size="10" font-weight="bold" text-anchor="middle">（MB 级）</text>
+
+            <!-- Step 4: Global VRAM -->
+            <text x="410" y="195" fill="var(--ink-navy)" font-size="14" font-weight="bold" text-anchor="middle">全局 VRAM</text>
+            <text x="410" y="206" fill="var(--ink-blue)" font-size="10" font-weight="bold" text-anchor="middle">（GB 级）</text>
+
+            <!-- Left Arrow: Speed (Time to reach) -->
+            <path d="M 75,230 L 75,55" fill="none" stroke="var(--ink-red)" stroke-width="1.5" filter="url(#handdrawn)" />
+            <!-- Custom Arrowhead pointing up -->
+            <path d="M 71,63 L 75,50 L 79,63 Z" fill="var(--ink-red)" filter="url(#handdrawn)" />
+            <text x="-140" y="60" transform="rotate(-90)" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">速度（更快）</text>
+
+            <!-- Right Arrow: Capacity (Size) -->
+            <path d="M 505,40 L 505,215" fill="none" stroke="var(--ink-red)" stroke-width="1.5" filter="url(#handdrawn)" />
+            <!-- Custom Arrowhead pointing down -->
+            <path d="M 501,207 L 505,220 L 509,207 Z" fill="var(--ink-red)" filter="url(#handdrawn)" />
+            <text x="-130" y="525" transform="rotate(-90)" fill="var(--ink-red)" font-size="13" font-weight="bold" text-anchor="middle">容量（更大）</text>
+
+            <!-- Cashier Metaphor Annotations with Sketch Arrows -->
+            <!-- Top: Cash in Hand -->
+            <text x="260" y="32" fill="var(--ink-navy)" font-size="12" font-style="italic">“出纳手里的现金”</text>
+            <path d="M 255,28 Q 215,28 190,40" fill="none" stroke="var(--ink-red)" stroke-width="1" opacity="0.7" filter="url(#handdrawn)" />
+            <path d="M 194,36 L 186,42 L 196,44 Z" fill="var(--ink-red)" opacity="0.7" filter="url(#handdrawn)" />
+
+            <!-- Bottom: Main Vault -->
+            <text x="260" y="250" fill="var(--ink-navy)" font-size="12" font-style="italic">“银行的地下金库”</text>
+            <path d="M 380,246 Q 415,246 430,225" fill="none" stroke="var(--ink-red)" stroke-width="1" opacity="0.7" filter="url(#handdrawn)" />
+            <path d="M 424,228 L 434,220 L 432,230 Z" fill="var(--ink-red)" opacity="0.7" filter="url(#handdrawn)" />
+          </svg>
+<span class="annotation" style="margin-top: 8px; display: block; font-size: 13px;">*顶端 = 寄存器（字节级），底端 = 全局 VRAM（GB 级）*</span>
+</div>
+<!-- Section 1 -->
+<h2><span class="hl-yellow">寄存器：握在手里的现金</span></h2>
+<p>站在阶梯最顶端的是<strong class="hl-yellow">寄存器</strong>。它就好比此刻正攥在出纳员手心里的钞票——这一秒就能直接点给顾客。它是整块芯片上<span class="hl-blue">速度最快的存储</span>，但容量极小，一次只能装下寥寥几个数值。</p>
+<p>当你在代码里写下一个普通变量（比如令 <code>x = 5</code>），这个值就<span class="hl-yellow">住在寄存器里</span>。它触手可及、瞬时读取，可空间实在捉襟见肘。</p>
+<!-- Section 2 -->
+<h2><span class="hl-blue">L1 缓存：柜台抽屉</span></h2>
+<p>紧接着往下走一级，就是 <strong class="hl-blue">L1 缓存</strong>（L 代表层级 Level）。它就像出纳员柜台正下方的私人抽屉，里面放着随时要伸手拿的常用现金。它的容量不大，按 KB 计算，但速度快到惊人，直接建在核心内部。</p>
+<p>核心反复读写的数据会被留在这里，省得每次都要起身去远处取。就像你每分钟都要用到的随身小物，直接揣在衬衫口袋里——这就是 L1。</p>
+<!-- Section 3 -->
+<h2><span class="hl-pink">共享内存：柜台公用托盘</span></h2>
+<p>与 L1 并肩而立的还有<strong class="hl-pink">共享内存</strong>，它离核心同样近，却扮演着不同的角色。它像<span class="hl-yellow">柜台上的一个小公用托盘</span>，这位出纳员和邻座的几位出纳员伸手都能取放。相邻的核心就是靠它就近高速交换数据，用不着跑远路。</p>
+<p>在做矩阵乘法这类重度运算时，数百个协同工作的核心全靠这个共享托盘快速递送中间结果。少了它，整个计算立刻慢成龟爬。</p>
+<!-- Section 4 -->
+<h2><span class="hl-green">L2 缓存：经理室保险柜</span></h2>
+<p>再往下迈一级，就是 <strong class="hl-green">L2 缓存</strong>。它大得多，容量以 MB 计，但位于单个核心之外，由整块芯片上的<span class="hl-blue">所有核心共享</span>。</p>
+<p>因为大家都要往这同一个地方跑，取用速度自然比自己的抽屉慢一些。好比口袋里塞不下的大件物品，放进伸手勉强够得着的办公桌抽屉里；放在银行里，它就像经理隔间里的那口大保险柜，谁自己抽屉里的现金见底了，就走过去补一趟。</p>
+<!-- Section 5 -->
+<h2><span class="hl-blue">全局内存：地下金库</span></h2>
+<p>阶梯最底端是<strong class="hl-blue">全局内存</strong>，也就是显存（VRAM）。它是<span class="hl-pink">银行的地下主金库</span>，装得下所有家当。它容量惊人，整个数据集都存放在这儿，但跑一趟实在太慢。</p>
+<p>出纳员得起身、下楼、过安检再排队等候。这段漫长的地下金库之行，正是<strong class="hl-yellow">从底层物理长出来的内存墙</strong>。所有数据都在这儿，但每次从这里拉数据，核心都要熬过最漫长的等待。</p>
+<div style="margin-bottom: var(--grid-size); text-align: center;">
+<p class="hl-yellow" style="font-family: 'Space Mono', monospace; font-size: 15px; display: inline-block; padding: 0 10px; margin-top: 0; margin-bottom: 0; line-height: var(--grid-size); height: var(--grid-size); border-radius: 4px; letter-spacing: normal;">寄存器（字节级） → L1 与共享内存（KB 级） → L2（MB 级） → 全局 VRAM（GB 级）</p>
+</div>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>现在你明白高性能代码究竟长什么样了：<span class="hl-pink">笨出纳每接待一位顾客就跑一趟地下金库</span>，结果柜台前排起长龙；<span class="hl-green">聪明的出纳只下楼跑一趟，把现金塞满抽屉</span>和柜台托盘，之后抬手之间就能秒速服务所有顾客。</p>
+<p>写快代码的精髓正是如此：<strong class="hl-yellow">把需要反复访问的热数据留在离核心最近的地方</strong>（寄存器和缓存里），尽可能少往全局内存跑腿。</p>
+<p>这绝非纸上谈兵，<span class="hl-blue">真实世界的性能正是从这里抠出来的</span>：</p>
+<ul>
+<li>向 AI 模型提问时，全套模型权重因为体积太庞大，只能待在全局内存里；但你最近几轮对话的上下文会被循环放进高速缓存里加速处理。</li>
+<li>在现代游戏中，庞大的贴图资产停放在全局内存里，像素光照数据留在缓存里，而运动物体的精确角度则直接在寄存器里就地算出。</li>
+<li>在视频剪辑中，当前片段的素材会被提前搬进缓存，这样拖动时间轴和调色才能丝滑流畅，而不必每次都去撞缓慢的金库而卡顿。</li>
+</ul>
+<p>而程序员可以主动操控这一切。在 CUDA 中，把变量标记为 <code>__shared__</code>，就是在明确指示芯片把数据放进高速共享托盘，让相邻核心一起猛算；而普通局部变量则会直接落进寄存器。</p>
+<p>编写高性能 GPU 代码的全部手艺，归根结底就凝结成一种执念：<strong class="hl-green">在计算开始前，把会被反复复用的数据从缓慢的金库里拽出来</strong>，牢牢钉在核心触手可及的地方。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">拖后腿的从来不是核心……<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">而是通往数据的距离</strong>。排布好你的数据，让工人尽量少跑腿。</span></p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

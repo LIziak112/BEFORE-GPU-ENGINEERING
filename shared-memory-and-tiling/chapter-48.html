@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>共享内存与分块（Tiling） - 第 48 章：寄存器分块（Register Tiling）：块中之块</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-47.html">← 第 47 章：比较并交换（CAS）：通用的原子操作原语</a>
+<a class="nav-sidebar nav-next" href="../gemm-and-the-synthesis/chapter-49.html">第 49 章：波次量化效应（Wave Quantization）：最后一波的隐性代价 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">24 / aug / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span class="active">s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">共享内存与分块 — </span>第 48 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">寄存器分块（Register Tiling）：块中之块</span></h1>
+<p style="margin-top: calc(var(--grid-size) * 1.5);">在“把数据暂存到高速共享内存”这一常规优化之上，还有一项技术能让本已很快的矩阵乘法再提速数倍，而它的核心思路简单得出人意料：在第一层分块（Tiling）内部，再做第二次分块。这项技术之所以能叠加出大幅加速、而非微小的边际改进，源于一条值得深植于心的算术规律——两级数据复用不是相加，而是相乘。看透这一点，你就真正理解了顶尖高性能 Kernel 是如何逼近硬件极限速度的。</p>
+<h2><span class="hl-yellow">第一级数据复用</span></h2>
+<p>先从大家熟悉的第一级复用说起。矩阵乘法要求每个线程反复读取相同的行和列；朴素写法会一次次从遥远而缓慢的全局内存重复拉取同一份数据，使运算淹没在冗余访存流量之中。解法是让一组线程协作，将矩阵的一小块一次性加载进片上高速共享内存，随后所有线程直接从共享内存读取，不再回访慢速全局内存。从远端主存搬运一次的数据，得以被整组线程共同复用。这就是你已经熟知的第一级分块复用，它让运算摆脱了受困于慢速全局内存流量的饥饿状态。</p>
+<p>但水面之下，藏着第二道更隐蔽的瓶颈——正是它催生了第二层分块。就算数据已经稳稳躺进高速共享内存，每个线程每做一次乘法，依然得伸手去共享内存里取一次操作数。共享内存虽然快，却绝不是零开销；如果每一步算术运算都要跑一趟共享内存，这些源源不断的片上读取很快就会成为新的瓶颈。线程不再卡死在遥远的全局内存上，却转而受限于对片上共享内存的高频读取。你把墙往前挪了一截，但前面依然横着一堵墙。</p>
+<h2><span class="hl-pink">解锁第二级复用</span></h2>
+<p class="handwritten-highlight text-blue" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">于是，开启第二级复用的问题水落石出：芯片上还有比共享内存更快的存储吗？每个线程能不能把属于自己的那一小块数据暂存在那里反复复用？当然有。每个线程都拥有私有寄存器——整颗芯片上速度最快的存储结构，直接位于执行单元内部。因此核心思路就是：不再让每个线程只计算 1 个输出元素、每做一次乘法都去访问一次共享内存；而是让每个线程负责计算一小块输出子矩阵，一次性从共享内存把一小条数据拉进私有寄存器，并在这整块输出元素的计算过程中反复复用这些寄存器里的数值。</p>
+<h2><span class="hl-green">复用倍率相乘</span></h2>
+<p>把这套倍增效应拆开来看。假设每个线程不再只算 1 个结果，而是计算一小块方阵的输出（比如几行乘几列）。为此，它只需从共享内存向寄存器加载一小条行数据和一小条列数据。乘法放大效应就发生在这里：行条带中的每一个元素，都要与列条带中的每一个元素两两配对相乘（即外积更新），共同填满这片输出小方阵。也就是说，从共享内存加载进寄存器的单个数值并非只用一次，而是要与另一条带上的每一个元素逐一相乘——一次共享内存读取，换来多次寄存器级速度的复用。线程只需将少量数据读入寄存器，就能连续完成一整块子方阵的乘法运算，期间完全无需再次访问共享内存。</p>
+<p>现在把两级复用合起来算总账，这正是全章的灵魂所在。在第一级，从慢速全局内存搬来的每个数值，经由共享内存被整组线程共享复用；在第二级，从共享内存拉出来的每个数值，又经由私有寄存器在单线程内部被反复复用多次。结果，一个历经漫长旅途从全局内存运来的数值，先跨线程复用了一轮，再在每个线程内部沿着寄存器又复用了一轮。总复用次数等于第一级倍率乘以第二级倍率，而不是两者相加。正是这种乘法级放大，让听起来像个小修小补的“二次分块”，硬是把性能又推高了一大截——你不是在原有复用上添砖加瓦，而是在给它做乘法。</p>
+<h2><span class="hl-blue">稀缺资源的硬约束</span></h2>
+<p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">接下来必须直面那个让工程权衡保持清醒的反问：这不可能毫无代价。既然每个线程现在都要在私有寄存器中同时保存一整块输出累加结果以及两段输入条带，它占用的寄存器数量岂不是比“单线程只算一个值”高出许多？没错，这正是它真正的代价。芯片每个处理单元（SM）上的寄存器堆容量有限且固定，由驻留其上的所有线程共同共享。单个线程为自己的微块占用的寄存器越多，同一时刻能够并发驻留的线程数（即占用率）就越少；而维持大量线程并发驻留，正是 GPU 隐藏延迟的根基——每当一个线程停顿等待时，硬件便立即切换到另一个就绪线程继续执行。因此，如果把寄存器分块（Register Tiling）推得过猛、让单线程持有过大的分块，芯片就会因缺少足够的并发活跃线程而无法掩盖延迟，由此损失的性能反而会超过数据复用带来的收益。这依然是支配整颗 GPU 的核心张力：高速片上存储永远稀缺，单线程占用越多，同时在途（In-Flight）运行的线程就越少。</p>
+<p>因此，寄存器分块和第一层共享内存分块一样，本质上是一门权衡的艺术。单线程承包的块越大，寄存器复用率越高、访问共享内存的次数越少；但与此同时，单线程寄存器开销飙升、并行驻留线程数骤减。你只能往外推到恰到好处的位置——既吃到可观的数据复用，又保住足够多的活跃线程来隐藏延迟，再多一寸就过犹不及。真正的最佳平衡点从来不是推向极限，而是两股反向压力刚好咬合平衡的那个支点。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把整套逻辑串成一线：第一层分块把数据从慢速全局内存暂存进共享内存，供整组线程协同复用，治好了全局内存带宽瓶颈；可紧接着，每次乘法都去读共享内存又成了新的天花板，于是再套第二层分块——寄存器分块（Register Tiling），让每个线程把一小条数据拉进私有寄存器，跨整片私有输出块反复复用。两级复用以乘法而非加法叠加，这正是“块中之块”能带来又一次巨幅加速的根本原因。代价则是消耗稀缺的寄存器资源，迫使你在数据复用与并发线程数之间做经典权衡。最值得带走的底层范式是：只要面对逐级加速的内存层次结构，制胜法则永远是把数据搬进你能触及的最快那一层、在那里把复用榨到极致，并且每一层都这么干，让节省下来的访存开销层层相乘。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

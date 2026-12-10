@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>规模与性能 - 第 30 章：为什么 GPU 程序反而会变慢</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="chapter-29.html">← 第 29 章：合并访存 vs. 跨步访存</a>
+<a class="nav-sidebar nav-next" href="chapter-31.html">第 31 章：为什么矩阵加法能线性扩展，链表却寸步难行 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">规模与性能 — </span>第 30 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">为什么 GPU 程序反而会变慢</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Section: The Six Horsemen -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">你的 GPU 标称算力高达每秒一百万亿次运算，可程序跑起来却只交出五万亿次。芯片坏了吗？算术写得不够巧吗？几乎从来不是。GPU 就像一辆超级跑车——超跑跑不快，很少是因为引擎没劲，而是因为它<strong class="hl-red">堵在车流里或者没油了</strong>。新手遇到慢 Kernel（核函数）总爱埋头改算术，行家却清楚，真正的战场几乎总在别处：数据怎么搬运、任务怎么调度。导致 GPU 挨饿的<strong class="hl-pink">经典病根一共有六种</strong>，摸透这六种，莫名其妙的减速就会变成一目了然的诊断。</p>
+<p class="text-blue"><span class="arrow">↳</span> 先抓住贯穿这六种病根的共同点：每一种，本质上都是没能把有效任务持续喂给计算核心。核心本身几乎从来不是问题所在。因此每一个瓶颈说到底都是<strong class="hl-blue">数据供给或任务调度断档</strong>的故事，而症状永远如出一辙：<span class="hl-yellow">时钟周期飞速流逝，核心却在闲置空转</span>。</p>
+<!-- Horseman 1: Transfer Overhead -->
+<h2><span class="hl-red">1. 数据传输开销</span></h2>
+<p>头号元凶是<strong class="hl-red">传输开销（Transfer Overhead）</strong>，也是最致命的一种。你的程序把绝大部分时间花在主机与 GPU 之间那座窄桥上来回搬运数据，真正落到算术上的却只有薄薄一点。把数据拷过去，算一个微不足道的操作，再拷回来，<span class="hl-pink">来回路程彻底淹没了计算本身</span>。计算核心忙碌的时间可能只有 8%。</p>
+<p><strong class="hl-green">解法：</strong>别再把数据来回搬运。让数据在连续多步运算之间一直常驻 GPU，并把零碎任务合并成大块传输，使跨总线的开销极少发生并被充分摊薄。</p>
+<!-- Horseman 2: Memory-Bound -->
+<h2><span class="hl-blue">2. 访存受限</span></h2>
+<p>第二种是<strong class="hl-blue">访存受限（Memory-Bound）</strong>，这常让以为“算术才是重点”的人大吃一惊。起决定作用的数字，是你每搬运一个字节究竟做了多少次算术。拿两个数组相加来说，你搬运 12 个字节，却只做一次加法。核心瞬间算完，接着只能干等内存系统送来下一批数据——可数据通道根本送不了那么快。核心挨饿不是因为算得慢，而是因为<span class="hl-blue">数据管道撞上了上限</span>。</p>
+<p><strong class="hl-green">解法：</strong>提高每字节的算术量——把一块数据一次性拉进高速片上内存，反复复用多次再放手，让每一次昂贵的访存都在大量运算中物尽其用。</p>
+<!-- Horseman 3: Low Occupancy -->
+<h2><span class="hl-yellow">3. 低占用率</span></h2>
+<p>第三种是<strong class="hl-yellow">低占用率（Low Occupancy）</strong>，它直接击穿了 GPU 赖以生存的核心绝技。GPU 掩盖漫长访存等待的手段，是在一部分 Warp（线程束）停顿等数据时，手里总有其他就绪的 Warp 可以立刻顶上。占用率衡量的就是这个“就绪后备池”有多满。一旦占用率过低，某个 Warp 遇上访存停顿，调度器环顾四周却找不到替补可换，<span class="hl-yellow">核心只能干等停摆</span>。常见诱因是“贪心”：每个线程霸占了过多寄存器，或者每个线程块吃掉了过多片上高速内存，导致同时能常驻的 Warp 寥寥无几。</p>
+<p><strong class="hl-green">解法：</strong>缩减单线程的资源胃口，让更多 Warp 挤进常驻池，确保调度器手里随时有替补可换。</p>
+<!-- Horseman 4: Branch Divergence -->
+<h2><span class="hl-pink">4. 分支发散</span></h2>
+<p>第四种是<strong class="hl-pink">分支发散（Branch Divergence）</strong>，它直击 Warp 的执行方式。一个 Warp 里的 32 个线程步调一致（Lockstep），共同执行同一条指令。如果在代码里塞进一个条件分支，一部分线程走这边、另一部分走那边，硬件就无法同时跑两条路：它只能先冻结一半线程跑完第一条路，再换另一半跑第二条路。原本一趟就能走完的活变成两趟，而且<span class="hl-pink">分支嵌套得越盘根错节，性能跌得越惨</span>。</p>
+<p><strong class="hl-green">解法：</strong>尽量让同一个 Warp 里的线程走上相同路径——比如提前把相似数据归类排在一起，或者用所有线程都能一视同仁执行的算术表达式替代分支判断。</p>
+<!-- Horseman 5: Synchronization Cost -->
+<h2><span class="hl-green">5. 同步代价</span></h2>
+<p>第五种是<strong class="hl-green">同步代价（Synchronization Cost）</strong>，也就是让线程彼此干等的成本。让线程块内所有线程停下脚步、等全员到齐的屏障（Barrier）有时必不可少，但它绝不免费。每撞上一道屏障，所有线程都得等最慢的那个掉队者——只要有一个线程慢半拍，<span class="hl-green">几百个线程就得陪它一起空等</span>。如果为了求安心到处乱撒屏障，顺畅的并行洪流就会沦为走走停停的堵车长龙。</p>
+<p><strong class="hl-green">解法：</strong>守住纪律。只在数据真正跨线程交接的地方设置同步；只需要单个 Warp 内部达成一致时，就用更轻量的 Warp 级同步；切忌出于迷信心理到处滥加屏障。</p>
+<!-- Horseman 6: Poor Coalescing -->
+<h2><span class="hl-red">6. 合并访存不佳</span></h2>
+<p>第六种是<strong class="hl-red">合并访存不佳（Poor Coalescing）</strong>，也是最常见、最隐蔽的头号杀手。Warp 读取内存时，硬件按固定大小的货箱整箱投递。如果 32 个线程读取相邻槽位，装进同一个货箱、一次取数即可悉数送达；可如果它们读取离散槽位，每个线程都会触发一次整箱搬运，箱里绝大部分字节被白白丢弃，整个 Warp 瞬间淹没在<span class="hl-red">大量低效浪费的事务</span>之中。核心被迫停顿，苦等那一连串近乎空载的货车。</p>
+<p><strong class="hl-green">解法：</strong>重新排布数据，让相邻线程读取相邻地址，选用能让所有线程同一时刻共需字段紧挨存放的布局。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>退后一步看，脉络清晰无比。从数据出发到完成计算的整条链路上有六个关键关卡，每一关都可能卡死流量。</p>
+<ul>
+<li><strong class="hl-red">传输开销</strong>意味着数据压根还没送到 GPU 上。</li>
+<li><strong class="hl-red">访存受限</strong>意味着数据已在显存里，却来不及送进核心。</li>
+<li><strong class="hl-red">低占用率</strong>意味着数据到了，却没有就绪的 Warp 能接手去算。</li>
+<li><strong class="hl-red">分支发散</strong>意味着 Warp 就绪了，却把一半算力白白浪费在被冻结的线程上。</li>
+<li><strong class="hl-red">同步代价</strong>意味着线程就绪了，却被迫停下来干等掉队者。</li>
+<li><strong class="hl-red">合并访存不佳</strong>意味着访存请求就绪了，却裂变成一场充满浪费的取数洪水。</li>
+</ul>
+<p>GPU 纸面上宣传的峰值算力，是你把这六关全部打通之后才能逼近的天花板，绝不是白送的保底速度。所以当一个 Kernel 跑得慢时，真正有用的问题从来不是“怎么把算术写得更快？”。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">真正该问的问题是：<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">“这六个瓶颈里，此刻究竟是哪一个正在饿着我的核心？”</strong></span><br/>
+            揪出卡壳的那一关，把它修好，这辆超跑才能真正冲出车流。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

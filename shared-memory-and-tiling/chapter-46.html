@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>共享内存与分块（Tiling） - 第 46 章：什么是谓词执行（Predication）？为什么 GPU 拒绝跳转分支</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="../global-memory-and-coalescing/chapter-45.html">← 第 45 章：DRAM 行缓冲颠簸：为什么离散访存在结构上就注定崩溃</a>
+<a class="nav-sidebar nav-next" href="chapter-47.html">第 47 章：比较并交换（CAS）：通用的原子操作原语 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">22 / aug / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span class="active">t</span><span>f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">共享内存与分块 — </span>第 46 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow" style="font-size: 0.9em;">什么是谓词执行（Predication）？为什么 GPU 拒绝跳转分支</span></h1>
+<p style="margin-top: calc(var(--grid-size) * 1.5);">处理短小的 <code>if-else</code> 分支时，GPU 有一种看似违背常识的巧妙机制：面对分支，硬件有时干脆拒绝跳转。它并不在两条路径中二选一，而是直接让所有线程把两侧分支全部算一遍，最后再悄悄丢弃不需要的结果。这听起来很浪费，某些场景下也确实如此，但在更多时候，它反而比真正的分支跳转更快。理解背后的原因，能让你深刻看清同一个 Warp（线程束）内的 GPU 线程在硬件上究竟是如何执行的。</p>
+<h2><span class="hl-yellow">分支的凶险之处</span></h2>
+<p>先从根源说起：为什么分支在 GPU 上代价高昂？因为 GPU 线程是以固定大小的 Warp 为单位捆绑运行的，同一个 Warp 内的所有线程共享同一条指令流，以步调一致（Lockstep）的方式推进——每个线程在同一时刻执行完全相同的指令。现在如果在代码里写一段 <code>if-else</code>，一部分线程走 <code>if</code> 分支、另一部分走 <code>else</code> 分支，由于整个 Warp 只有一条指令流，不可能同时执行两条不同路径，硬件只能被迫先执行 <code>if</code> 路径（仅激活走 <code>if</code> 分支的线程，走 <code>else</code> 分支的线程全部屏蔽闲置），再切换执行 <code>else</code> 路径（仅激活走 <code>else</code> 分支的线程，走 <code>if</code> 分支的线程屏蔽闲置）。两条路径一前一后串行执行，每一趟都有部分线程处于空转状态。这种被迫轮流执行的串行化，正是 Warp 内部分支发散（Branch Divergence）的经典代价。</p>
+<h2><span class="hl-pink">谓词执行的妙招</span></h2>
+<p>再看硬件的应对妙招。遇到短小分支时，硬件换了一个思路：能不能干脆不拆分整个 Warp？让每个线程把分支两侧都算一遍，然后各自只保留符合自身条件的那份结果，把另一份直接丢弃。无需拆分、无需轮流执行，整个 Warp 始终沿着同一条笔直的指令流推进，真正的“选择”只在最后写回时悄然完成——丢弃不需要的结果。这套机制就叫作谓词执行（Predication）。它的核心在于：执行过程中从未发生真正的控制流跳转，始终只有一条连贯不间断的指令流，每个线程只是默默忽略不属于自己的那一部分。</p>
+<p>把“默默忽略”的底层机制拆开来看。对于受条件控制的操作，每个线程都会根据条件求值结果持有一个真/假标记位（即谓词，Predicate）。无论标记为真还是为假，线程都会照常执行算术运算；但在写回结果时，只有谓词标记为真的线程才会真正将结果写入目标位置，标记为假的线程则直接放弃写回。于是，满足 <code>if</code> 条件的线程同时执行了 <code>if</code> 分支与 <code>else</code> 分支的计算，但只写回 <code>if</code> 分支的结果；满足 <code>else</code> 条件的线程同样两侧都算，但只写回 <code>else</code> 分支的结果。所有线程执行的都是完全相同的直线代码，没有任何分叉，最终每个线程却都得到了正确结果。原本的条件分支，就这样转化为一条每步带有“保留或丢弃”掩码的单一指令流。</p>
+<h2><span class="hl-blue">显而易见的反问</span></h2>
+<p class="handwritten-highlight text-red" style="margin-top: var(--grid-size); margin-bottom: var(--grid-size);">到这里，一个显而易见的质疑自然会冒出来——这听起来岂不是太浪费算力了？如果每个线程都把两侧算一遍，那不就是纯粹的无用功吗？明明每个线程只需要其中一侧的结果，却让所有线程把 <code>if</code> 分支和 <code>else</code> 分支的计算全做了一遍。</p>
+<p>没错，这正是谓词执行的核心权衡：用更多的总计算量（全员执行两侧分支），去换取绝不拆分 Warp。那么这笔权衡在什么时候划算？当分支两侧都很短小的时候。如果两侧各只有寥寥几条轻量指令，两边都算一遍的开销微乎其微，完全值得用这点微小的额外算力，去避开拆分 Warp、屏蔽一半线程并串行跑两趟的分支调度开销。翻倍的计算量本身很小，却彻底省去了分支发散的串行化代价。因此，面对短小轻量的分支，全员执行两侧反而比真实的分支跳转更快——哪怕它执行的总算术量更多。</p>
+<p>但把情况反过来，这笔账就不划算了。假设分支两侧体量很大，动辄包含数百条指令，或者其中一侧包含另一侧根本不需要的重度计算。此时若仍强迫所有线程把两侧都算一遍，每个线程都要白白执行数百条最终会被丢弃的无用运算，代价远远超过拆分 Warp、让两侧分别执行各自路径的开销。因此，面对庞大沉重的分支，你反而需要真正的控制流跳转——接受串行拆分，让每个线程只执行属于自己那一侧的计算，而不必把两侧沉重的计算量全部完整执行一遍。</p>
+<p>因此，硬件或编译器会根据分支体量做出成本权衡：极小的分支直接转化为谓词执行——不发生真实跳转，两侧都算、按谓词筛选结果，保持单一连续的指令流；庞大的分支则保留为真实跳转，拆分 Warp 并承担串行化开销，因为这比把庞大的计算量直接翻倍更划算。整个决策归根结底是一道成本比较题：是让所有线程把两侧都算一遍更便宜，还是拆分队伍轮流执行更便宜？小分支，两侧都算；大分支，拆分跳转。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把全貌收拢起来：同一个 Warp 内的线程共享同一条指令流，因此真实分支会迫使两条路径串行执行，每一趟都有一半线程处于空转等待。谓词执行（Predication）通过不发生跳转来规避这一开销——让每个线程把短小分支的两侧全部算完，只保留符合自身条件的结果，从而让整个 Warp 保持完整、沿着单一连贯的指令流推进。它的代价是额外的计算量，在分支短小时非常划算，在分支庞大时则得不偿失；因此短小分支采用谓词执行，庞大分支保留真实跳转。更深一层的启示在于：在 GPU 这类硬件上，维持整个 Warp 步调一致的价值极高，高到往往值得多做一些额外计算来避免队伍分裂——而运行最快的代码，往往从一开始就避免让同一个 Warp 内的线程产生路径分歧。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

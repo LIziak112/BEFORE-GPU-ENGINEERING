@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>内存墙 - 第 33 章：你的 ALU 正在空转：内存才是真正的瓶颈</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400&amp;family=Patrick+Hand&amp;family=Space+Mono&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  </noscript>
+  <link href="../style.css" rel="stylesheet"/>
+<script defer="" src="../script.js"></script>
+</head>
+<body>
+<div class="notebook-wrapper">
+<!-- Sidebar Navigation -->
+<a class="nav-sidebar nav-prev" href="../scale-and-performance/chapter-32.html">← 第 32 章：什么时候不该用 GPU——以及归约树（Reduction Tree）</a>
+<a class="nav-sidebar nav-next" href="chapter-34.html">第 34 章：什么是算术强度？GPU 性能优化的硬通货 →</a>
+<!-- Notebook Header -->
+<div class="notebook-header">
+<div class="date-row">
+<span class="date-label">date</span>
+<span class="date-value">17 / jul / 26</span>
+</div>
+<div class="days-row">
+<span>m</span><span>t</span><span>w</span><span>t</span><span class="active">f</span><span>s</span><span>s</span>
+</div>
+</div>
+<!-- Notebook Bordered Box -->
+<div class="notebook-box">
+<div class="notebook-title-row">
+<span><span class="title-prefix">内存墙 — </span>第 33 章</span>
+<a class="index-link" href="../index.html">目录</a>
+<a class="index-link" href="../author.html" style="margin-left: 12px;">原作者</a>
+</div>
+<div class="notebook-grid-content">
+<!-- Title -->
+<h1><span class="hl-yellow">你的 ALU 正在空转：内存才是真正的瓶颈</span></h1>
+<span class="annotation">*从第一性原理出发推导*</span>
+<!-- Section: Introduction -->
+<p style="margin-top: calc(var(--grid-size) * 1.5);">你的 GPU 标称每秒能完成天文数字般的运算。可一旦在上面跑起大语言模型生成文本，计算单元几乎全程都在发呆，真正干活的时间恐怕还不到十分之一。芯片上你花重金买下的核心算力区域，<strong class="hl-red">大片沉寂、闲置、断粮挨饿。</strong></p>
+<p class="text-blue"><span class="arrow">↳</span> 这不是 Bug，不是驱动没装好，也不是代码写得敷衍。这是现代 AI 硬件最核心的结构性矛盾，而且每换一代芯片都在进一步加剧。搞懂背后的原因，就能分清你买回来的究竟是能帮上忙的利器，还是一块<strong class="hl-blue">大部分时间都在干等的昂贵硅片。</strong></p>
+<!-- Section: The Two Ceilings -->
+<h2><span class="hl-yellow">两道天花板</span></h2>
+<p>先从任何 GPU 任务都逃不开的两道天花板说起：一道是芯片做算术的极限速度，另一道是把数据从内存送到算术单元的极限速度。</p>
+<p>你会撞上哪一道天花板，只取决于一个比值：<span class="hl-yellow">每搬运 1 字节数据，你要做多少次算术运算。</span>如果每字节对应的计算量很大，你就会顶到算力天花板，芯片算力得以充分释放；如果每字节对应的计算量很少，你就会先撞上内存天花板——此时再加多少算力都无济于事，因为算术单元眨眼就算完了，接下来只能干等下一个字节送达。</p>
+<p>整场博弈的规则就这么简单：决定你程序跑多快的，不是芯片算力有多强，而是数据能不能足够快地送到核心手里、把它们喂饱。</p>
+<!-- Section: The Widening Gap -->
+<h2><span class="hl-pink">越拉越大的鸿沟</span></h2>
+<p>接下来是让问题愈发紧迫的大趋势，也是整个矛盾的症结所在：每一代新 GPU 的算力都在暴涨，每秒能完成的运算次数成倍翻番；但内存带宽——也就是数据从内存流向核心的速度——<strong class="hl-pink">增长却慢得多。</strong></p>
+<p>于是代复一代，算力一路狂飙，带宽却步履蹒跚，两者之间的差距越拉越大。很多人忽略了由此带来的后果：鸿沟越宽，意味着每一代新芯片出厂时，普通负载根本用不上的算力比例就越高——因为内存根本来不及供料。</p>
+<p>宣传册上的每秒运算次数不断刷新纪录，但对访存受限的任务而言，其中触不可及的部分比以往任何时候都更大。纸面算力渐渐成了一个<span class="hl-pink">衡量理论上限的数字，而不再代表你实际能拿到的性能。</span></p>
+<!-- Section: Fighting Physics -->
+<h2><span class="hl-blue">物理定律不讲情面</span></h2>
+<p>那为什么带宽死活跟不上？干嘛不把内存造得和算力一样快？因为带宽正面撞上了<strong class="hl-blue">坚硬的物理高墙。</strong></p>
+<p>带宽受限于你能塞进多少根物理导线来传数据、信号在不失真的前提下能跑多快，以及海量数据搬运带来的发热与功耗。算力可以靠多塞算术单元、改用低精度数值等巧办法绕过这些壁垒；带宽却无处可逃，它是在与物理定律正面交锋，而物理定律从不讨价还价。因此，这种失衡是结构性的、刻在物理极限里的，绝非暂时的工程滞后。</p>
+<!-- Section: The LLM Penalty -->
+<h2><span class="hl-red">LLM 的访存代价</span></h2>
+<p>现在来看这道瓶颈咬得最狠的场景——这也正是你的大语言模型感觉很慢的原因。大模型生成文本是一个词接一个词往外吐的，而每吐出一个词，都必须<span class="hl-red">把整套模型参数从内存里完整读出来一遍</span>，只为算出这一步的结果。</p>
+<p>想象那个画面：数十亿个参数，挤过有限的内存带宽从显存里搬出来，仅仅为了吐出一个词；紧接着为了下一个词再搬一遍，周而复始。落到每个参数上的运算轻如鸿毛，不过是一次简单的乘法。这是最极端的访存受限场景——每字节几乎没什么算术，核心绝大部分时间都在干等参数洪流淌过来。你买了一台算力惊人的计算巨兽，结果却把它用成了一台<strong class="hl-red">每吐一个词就把显存通读一遍的昂贵读数机器。</strong></p>
+<!-- Section: Batching to the Rescue -->
+<h2><span class="hl-green">批处理前来救场</span></h2>
+<p>怎样才能解救这些空转的核心？关键杠杆就在这里。只服务单个用户时，症结在于你辛辛苦苦搬完一整套参数，只换来这一个用户的一个词。</p>
+<p>但如果你把<strong class="hl-green">大量用户的请求打包成批（Batch）</strong>，同时为所有人生成下一个词，那么每个参数只需从内存读出一次，就能立刻复用在批次里的每一位用户身上。瞬间，每搬运 1 字节所能撬动的计算量暴涨，因为同样昂贵的一次数据搬运，现在同时喂饱了许多份计算而非一份。批处理把你的任务从内存天花板推向算力天花板，核心随之被真正点亮。这就是推理服务系统千方百计凑批的根本原因——它是把访存饥渴型负载扭转为算力充沛型负载的核心手段。</p>
+<!-- Section: The Trade-Offs -->
+<h2><span class="hl-yellow">没有免费的午餐</span></h2>
+<p>当然，这招绝非零代价，反问也顺理成章：既然批次越大越好，为什么不把批次拉到极大？因为有两样东西会先撑爆。</p>
+<p>第一，同时保留大量用户的在途状态会消耗巨量显存，堆得太多就会直接耗尽显存而崩溃；第二，<span class="hl-yellow">首字响应会变慢</span>，因为机器必须先啃完一整个大批次，才能把第一个词返回给任何一位用户。说到底，你是在用显存容量去换取内存带宽利用率，在整体吞吐速度与单次响应敏捷度之间做权衡。世上没有免费的午餐，只有需要精细调校的平衡点。</p>
+<!-- Section: The Two Phases -->
+<h2><span class="hl-pink">LLM 的双重人格</span></h2>
+<p>还有一个微妙之处值得单独点明，因为它揭示了瓶颈并非铁板一块：同一个大模型，在推理时会展现出截然不同的两个阶段。</p>
+<p>消化用户输入的初始提示词（Prefill）是<strong class="hl-pink">计算密集型</strong>的——整段提示词里的所有词可以一次性并行处理，每字节对应的计算量极高，核心忙得不可开交。可一旦进入逐词生成回复（Decode）阶段，局面立刻翻转为<strong class="hl-pink">访存受限</strong>——每吐一个词就要把整套参数扫一遍。于是同一条请求横跨了分水岭的两端：处理提问时算力满载，生成回答时却受限于内存带宽。先进的推理系统甚至会把这两个阶段拆到不同的机器上，让每个阶段各自匹配最合适的硬件。</p>
+<!-- Takeaway -->
+<div style="margin-top: calc(var(--grid-size) * 2); margin-bottom: var(--grid-size); border-left: 3px solid var(--ink-red); padding-left: 20px;">
+<h2 class="text-red" style="font-family: 'Patrick Hand', cursive; font-size: 32px; margin-bottom: var(--grid-size);">↳ 本章核心结论</h2>
+<p>把全局拼在一起看：任何 GPU 负载的天花板要么是算力，要么是内存带宽，完全取决于每搬运 1 字节能做多少次运算。</p>
+<p><strong class="hl-pink">多年来算力一直在把带宽远远甩在身后</strong>，而且这道鸿沟还在不断扩大，导致每一代新芯片都自带越来越多普通负载根本喂不饱的算力——这在架构上就注定了暗硅的存在。大模型逐词生成是最极端的反例：每吐一个词就把全套模型从内存扫一遍，把核心晾在一边空转。最主要的突围方式是把多条请求打包批处理，让每搬运 1 字节干更多活，代价则是消耗显存容量与首字响应速度。</p>
+<p>整个领域反复回归的最底层真相其实是：现代 GPU 并不是一台你往里喂数据的计算引擎。</p>
+<p class="handwritten-highlight text-red" style="text-align: center; margin-top: var(--grid-size);">它本质上是一套外挂了些许算力单元的内存系统。<br/>
+<span class="hl-yellow" style="font-family: inherit; font-size: inherit;"><strong class="hl-red bold">稀缺资源……几乎从来不是算术本身。</strong></span><br/>
+            而是你能以多快的速度搬运字节。</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
