@@ -106,6 +106,14 @@ def parse_chapters_arg(spec: str, available: Dict[int, Path]) -> List[int]:
     return sorted(result)
 
 
+def read_ref_text(rel_path: str) -> str:
+    p = REF_DIR / rel_path
+    if p.exists():
+        return p.read_text(encoding="utf-8")
+    import subprocess
+    return subprocess.check_output(["git", "show", f"main:{Path(rel_path).as_posix()}"], cwd=REPO_DIR, text=True)
+
+
 def freeze_svgs(raw_html: str) -> Tuple[str, List[str]]:
     svgs: List[str] = []
 
@@ -236,8 +244,7 @@ def find_body_block_elements(grid) -> List[Any]:
 
 def extract_one(args: Tuple[int, str]) -> str:
     ch_num, rel_path = args
-    ref_file = REF_DIR / rel_path
-    raw_html = ref_file.read_text(encoding="utf-8")
+    raw_html = read_ref_text(str(rel_path))
     stripped_html, svgs = freeze_svgs(raw_html)
     soup = BeautifulSoup(stripped_html, "html.parser")
 
@@ -293,8 +300,7 @@ def apply_one(args: Tuple[int, str]) -> str:
         raise FileNotFoundError(f"Missing translation file: {zh_path}")
     data = json.loads(zh_path.read_text(encoding="utf-8"))
 
-    ref_file = REF_DIR / rel_path
-    raw_html = ref_file.read_text(encoding="utf-8")
+    raw_html = read_ref_text(str(rel_path))
     stripped_html, svgs = freeze_svgs(raw_html)
     soup = BeautifulSoup(stripped_html, "html.parser")
 
@@ -373,7 +379,6 @@ def apply_one(args: Tuple[int, str]) -> str:
 
 def verify_one(args: Tuple[int, str, Dict[str, Any]]) -> Dict[str, Any]:
     ch_num, rel_path, glossary = args
-    ref_file = REF_DIR / rel_path
     tgt_file = REPO_DIR / rel_path
     errors: List[str] = []
     warnings: List[str] = []
@@ -381,7 +386,7 @@ def verify_one(args: Tuple[int, str, Dict[str, Any]]) -> Dict[str, Any]:
     if not tgt_file.exists():
         return {"chapter": ch_num, "errors": [f"Missing target file {rel_path}"], "warnings": []}
 
-    ref_html = ref_file.read_text(encoding="utf-8")
+    ref_html = read_ref_text(str(rel_path))
     tgt_html = tgt_file.read_text(encoding="utf-8")
 
     ref_stripped, ref_svgs = freeze_svgs(ref_html)

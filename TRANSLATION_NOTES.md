@@ -4,7 +4,7 @@
 
 ## 本地离线阅读与部署
 - **本地阅读**：解压后直接用现代浏览器双击打开根目录下的 `toc.html` 即可开始按顺序阅读（无需任何构建工具或后端服务）。
-- **GitHub Pages 部署**：将纯净站点包内的全部文件推送至任意 GitHub 仓库的 `main` 分支，在仓库 **Settings → Pages** 中选择从根目录部署，访问 `/toc.html` 即可作为中文数字手账主入口（根目录 `index.html` 为原作者个人主页封包文件，保持原字节完整未动）。
+- **Fork 三分支与 Pages 零配置部署**：仓库已内置一键导出脚本 `python3 scripts/build_pages.py --commit-branch gh-pages --clean-out`（自动构建纯净 `gh-pages` 静态分支、将外链字体转为非阻塞异步加载、将根目录 `/` 设为中文目录并将原作者主页保留为 `author.html`）以及上游 3 行链接 PR 生成脚本 `scripts/prepare_upstream_pr.py`，详见 `translation_meta/UPSTREAM_PR_GUIDE.md`。
 - **字体与排版**：`style.css` 已接入霞鹜文楷（LXGW WenKai）Webfont，并严格锁定 `32px` 垂直方格纸网格韵律；离线环境下会自动回退至系统楷体/黑体且不破坏行高对齐。
 
 ## 上游原版章节标题与正文对应说明（第 34–45 章 & 第 53–56 章）

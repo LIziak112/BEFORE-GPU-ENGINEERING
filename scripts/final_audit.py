@@ -75,8 +75,10 @@ def audit_chapter(ch_num: int):
 def main() -> int:
     all_issues = []
 
-    # 1. index.html byte-exact integrity check
-    if (REPO / "index.html").read_bytes() != (REF / "index.html").read_bytes():
+    # 1. index.html byte-exact integrity check (falls back to git branch `main` if REF dir absent)
+    import subprocess
+    ref_idx_bytes = (REF / "index.html").read_bytes() if (REF / "index.html").exists() else subprocess.check_output(["git", "show", "main:index.html"], cwd=REPO)
+    if (REPO / "index.html").read_bytes() != ref_idx_bytes:
         all_issues.append("index.html differs from reference (263KB bundle should remain intact)")
 
     # 2. toc.html check
